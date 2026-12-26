@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { KidsGame } from '../model/kids-game';
+import { TogetherGame } from '../model/together-game';
 import { attachKidsControls, HOLD_MS } from './kids-controls';
 
 function contact(type: string, id = 1, x = 19, y = 22, size = 2) {
@@ -112,4 +114,34 @@ describe('Выход для взрослого', () => {
             expect(allowed.defaultPrevented).toBe(false);
         },
     );
+
+    it('держит стороны по номерам пальцев и сбрасывает оба указателя при повороте', () => {
+        cleanup();
+        const game = new KidsGame();
+        game.start(5, Date.now());
+        const team = new TogetherGame(game);
+        el.getBoundingClientRect = () => new DOMRect(0, 0, 390, 844);
+        cleanup = attachKidsControls(
+            el,
+            (x, y, id) => {
+                team.press(id!, x, y, 390, 844, Date.now());
+            },
+            exit,
+            team,
+        );
+        el.dispatchEvent(contact('pointerdown', 1, 21, 24));
+        el.dispatchEvent(contact('pointerdown', 2, 371, 226));
+        el.dispatchEvent(contact('pointermove', 1, 351, 281));
+        const [left, right] = team.players;
+        expect(left.finger).toBe(1);
+        expect(right.finger).toBe(2);
+        expect(left.lightX).toBeGreaterThan(0.5);
+        expect(right.lightX).toBeLessThan(0.5);
+        expect(game.shots.filter((s) => !s.landed)).toHaveLength(2);
+        window.dispatchEvent(new Event('resize'));
+        expect(left.finger).toBeUndefined();
+        expect(right.finger).toBeUndefined();
+        vi.advanceTimersByTime(HOLD_MS + 1);
+        expect(exit).not.toHaveBeenCalled();
+    });
 });

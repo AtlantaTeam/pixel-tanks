@@ -5,13 +5,43 @@ import { useRouter } from 'next/navigation';
 import { SkyBackground } from '@/features/game-engine';
 import { getAudioEngine } from '@/shared/lib/audio';
 import { Icon } from '@/shared/ui';
-import { MINUTES, type TMinutes } from './model/kids-game';
+import { MINUTES, type TMinutes, type TPlayers } from './model/kids-game';
 import { attachKidsControls, HOLD_MS } from './lib/kids-controls';
 import { KidsScene } from './lib/kids-scene';
 import styles from './kids-page.module.css';
 
+function TinyTank({ right = false }: { right?: boolean }) {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 42 30" width="36" height="26">
+            <g transform={right ? 'translate(42) scale(-1 1)' : undefined}>
+                <path d="M25 12 39 5" stroke="#173451" strokeWidth="5" strokeLinecap="round" />
+                <rect x="3" y="16" width="32" height="12" rx="6" fill="#173451" />
+                <path
+                    d="M4 17h30l-5-7-5-4H13l-6 5Z"
+                    fill={right ? '#ff7256' : '#7bda57'}
+                    stroke="#173451"
+                    strokeWidth="2"
+                />
+                <circle cx="10" cy="22" r="3" fill="#c6dfed" />
+                <circle cx="19" cy="22" r="3" fill="#c6dfed" />
+                <circle cx="28" cy="22" r="3" fill="#c6dfed" />
+                <circle cx="17" cy="11" r="1.5" fill="#173451" />
+                <circle cx="24" cy="11" r="1.5" fill="#173451" />
+                <path
+                    d="M18 13.5q2.5 3 5 0"
+                    fill="none"
+                    stroke="#173451"
+                    strokeLinecap="round"
+                    strokeWidth="1.4"
+                />
+            </g>
+        </svg>
+    );
+}
+
 export function KidsPage() {
     const router = useRouter();
+    const [players, setPlayers] = useState<TPlayers>(1);
     const [minutes, setMinutes] = useState<TMinutes>(5);
     const sound = useRef<HTMLInputElement>(null);
     const [phase, setPhase] = useState<'setup' | 'play' | 'sleep' | 'asleep'>('setup');
@@ -38,12 +68,17 @@ export function KidsPage() {
 
     useEffect(() => {
         if (!active || !canvas.current || !scene.current) return;
-        return attachKidsControls(canvas.current, scene.current.tap, () => router.replace('/'));
+        return attachKidsControls(
+            canvas.current,
+            scene.current.tap,
+            () => router.replace('/'),
+            scene.current.together,
+        );
     }, [active, router]);
 
     function start() {
         if (!scene.current) return;
-        scene.current.start(minutes, !!sound.current?.checked);
+        scene.current.start(minutes, !!sound.current?.checked, players);
         setPhase('play');
     }
 
@@ -56,7 +91,11 @@ export function KidsPage() {
                 ref={canvas}
                 data-testid="kids-arena"
                 className={styles.arena}
-                aria-label="Танчики на песке"
+                aria-label={
+                    players === 2
+                        ? 'Танчики на песке. У каждого своя половина экрана.'
+                        : 'Танчики на песке'
+                }
             />
             <svg aria-hidden="true" className={styles.hold} viewBox="0 0 48 48">
                 <circle cx="24" cy="24" r="20" fill="#06284e80" stroke="#fff9" strokeWidth="3" />
@@ -76,7 +115,31 @@ export function KidsPage() {
                 <div className={styles.setup}>
                     <section className={styles.card}>
                         <h1>Танчики для малышей</h1>
-                        <p>Коснитесь экрана, и танчик сам выстрелит. Здесь никто не проиграет.</p>
+                        <div className={styles.modes} role="group" aria-label="Сколько игроков">
+                            <button
+                                type="button"
+                                aria-pressed={players === 1}
+                                onClick={() => setPlayers(1)}
+                            >
+                                <TinyTank /> Один
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={players === 2}
+                                onClick={() => setPlayers(2)}
+                            >
+                                <span>
+                                    <TinyTank />
+                                    <TinyTank right />
+                                </span>{' '}
+                                Вдвоём
+                            </button>
+                        </div>
+                        <p>
+                            {players === 1
+                                ? 'Коснитесь экрана, и танчик сам выстрелит. Здесь никто не проиграет.'
+                                : 'Ловите мяч на своей половине. Держите палец — у друга появится светлячок. Коснитесь вместе для сюрприза!'}
+                        </p>
                         <fieldset>
                             <legend>Время игры</legend>
                             <div className={styles.options}>

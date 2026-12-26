@@ -1,4 +1,5 @@
 import { attachGestureGuard } from '@/features/game-engine';
+import type { TogetherGame } from '../model/together-game';
 
 export const HOLD_MS = 3000;
 const CORNER = 68;
@@ -6,8 +7,9 @@ const SLOP = 18;
 
 export function attachKidsControls(
     canvas: HTMLCanvasElement,
-    tap: (x: number, y: number) => void,
+    tap: (x: number, y: number, id?: number) => void,
     exit: () => void,
+    guides?: Pick<TogetherGame, 'move' | 'release' | 'cancel'>,
 ) {
     const detachGestures = attachGestureGuard(canvas);
     const active = new Set<number>();
@@ -24,6 +26,7 @@ export function attachKidsControls(
     }
     function reset() {
         active.clear();
+        guides?.cancel();
         cancel();
     }
     function down(e: PointerEvent) {
@@ -33,7 +36,8 @@ export function attachKidsControls(
         const rect = canvas.getBoundingClientRect();
         const x = e.clientX - rect.left,
             y = e.clientY - rect.top;
-        tap(x, y);
+        if (guides) tap(x, y, e.pointerId);
+        else tap(x, y);
         try {
             canvas.setPointerCapture(e.pointerId);
         } catch {
@@ -61,6 +65,16 @@ export function attachKidsControls(
         }, HOLD_MS);
     }
     function move(e: PointerEvent) {
+        if (guides && active.has(e.pointerId)) {
+            const rect = canvas.getBoundingClientRect();
+            guides.move(
+                e.pointerId,
+                e.clientX - rect.left,
+                e.clientY - rect.top,
+                rect.width,
+                rect.height,
+            );
+        }
         if (
             e.pointerId === holding &&
             (Math.hypot(e.clientX - originX, e.clientY - originY) > SLOP ||
@@ -74,6 +88,7 @@ export function attachKidsControls(
     }
     function up(e: PointerEvent) {
         active.delete(e.pointerId);
+        guides?.release(e.pointerId);
         if (e.pointerId === holding) cancel();
     }
     const prevent = (e: Event) => e.preventDefault();
