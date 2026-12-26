@@ -5,7 +5,7 @@ import { ShotEffects, Wake } from './shot-effects';
 import { makeBlastArt } from './blast-art';
 
 vi.mock('./blast-art', () => ({
-    makeBlastArt: () => ({ fire: new Array(10), smoke: new Array(3) }),
+    makeBlastArt: () => ({ fire: new Array(10), smoke: new Array(3), charges: { burst: {} } }),
 }));
 
 describe('След снаряда', () => {
