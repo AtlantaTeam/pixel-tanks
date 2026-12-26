@@ -20,7 +20,15 @@ export const TEXT = {
     },
     duration: { ru: 'Время игры', en: 'Play time' },
     minutes: { ru: '{n} мин', en: '{n} min' },
-    soft: { ru: 'Тихие звуки', en: 'Soft sounds' },
+    volume: { ru: 'Звук', en: 'Sound' },
+    sample: { ru: 'Звук · нажмите для пробы', en: 'Sound · tap to preview' },
+    muted: {
+        ru: 'Звук сайта выключен. Выберите громкость, чтобы включить.',
+        en: 'Site sound is off. Choose a volume to turn it on.',
+    },
+    on: { ru: 'Со звуком', en: 'Sound on' },
+    soft: { ru: 'Тихо', en: 'Soft' },
+    off: { ru: 'Без звука', en: 'Silent' },
     start: { ru: 'Начать игру', en: 'Start playing' },
     exit: {
         ru: 'Для выхода удерживайте верхний левый угол 3 секунды.',

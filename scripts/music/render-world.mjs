@@ -75,7 +75,9 @@ try {
                 const fx = ctx.createGain();
                 fx.gain.value = 0.8;
                 fx.connect(sum);
-                set.world.connect(fx);
+                const backing = ctx.createGain();
+                backing.connect(sum);
+                set.world.connect(fx, backing.gain);
                 const scene = { ...pt.HOME, place: 'battle' };
                 set.locate(scene);
                 let music;
@@ -182,7 +184,7 @@ try {
                     );
                     const channel = ctx.createGain();
                     channel.gain.value = info.gain;
-                    channel.connect(pt.musicBus(sum));
+                    channel.connect(pt.musicBus(backing));
                     music = new pt.MusicMixer(channel, 0, info.bpm, buffers);
                     music.scene(scene, 0);
                     set.locate({ ...scene, sky: 'night' });

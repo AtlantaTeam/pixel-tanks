@@ -116,17 +116,42 @@
     outline-offset: 3px;
 }
 .sound {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    min-height: 49px;
+    display: grid;
+    gap: 6px;
+    margin: 12px 0 16px;
+    font-weight: 750;
+    font-size: 13px;
+    color: #173451;
+}
+.sound button {
+    display: grid;
+    grid-template-rows: 21px auto;
+    place-items: center;
+    padding: 4px 1px;
+    font-size: clamp(11px, 3.2vw, 13px);
     cursor: pointer;
 }
-.sound input {
-    width: 20px;
-    height: 20px;
-    accent-color: #225998;
+.sound .options {
+    grid-template-columns: 1.16fr 0.74fr 1.1fr;
+}
+@media (orientation: portrait) and (max-height: 635px) {
+    .sound {
+        margin: 6px 0 9px;
+    }
+    .sound button {
+        min-height: 44px;
+        grid-template-rows: auto;
+    }
+    .sound button svg {
+        display: none;
+    }
+    .card h1 {
+        font-size: 19px;
+    }
+    .card p {
+        margin: 6px 0;
+        font-size: 13px;
+    }
 }
 .start {
     display: flex;
@@ -260,7 +285,11 @@
     }
     .sound {
         grid-area: sound;
-        min-height: 44px;
+        margin: 0;
+        font-size: 12px;
+    }
+    .sound button {
+        font-size: 11px;
     }
     .start {
         grid-area: start;
@@ -277,7 +306,7 @@
    не меняет ни размеры холста, ни игровые координаты пальца. */
 @media (orientation: portrait) {
     .setup {
-        padding-bottom: max(16px, min(43dvh, 100dvh - 490px));
+        padding-bottom: max(16px, min(37dvh, 100dvh - 562px));
     }
     .page[data-kids-state='setup'] {
         --shelf: clamp(58px, calc(540px - 52dvh), 26dvh);

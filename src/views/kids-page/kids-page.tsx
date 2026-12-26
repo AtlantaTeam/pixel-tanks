@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SkyBackground } from '@/features/game-engine';
-import { getAudioEngine } from '@/shared/lib/audio';
+import { getAudioEngine, useMuteState } from '@/shared/lib/audio';
 import { useI18n } from '@/shared/lib/i18n';
 import { TEXT } from './kids.messages';
 import { Icon } from '@/shared/ui';
 import { MINUTES, type TMinutes, type TPlayers } from './model/kids-game';
 import { attachKidsControls, HOLD_MS } from './lib/kids-controls';
 import { KidsScene } from './lib/kids-scene';
+import type { TKidsVolume } from './lib/kids-sound';
 import styles from './kids-page.module.css';
 
 function TinyTank({ right = false }: { right?: boolean }) {
@@ -46,7 +47,9 @@ export function KidsPage() {
     const router = useRouter();
     const [players, setPlayers] = useState<TPlayers>(1);
     const [minutes, setMinutes] = useState<TMinutes>(5);
-    const sound = useRef<HTMLInputElement>(null);
+    const { isMuted, setMuted } = useMuteState();
+    const [volume, setVolume] = useState<TKidsVolume>('on');
+    const sound = isMuted ? 'off' : volume;
     const [phase, setPhase] = useState<'setup' | 'play' | 'sleep' | 'asleep'>('setup');
     const canvas = useRef<HTMLCanvasElement>(null);
     const scene = useRef<KidsScene | null>(null);
@@ -56,7 +59,6 @@ export function KidsPage() {
         if (!canvas.current) return;
         // Музыка главной иначе продолжает играть при клиентском переходе.
         getAudioEngine().stopMusic();
-        if (sound.current) sound.current.checked = !getAudioEngine().isMuted();
         const arena = new KidsScene(
             canvas.current,
             () => setPhase('sleep'),
@@ -79,9 +81,15 @@ export function KidsPage() {
         );
     }, [active, router]);
 
+    function chooseSound(mode: TKidsVolume) {
+        if (mode !== 'off' && isMuted) setMuted(false);
+        setVolume(mode);
+        scene.current?.previewSound(mode);
+    }
+
     function start() {
         if (!scene.current) return;
-        scene.current.start(minutes, !!sound.current?.checked, players);
+        scene.current.start(minutes, sound, players);
         setPhase('play');
     }
 
@@ -150,10 +158,25 @@ export function KidsPage() {
                                 ))}
                             </div>
                         </fieldset>
-                        <label className={styles.sound}>
-                            <input type="checkbox" ref={sound} defaultChecked />
-                            {t(TEXT.soft)}
-                        </label>
+                        <div className={styles.sound} role="group" aria-label={t(TEXT.volume)}>
+                            <span aria-live="polite">{t(isMuted ? TEXT.muted : TEXT.sample)}</span>
+                            <div className={styles.options}>
+                                {(['on', 'soft', 'off'] as const).map((mode) => (
+                                    <button
+                                        key={mode}
+                                        type="button"
+                                        aria-pressed={sound === mode}
+                                        onClick={() => chooseSound(mode)}
+                                    >
+                                        <Icon
+                                            name={mode === 'off' ? 'mute' : 'sound'}
+                                            size={mode === 'soft' ? 14 : 19}
+                                        />
+                                        {t(TEXT[mode])}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
                         <button className={styles.start} type="button" onClick={start}>
                             <Icon name="play" size={18} />
                             {t(TEXT.start)}

@@ -15,6 +15,7 @@ import {
     musicSet,
     pickTrack,
     useMuteState,
+    useSoundButton,
     bindMusicSettings,
     type TMusicChoice,
     type TMusicPlace,
@@ -63,7 +64,7 @@ function useRecord() {
 
 function Volume() {
     const { t } = useI18n();
-    const { isMuted, toggle } = useMuteState();
+    const { enabled, press } = useSoundButton();
     const settings = useStore(musicSet.panel, (s) => s.settings);
     return (
         <>
@@ -82,10 +83,13 @@ function Volume() {
             <button
                 type="button"
                 className="grid size-11 shrink-0 cursor-pointer place-items-center text-text hover:text-primary"
-                aria-label={t(isMuted ? TEXT.unmute : TEXT.mute)}
-                onClick={toggle}
+                data-audio-start={!enabled || undefined}
+                aria-pressed={enabled}
+                aria-label={t(enabled ? TEXT.mute : TEXT.unmute)}
+                title={t(enabled ? TEXT.mute : TEXT.unmute)}
+                onClick={press}
             >
-                <Icon name={isMuted ? 'mute' : 'sound'} size={18} />
+                <Icon name={enabled ? 'sound' : 'mute'} size={18} />
             </button>
         </>
     );

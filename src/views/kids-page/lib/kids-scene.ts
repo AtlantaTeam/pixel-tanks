@@ -17,7 +17,7 @@ import {
 import { TogetherGame } from '../model/together-game';
 import { paintTogether } from './together-scene';
 import { paintFriend } from './friends';
-import { KidsSound } from './kids-sound';
+import { KidsSound, type TKidsVolume } from './kids-sound';
 import { butterfly, flower, oval, paintShot, paintTap } from './surprises';
 
 function paintNight(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -151,12 +151,16 @@ export class KidsScene {
         this.loop();
     }
 
-    start(minutes: TMinutes, sound: boolean, players: TPlayers = 1) {
+    previewSound(mode: TKidsVolume) {
+        if (!this.disposed && !this.game.started) this.sound.preview(mode);
+    }
+
+    start(minutes: TMinutes, sound: TKidsVolume, players: TPlayers = 1) {
         if (this.game.started || this.disposed) return;
         const now = Date.now();
         this.game.start(minutes, now);
         if (players === 2) this.together = new TogetherGame(this.game);
-        if (sound) this.sound.start();
+        this.sound.start(sound, minutes, now);
         this.alarm = window.setTimeout(this.bedtime, this.game.deadline - now);
     }
 
@@ -166,18 +170,19 @@ export class KidsScene {
         const shot = this.together
             ? this.together.press(id, x, y, this.w, this.h, now)
             : this.game.fire(x, y, this.w, this.h, now, this.motion.matches);
-        if (shot) this.sound.pop();
+        if (shot) this.sound.shot(shot, this.together && x >= this.w * 0.5 ? 1 : 0);
     };
 
     private bedtime = () => {
         if (this.asleep || this.disposed) return;
         this.asleep = true;
         this.together?.cancel();
-        this.sound.stop();
+        this.sound.sleep();
         this.onSleep();
     };
 
     private visibility = () => {
+        this.sound.visibility(document.hidden);
         if (Date.now() >= this.game.deadline) this.bedtime();
         if (!document.hidden) this.draw(Date.now());
     };
@@ -218,7 +223,10 @@ export class KidsScene {
             this.draw(now);
         }
         if (!finished) this.frameId = requestAnimationFrame(this.loop);
-        else this.onSettled();
+        else {
+            this.sound.stop();
+            this.onSettled();
+        }
     };
 
     private draw(now: number) {
@@ -242,6 +250,7 @@ export class KidsScene {
 
         if (this.together) {
             this.together.update(now);
+            this.sound.update(now, this.together);
             paintTogether(
                 ctx,
                 this.together,
@@ -255,6 +264,7 @@ export class KidsScene {
                 reduced,
             );
         } else {
+            this.sound.update(now);
             this.drawSolo(ctx, now, sleep, reduced);
         }
         if (preview) ctx.restore();

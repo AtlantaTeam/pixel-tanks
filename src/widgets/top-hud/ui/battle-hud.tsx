@@ -5,7 +5,7 @@ import { pauseOnTouch } from '../lib/pause-on-touch';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '@/shared/ui';
 import { useI18n } from '@/shared/lib/i18n';
-import { useMuteState } from '@/shared/lib/audio';
+import { useSoundButton } from '@/shared/lib/audio';
 import {
     MAX_HP,
     deriveOutcome,
@@ -92,7 +92,7 @@ export function AirGauge({ wind, shift = 0 }: { wind: number; shift?: number }) 
 
 export function BattleHud({ onPause, music }: { onPause: () => void; music?: ReactNode }) {
     const { t } = useI18n();
-    const { isMuted, toggle } = useMuteState();
+    const { enabled, press } = useSoundButton();
     const bar = useArenaInset<HTMLDivElement>('top');
     const hp = useGameStore((s) => s.hp);
     const turn = useGameStore((s) => s.turn);
@@ -119,10 +119,13 @@ export function BattleHud({ onPause, music }: { onPause: () => void; music?: Rea
                 <button
                     type="button"
                     className="armor-key mute-key"
-                    aria-label={t(isMuted ? TEXT.unmute : TEXT.mute)}
-                    onClick={toggle}
+                    data-audio-start={!enabled || undefined}
+                    aria-pressed={enabled}
+                    aria-label={t(enabled ? TEXT.mute : TEXT.unmute)}
+                    title={t(enabled ? TEXT.mute : TEXT.unmute)}
+                    onClick={press}
                 >
-                    <Icon name={isMuted ? 'mute' : 'sound'} size={24} />
+                    <Icon name={enabled ? 'sound' : 'mute'} size={24} />
                 </button>
                 <ArmorGauge hp={hp.player} active={!bot} />
                 <div className="turn-crest armor-plate" data-metal={bot ? 'enemy' : 'player'}>

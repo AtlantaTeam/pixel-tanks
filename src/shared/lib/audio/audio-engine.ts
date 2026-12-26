@@ -46,6 +46,7 @@ export class AudioEngine {
     private ctx: AudioContext | null = null;
     private masterGain: GainNode | null = null;
     private musicGain: GainNode | null = null;
+    private musicInput: GainNode | null = null;
     private sfxGain: GainNode | null = null;
     private readonly buffers = new Map<string, AudioBuffer>();
     private readonly loading = new Map<string, Promise<AudioBuffer | null>>();
@@ -100,8 +101,12 @@ export class AudioEngine {
         this.musicGain = musicGain;
         this.sfxGain = sfxGain;
         this.applyLevels();
-        this.site?.world.connect(sfxGain);
         if (this.site) {
+            // Удар ненадолго освобождает место в миксе, сохраняя
+            // независимыми выключатель музыки и огибающие её слоёв.
+            this.musicInput = ctx.createGain();
+            this.musicInput.connect(musicGain);
+            this.site.world.connect(sfxGain, this.musicInput.gain);
             const ambience = ctx.createGain();
             ambience.gain.value = 0.5;
             ambience.connect(sfxGain);
@@ -115,7 +120,7 @@ export class AudioEngine {
         this.unlocked = true;
         const ctx = this.ensureContext();
         if (this.site && (this.hidden || this.site.panel.getState().paused)) {
-            if (this.musicGain) this.site.connect(this.musicGain);
+            if (this.musicInput) this.site.connect(this.musicInput);
             return;
         }
         if (ctx && ctx.state === 'suspended') {
@@ -123,7 +128,7 @@ export class AudioEngine {
                 // разблокировка не удалась — попробуем на следующем жесте
             });
         }
-        if (ctx && this.musicGain && this.site) this.site.connect(this.musicGain);
+        if (ctx && this.musicInput && this.site) this.site.connect(this.musicInput);
     }
 
     setHidden(hidden: boolean) {
@@ -135,7 +140,7 @@ export class AudioEngine {
         const site = this.site;
         if (!site) return;
         const { settings, paused } = site.panel.getState();
-        const silent = this.muted || this.hidden || paused;
+        const silent = this.muted || this.hidden || paused || (!settings.musicOn && !settings.fxOn);
         site.silence(silent || !settings.musicOn || !settings.volume);
         // При паузе или скрытии вкладки замирают и часы голосов. Удалять их
         // здесь нельзя: пропадут свист в полёте и отложенные отскоки башни.
@@ -277,6 +282,13 @@ export class AudioEngine {
 
     isMuted(): boolean {
         return this.muted;
+    }
+
+    /** Детская сцена со своим миксом. Общие громкость, тишина и пауза
+     * вкладки действуют и здесь. Вызывать только по жесту взрослого. */
+    kidsOutput(): AudioNode | null {
+        void this.resume();
+        return this.masterGain;
     }
 }
 
