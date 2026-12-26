@@ -18,13 +18,16 @@ import { encodeReplayV6 } from '@/entities/replays';
 import { useDailySubmission } from '@/widgets/game-over-dialog';
 import { usePlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
-import { Dialog, Icon, LanguageSwitch } from '@/shared/ui';
+import { ArmorButton, armorButtonClass, Dialog, Icon, LanguageSwitch } from '@/shared/ui';
 import { BattleDeck } from '@/widgets/game-controls';
 import { BattleHud } from '@/widgets/top-hud';
+import { BattleLoading, BattleBackdrop } from '@/widgets/battle-status';
 import { BattlePause } from '@/widgets/pause-overlay';
 import { ShotComic } from './shot-comic';
 import { PassTurn } from './pass-turn';
 import { VersusEnd } from './versus-end';
+import { RoomControls, type TRoomView } from './room-controls';
+import online from './room.module.css';
 import { BATTLE_TEXT as TEXT } from './battle.messages';
 
 function ImpactNote({ result, duel }: { result: TShotResult; duel?: boolean }) {
@@ -87,8 +90,10 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
         url.searchParams.set('preview', locale);
         try {
             await navigator.clipboard.writeText(url.href);
+            setCopy('');
             setCopied(true);
         } catch {
+            setCopied(false);
             setCopy(url.href);
         }
     }
@@ -151,31 +156,51 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
                     </Link>
                 </div>
                 {playback && (
-                    <div className="flex flex-wrap justify-center gap-x-5">
-                        <Link href={playback} prefetch={false} className="battle-share">
+                    <div className="battle-invite-links">
+                        <Link
+                            href={playback}
+                            prefetch={false}
+                            className={armorButtonClass('ghost', 'sm')}
+                        >
                             <Icon name="play" size={18} />
                             {t(TEXT.watch)}
                         </Link>
-                        <button type="button" className="battle-share" onClick={challenge}>
-                            <Icon name="share" size={18} />
+                        <ArmorButton
+                            size="sm"
+                            data-metal="gold"
+                            variant="accent"
+                            onClick={challenge}
+                            aria-live="polite"
+                        >
+                            <Icon name={copied ? 'check' : 'share'} size={18} />
                             {t(copied ? TEXT.copied : TEXT.share)}
-                        </button>
+                        </ArmorButton>
                     </div>
                 )}
                 {copy && (
-                    <input
-                        readOnly
-                        value={copy}
-                        aria-label={t(TEXT.share)}
-                        onFocus={(event) => event.target.select()}
-                    />
+                    <label className="battle-invite-copy">
+                        <span role="status">{t(TEXT.copyHint)}</span>
+                        <input
+                            readOnly
+                            value={copy}
+                            aria-label={t(TEXT.share)}
+                            onFocus={(event) => event.target.select()}
+                            onClick={(event) => event.currentTarget.select()}
+                        />
+                    </label>
                 )}
             </div>
         </Dialog>
     );
 }
 
-export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof GameCanvas> }) {
+export function BattlePage({
+    game,
+    room,
+}: {
+    game: ComponentPropsWithoutRef<typeof GameCanvas>;
+    room?: TRoomView;
+}) {
     const paused = game.paused ?? false;
     const [risk, setRisk] = useState(false);
     const [best, setBest] = useState<TShotStrip>();
@@ -189,6 +214,15 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
     const ref = useRef<TGameCanvasHandle>(null);
     const current = useGameStore((s) => s.battleSeed);
     const turn = useGameStore((s) => s.turn);
+    const networkLock = !room
+        ? undefined
+        : room.snapshot.seat === null
+          ? 'watching'
+          : !room.connection.connected || room.connection.sending
+            ? 'syncing'
+            : room.snapshot.seat !== pilot || room.snapshot.game.turn !== pilot
+              ? 'partner'
+              : undefined;
     // У просмотра нет собственной записи. Его итог не должен открывать финал новой арены.
     const over = useGameStore((s) => s.isGameOver && s.replayV6?.rulesVersion === 2);
     const sky = pickSkyPreset(current ?? game.seed ?? '42').id;
@@ -197,15 +231,23 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
 
     return (
         <main
-            className="battle safe-area-inset relative h-dvh overflow-hidden"
+            className={
+                'battle safe-area-inset relative h-dvh overflow-hidden' +
+                (room ? ' ' + online.board : '')
+            }
             data-sky={sky}
             data-turn={turn}
             data-mode={versus?.mode}
             data-world={game.world}
             data-pilot={pilot}
+            data-seat={room ? (room.snapshot.seat ?? 'spectator') : undefined}
+            data-match={room?.snapshot.game.no}
+            data-seq={room?.snapshot.game.moves.length}
             data-intensity={calm ? 'calm' : undefined}
         >
             <div className="relative h-full" inert={paused || over || handoff}>
+                {game.field && <BattleBackdrop field={game.field} />}
+                <BattleLoading />
                 <GameCanvas
                     {...game}
                     wow
@@ -221,7 +263,12 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                     music={<MusicPlayer compact />}
                     onPause={() => ref.current?.dispatch({ type: 'pause' })}
                 />
-                <BattleDeck gameApiRef={ref} risk={risk} versus={versus} />
+                <BattleDeck
+                    gameApiRef={ref}
+                    risk={risk}
+                    versus={versus}
+                    networkLock={networkLock}
+                />
                 {result && (
                     <ImpactNote
                         key={`impact-${result.shot}`}
@@ -229,6 +276,7 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                         duel={versus?.mode === 'duel'}
                     />
                 )}
+                {room && !over && <RoomControls {...room} />}
             </div>
             {handoff && !paused && <LanguageSwitch className="pass-language" />}
             {handoff && !paused && versus && pilot !== undefined && (
@@ -243,7 +291,7 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                 open={paused}
                 versus={versus}
                 onResume={() => ref.current?.dispatch({ type: 'resume' })}
-                onRestart={() => restart(true)}
+                onRestart={room ? undefined : () => restart(true)}
                 soundControls={<PauseSound />}
             />
             {over &&
@@ -252,8 +300,9 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                         versus={versus}
                         best={best}
                         rightBest={rightBest}
+                        room={room}
                         restart={restart}
-                        highFive={highFive}
+                        highFive={highFive || !!room?.snapshot.highFive}
                     />
                 ) : (
                     <RoundEnd restart={restart} best={best} />

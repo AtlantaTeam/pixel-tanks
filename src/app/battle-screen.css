@@ -1055,7 +1055,7 @@
 .battle .battle-summary[data-outcome='defeat'] {
     --result: var(--armor-purple);
 }
-.battle .battle-summary .armor-title {
+.battle .battle-summary > .armor-title {
     color: var(--result);
     margin: 4px 0 20px;
 }
@@ -1418,7 +1418,7 @@
     .battle .battle-deck {
         animation: battle-deck-in 0.53s cubic-bezier(0.15, 0.83, 0.08, 1.08);
     }
-    .battle .battle-summary .armor-title {
+    .battle .battle-summary > .armor-title {
         animation: battle-outcome 0.37s cubic-bezier(0.16, 0.76, 0.25, 1.25);
     }
 }
@@ -1531,6 +1531,120 @@
             opacity: 0.42;
         }
     }
+}
+
+/* Слой ожидания не влияет на размеры игрового поля. */
+.battle:has(.game-canvas[data-engine-mode]) [data-loading] {
+    display: none;
+}
+.battle .battle-hud .battle-sound-note {
+    display: none;
+}
+@media (max-width: 759px) and (min-height: 585px) {
+    .battle .battle-hud .battle-sound-note {
+        display: flex;
+        z-index: 1;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: var(--edge-space);
+        padding: 8px 12px;
+        max-width: calc(100vw - 28px);
+        font: 750 12px/1.26 var(--armor-font);
+        color: var(--armor-gold);
+        background: linear-gradient(90deg, transparent, #080b17bb), var(--armor-metal);
+        box-shadow:
+            inset 0 2px var(--armor-edge),
+            inset 0 -3px var(--armor-ink);
+        clip-path: var(--armor-shape);
+        pointer-events: none;
+        animation: none;
+    }
+    .battle .battle-sound-note > span + span {
+        color: var(--armor-muted);
+        font-weight: 550;
+        font-size: 10px;
+    }
+}
+.battle [data-testid='gesture-overlay'] {
+    --color-accent: var(--armor-green);
+    --color-danger: var(--armor-danger);
+}
+.battle [data-testid='arena-turn-ring'] {
+    box-shadow:
+        inset 0 0 0 2px var(--armor-violet),
+        inset 0 0 25px #bf66f53d;
+}
+.battle .battle-invite-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+.battle .battle-dialog .battle-invite-links .armor-key {
+    padding-inline: 6px;
+    font-size: clamp(11px, 3vw, 14px);
+}
+.battle .battle-invite-links svg {
+    flex: none;
+}
+.battle .battle-invite-copy {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    text-align: left;
+    font: 600 12px/1.38 var(--armor-font);
+    color: var(--armor-gold);
+}
+.battle .battle-invite-copy input {
+    border: 2px solid var(--armor-edge);
+    box-shadow: var(--armor-recess);
+    font: 600 14px/1.25 var(--armor-mono);
+    color: var(--armor-light);
+    padding: 6px 12px;
+    cursor: text;
+}
+.battle .battle-share.armor-key {
+    width: 100%;
+    color: var(--armor-gold);
+}
+@media (max-height: 550px) and (min-width: 680px) {
+    .battle .battle-result:has(.battle-invite-links) {
+        width: min(94vw, 980px);
+    }
+    .battle .battle-summary:has(.battle-invite-links) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        column-gap: 18px;
+        row-gap: 8px;
+    }
+    .battle .battle-summary:has(.battle-invite-links) h2 {
+        grid-column: 1/-1;
+        font-size: 25px;
+        margin-block: 0 6px;
+    }
+    .battle .battle-summary:has(.battle-invite-links) > div:has(.shot-comic) {
+        grid-column: 1;
+        grid-row: 2/6;
+    }
+    .battle .battle-summary:has(.battle-invite-links) > :not(h2, div:has(.shot-comic), label) {
+        grid-column: 2;
+        margin: 0;
+    }
+    .battle .battle-summary:has(.battle-invite-links) dl {
+        padding: 6px 0;
+    }
+    .battle .battle-summary:has(.battle-invite-links) .armor-fire {
+        min-height: 46px;
+    }
+    .battle .battle-summary .battle-invite-copy {
+        grid-column: span 2;
+        margin-top: 0;
+        gap: 4px;
+    }
+}
+.battle:not(:has(.game-canvas[data-engine-mode])) .battle-sound-note {
+    visibility: hidden;
 }
 
 /* Смена языка остаётся в двух прежних рядах. Высота и рабочая зона арены

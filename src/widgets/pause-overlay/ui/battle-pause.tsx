@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
 import { usePlayerSettings, patchPlayerSettings } from '@/shared/lib/player-settings';
 import { BOT_LEVELS, type TVersus } from '@/shared/model';
-import { Dialog, Icon, LanguageSwitch, Toggle } from '@/shared/ui';
+import { ArmorSwitch, Dialog, Icon, LanguageSwitch } from '@/shared/ui';
 import { TEXT } from './battle-pause.messages';
 
 const LEVEL_NAMES = [TEXT.rookie, TEXT.marksman, TEXT.expert];
@@ -14,7 +14,7 @@ type TBattlePauseProps = {
     versus?: TVersus;
     open: boolean;
     onResume: () => void;
-    onRestart: () => void;
+    onRestart?: () => void;
     soundControls: ReactNode;
 };
 
@@ -25,7 +25,7 @@ export function BattlePause({
     soundControls,
     versus,
 }: TBattlePauseProps) {
-    const { t, locale } = useI18n();
+    const { t } = useI18n();
     const level = usePlayerSettings((s) => s.botLevel);
     const calm = usePlayerSettings((s) => s.calmHud);
     return (
@@ -53,12 +53,22 @@ export function BattlePause({
                 <strong>{t(TEXT.controls)}</strong>
                 <p className="pointer-coarse:hidden">{t(TEXT.desktop)}</p>
                 <p className="hidden pointer-coarse:block">{t(TEXT.touch)}</p>
-                {versus && <p>{t(versus.mode === 'duel' ? TEXT.duel : TEXT.team)}</p>}
+                {versus && (
+                    <p>
+                        {t(
+                            !onRestart
+                                ? TEXT.linked
+                                : versus.mode === 'duel'
+                                  ? TEXT.duel
+                                  : TEXT.team,
+                        )}
+                    </p>
+                )}
             </div>
             <div className="battle-switches">
                 <strong>{t(TEXT.sound)}</strong>
                 {soundControls}
-                <Toggle
+                <ArmorSwitch
                     label={t(TEXT.calm)}
                     checked={calm}
                     onChange={(v) => patchPlayerSettings({ calmHud: v })}
@@ -86,28 +96,16 @@ export function BattlePause({
                     </div>
                 </div>
             )}
-            <div className="battle-locales">
-                <strong>{t(TEXT.language)}</strong>
-                {(['ru', 'en'] as const).map((id) => (
-                    <button
-                        className="armor-key"
-                        key={id}
-                        type="button"
-                        aria-pressed={id === locale}
-                        onClick={() => patchPlayerSettings({ locale: id })}
-                    >
-                        {id.toUpperCase()}
-                    </button>
-                ))}
-            </div>
             <button type="button" className="armor-fire" onClick={onResume}>
                 {t(TEXT.resume)}
             </button>
             <div className="battle-modal-actions">
-                <button type="button" className="armor-key" onClick={onRestart}>
-                    <Icon name="replay" size={18} />
-                    {t(TEXT.restart)}
-                </button>
+                {onRestart && (
+                    <button type="button" className="armor-key" onClick={onRestart}>
+                        <Icon name="replay" size={18} />
+                        {t(TEXT.restart)}
+                    </button>
+                )}
                 <Link href="/?look=wow" className="armor-key">
                     {t(TEXT.menu)}
                 </Link>

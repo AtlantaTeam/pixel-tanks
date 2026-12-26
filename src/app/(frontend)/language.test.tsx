@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { encodeReplay } from '@/entities/replays';
 import { LocaleProvider } from '@/shared/lib/i18n';
 import type { TLocale } from '@/shared/model';
-import { GamePage } from '@/views/game-page';
+import { GamePage, RoomPage, ROOM_TEXT } from '@/views/game-page';
+import { BattleLoading, BattleStatus } from '@/widgets/battle-status';
 import { KidsPage } from '@/views/kids-page';
 import { MainPage } from '@/views/main-page';
 import { MusicPage } from '@/views/music-page';
@@ -58,8 +59,16 @@ const SCREENS = {
     ),
     малыши: <KidsPage />,
     музыка: <MusicPage />,
+    'пульт классики': <MusicPage classic />,
+    'подключение к другу': <RoomPage id={'A'.repeat(22)} />,
+    'закрытый бой': <RoomPage id="expired" />,
+    'загрузка боя': <BattleLoading />,
+    'загрузка записи': <BattleLoading film />,
+    'нет страницы': <BattleStatus kind="missing" />,
+    'ошибка игры': <BattleStatus kind="error" retry={vi.fn()} />,
     реплей: <ReplayPage code={code} />,
     'битая ссылка': <ReplayPage code="!*!" />,
+    'битая ссылка в классике': <ReplayPage code="!*!" wow={false} />,
 };
 
 describe.each(['ru', 'en'] as const)('Язык экрана · %s', (locale) => {
@@ -94,6 +103,11 @@ describe.each(['ru', 'en'] as const)('Язык экрана · %s', (locale) => 
             expect(texts.filter((text) => foreign(locale, text))).toEqual([]);
         },
     );
+
+    it('приглашение, ожидание, реакции и сообщения о потере связи говорят на языке пилота', () => {
+        const labels = Object.values(ROOM_TEXT).map((text) => text[locale].replace(/\{\w+\}/g, ''));
+        expect(labels.filter((value) => foreign(locale, value))).toEqual([]);
+    });
 
     it('вкладка и описание картинки соответствуют языку', () => {
         for (const key of Object.keys(PAGES) as TPage[]) {

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { decodeBattleReplay } from '@/entities/replays';
 import { pageMetadata } from '../../page-metadata';
-import { LanguageSwitch } from '@/shared/ui';
 import { ReplayPage } from '@/views/replay-page';
 
 type TPageProps = {
@@ -21,12 +20,9 @@ export default async function Page({ params, searchParams }: TPageProps) {
     const { code } = await params;
     const { look } = await searchParams;
     return (
-        <>
-            <LanguageSwitch variant={look === 'classic' ? 'classic' : 'steel'} floating />
-            <ReplayPage
-                code={code}
-                wow={look === 'wow' ? true : look === 'classic' ? false : undefined}
-            />
-        </>
+        <ReplayPage
+            code={code}
+            wow={look === 'wow' ? true : look === 'classic' ? false : undefined}
+        />
     );
 }

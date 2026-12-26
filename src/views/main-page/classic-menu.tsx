@@ -9,11 +9,11 @@ import { MusicPlayer } from '@/features/music-player';
 import { TankSkinPicker } from '@/features/tank-skin-select';
 import { APP_NAME } from '@/shared/config';
 import { SoundPrompt } from '@/shared/lib/audio';
-import { LanguageSwitch, SegmentedControl, buttonClasses } from '@/shared/ui';
+import { LanguageSwitch, buttonClasses } from '@/shared/ui';
 import styles from './classic-menu.module.css';
 
 export function ClassicMenu({ language }: { language?: TLocale }) {
-    const { locale, t, changeLanguage } = useMenuLanguage(language);
+    const { locale, t } = useMenuLanguage(language);
     return (
         <main className="relative flex min-h-dvh flex-col items-center justify-center gap-5 overflow-hidden px-4 py-6 sm:px-6 lg:gap-4 lg:py-4">
             {/* Пульсирующее радиальное свечение в тон арта */}
@@ -97,15 +97,6 @@ export function ClassicMenu({ language }: { language?: TLocale }) {
                     <Link href="/" className={buttonClasses('ghost', 'sm')}>
                         {t(MAIN_TEXT.live)}
                     </Link>
-                    <SegmentedControl
-                        label={t(TEXT.language)}
-                        value={locale}
-                        options={[
-                            { value: 'ru', label: 'RU' },
-                            { value: 'en', label: 'EN' },
-                        ]}
-                        onChange={changeLanguage}
-                    />
                 </div>
                 <TankSkinPicker />
             </div>

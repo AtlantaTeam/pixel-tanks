@@ -316,73 +316,104 @@
     color: var(--gold);
     flex-shrink: 0;
 }
-.drawer {
-    margin: auto;
-    padding: 0;
-    width: min(350px, calc(100% - 32px));
-    max-height: 90dvh;
-    background: #11152b;
-    color: inherit;
-    border: 2px solid #6378a7;
-    box-shadow: 0 10px 24px #020111cc;
-    text-align: left;
+.drawer:global(.armor-dialog) {
+    width: min(calc(100vw - 24px), 445px);
 }
-.drawer::backdrop {
-    background: #04071bba;
+.drawer :global(.armor-heading) > svg {
+    color: var(--armor-gold);
+    order: -1;
 }
-.drawer > div {
-    padding: 12px 20px 24px;
+.drawer :global(.armor-body) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
 }
-.drawer header,
-.drawer a,
-.lang {
+.drawer .lang,
+.drawer a {
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 56px;
-    font-weight: 750;
-}
-.drawer header,
-.drawer a {
-    justify-content: space-between;
-}
-.drawer a,
-.lang {
-    border-top: 1px solid #37405b;
-}
-.drawer h2 {
-    font: italic 950 24px/1 var(--ui);
-    text-transform: uppercase;
-}
-.drawer button {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
+    gap: 8px;
 }
 .lang button:first-child {
     margin-left: auto;
 }
-.lang button[aria-pressed='true'] {
-    color: var(--green);
-    background: #222945;
+.drawer .lang,
+.drawer .setting > span {
+    font: 850 13px/1.26 var(--ui);
+    color: var(--armor-gold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.drawer a:global(.armor-key) {
+    justify-content: space-between;
+    font-size: 14px;
+    min-height: 48px;
 }
 .drawer h3 {
-    margin-top: 20px;
+    margin-top: 5px;
+    padding-top: 14px;
+    border-top: 1px solid var(--armor-line);
 }
 .drawer ul {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 12px;
-    color: #b8c5e0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    color: var(--armor-muted);
     font-size: 13px;
+}
+.drawer li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.drawer li::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: var(--armor-edge);
+    box-shadow: 0 1px var(--armor-shadow);
+}
+.setting {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+.drawer .setting [role='radio'] {
+    flex: 1 1 auto;
+    letter-spacing: -0.02em;
+    padding-inline: 4px;
+    font-size: clamp(11px, 3vw, 13px);
+}
+@media (max-height: 650px) {
+    .drawer :global(.armor-body) {
+        gap: 9px;
+    }
+}
+@media (min-width: 650px) and (max-height: 590px) {
+    .drawer:global(.armor-dialog) {
+        width: min(94vw, 800px);
+    }
+    .drawer :global(.armor-body) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px 19px;
+    }
+    .drawer .lang {
+        grid-column: span 2;
+    }
+    .drawer h3 {
+        margin: 0;
+        padding: 4px 0;
+    }
+    .drawer ul {
+        gap: 4px;
+        font-size: 12px;
+    }
 }
 @media (hover: hover) {
     .small:hover,
     .menu:hover,
     .picker button:hover,
-    .drawer :is(a, button):hover,
+    .drawer a:hover,
     .header aside :is(a, button):hover {
         color: var(--gold);
     }
@@ -546,23 +577,6 @@
     }
 }
 
-.setting {
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-    border-top: 1px solid #37405b;
-    padding-block: 10px;
-}
-.setting > span {
-    font-weight: 750;
-}
-.setting button {
-    width: auto;
-    font-size: clamp(9px, 2.8vw, 11px);
-    padding-inline: 2px;
-    letter-spacing: 0;
-}
-
 /* Две равные точки входа помещаются в прежнюю высоту пульта. */
 .ridge .actions {
     width: min(38%, 490px);
@@ -651,6 +665,9 @@
     }
 }
 
+.ridge:has(dialog[open]) > .header .language {
+    visibility: hidden;
+}
 .header > button.language {
     width: 48px;
     height: 48px;

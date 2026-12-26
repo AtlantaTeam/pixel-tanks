@@ -34,6 +34,7 @@ const MIN_RADIO_SCALE = 0.7;
 
 type TReplayCanvasProps = {
     onInvalid?: () => void;
+    onCompactReply?: (reply: TBotReply) => void;
     replay: TReplay | TReplayV6;
     wow?: boolean;
     paused?: boolean;
@@ -51,6 +52,7 @@ export function ReplayCanvas({
     onBattleEvent,
     paused = false,
     onInvalid,
+    onCompactReply,
 }: TReplayCanvasProps) {
     const { locale } = useI18n();
     const getLocale = useEffectEvent(() => locale);
@@ -133,6 +135,11 @@ export function ReplayCanvas({
                         replay.height,
                         canvas.getBoundingClientRect(),
                     );
+                    // В маленьком кадре реплику принимает пульт под экраном.
+                    if (wow && onCompactReply && fit.scale < MIN_RADIO_SCALE) {
+                        onCompactReply(reply);
+                        return;
+                    }
                     setBotBubble({
                         reply,
                         fit,

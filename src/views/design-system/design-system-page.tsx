@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { APP_NAME } from '@/shared/config';
 import { ThemeScope, type TFaction, type TIntensity } from '@/shared/lib/theme';
 import { LanguageSwitch, SegmentedControl, type TSegmentedControlOption } from '@/shared/ui';
+import { ArmorKit } from './armor-kit';
 import { ArmorShowcase } from './armor-showcase';
 import { AtomicComponentsSection } from './atomic-components-section';
 import { BaseComponentsSection } from './base-components-section';
@@ -250,7 +251,8 @@ export function DesignSystemPage() {
             data-testid="ds-faction-scope"
             className="block min-h-dvh bg-bg text-text"
         >
-            <main className="px-4 py-10 sm:px-6 lg:px-10">
+            <ArmorKit />
+            <main id="inventory" className="px-4 py-10 sm:px-6 lg:px-10">
                 <div className="mx-auto flex max-w-6xl flex-col gap-22">
                     <header className="flex flex-col gap-5.5">
                         <p className="font-ui text-label tracking-[0.32em] text-accent uppercase">

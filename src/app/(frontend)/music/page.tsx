@@ -6,6 +6,10 @@ export async function generateMetadata() {
     return pageMetadata('music');
 }
 
-export default function Page() {
-    return <MusicPage />;
+export default async function Page({
+    searchParams,
+}: {
+    searchParams: Promise<{ look?: string | string[] }>;
+}) {
+    return <MusicPage classic={(await searchParams).look === 'classic'} />;
 }

@@ -18,5 +18,5 @@ export function useMenuLanguage(language?: TLocale) {
         window.history.replaceState(window.history.state, '', url);
     }, [language]);
 
-    return { ...i18n, changeLanguage: (locale: TLocale) => patchPlayerSettings({ locale }) };
+    return i18n;
 }

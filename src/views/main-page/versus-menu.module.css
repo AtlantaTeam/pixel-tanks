@@ -66,14 +66,11 @@
     font: italic 950 19px/1 var(--ui);
     color: var(--gold);
 }
-.modes button[aria-pressed='true'] {
-    background: var(--armor-grain), linear-gradient(#bdfb5c, #84d633 90%, #64b628);
-    clip-path: var(--shape);
-    color: #102014;
-    text-shadow: 0 1px #fff5;
-}
 .modes button[aria-pressed='true'] span {
-    color: #31541a;
+    color: var(--armor-accent);
+}
+.modes button[aria-pressed='true']::after {
+    background: linear-gradient(125deg, #bdfb5c29, transparent), var(--armor-metal);
 }
 .rule,
 .tip {
@@ -254,4 +251,34 @@
     left: -6px;
     right: auto;
     padding: 0;
+}
+.launches {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.chooser .launches .launch {
+    grid-column: auto;
+    padding: 6px 8px;
+    font-size: clamp(13px, 3.8vw, 18px);
+    line-height: 1.12;
+    text-wrap: balance;
+}
+.chooser .launches button:disabled {
+    filter: grayscale(0.7);
+}
+.error {
+    grid-column: span 2;
+    color: #ffb085;
+}
+@media (max-height: 520px) and (min-width: 540px) {
+    .launches {
+        gap: 5px;
+    }
+    .chooser .launches .launch {
+        font-size: clamp(10px, 1.8vw, 15px);
+    }
+    .chooser .launches svg {
+        display: none;
+    }
 }

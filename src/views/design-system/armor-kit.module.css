@@ -1,0 +1,81 @@
+.kit {
+    background: radial-gradient(ellipse at top, var(--armor-steel), var(--armor-shadow));
+    padding: clamp(1rem, 3vw, 3rem);
+    color: var(--armor-light);
+    font: 600 1rem/1.4 var(--armor-font);
+}
+.wrap {
+    max-width: 68rem;
+    margin: auto;
+}
+.kit h2 {
+    font-size: clamp(1.7rem, 5vw, 3.8rem);
+    margin-block: 1.75rem;
+}
+.top,
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem;
+}
+.top {
+    justify-content: space-between;
+}
+.top [role='radiogroup'] {
+    flex: auto;
+    max-width: 28rem;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+    gap: clamp(1rem, 4vw, 3rem);
+}
+.grid > div > h3,
+.grid h4,
+.tag {
+    display: block;
+    font: 700 0.94rem/1.4 var(--armor-mono);
+    color: var(--armor-gold);
+    margin-block: 1.4rem 0.55rem;
+}
+.tag {
+    margin-top: 0;
+}
+.grid h4 {
+    margin-top: 0.875rem;
+}
+.grid input,
+.kit :global(.armor-body) > button:global(.armor-fire) {
+    width: 100%;
+}
+.grid b {
+    color: var(--armor-accent);
+}
+.row button:global(.armor-fire) {
+    font-size: 1rem;
+}
+.face {
+    width: 3.75rem;
+    flex: none;
+}
+.grid ul + ul {
+    margin-top: 0.5rem;
+}
+.grid li span {
+    margin-left: auto;
+    color: var(--armor-muted);
+    font-size: 0.875rem;
+}
+.grid li.alert {
+    color: var(--armor-danger);
+    border-inline-start-color: currentColor;
+}
+.demo {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+}
+.demo .face {
+    width: 10rem;
+}
