@@ -1,6 +1,14 @@
 import type { TDictionary } from '@/shared/lib/i18n';
 
 export const REPLAY_TEXT = {
+    home: { ru: 'В меню', en: 'Main menu' },
+    shot: { ru: 'Выстрел', en: 'Shot' },
+    power: { ru: 'Сила', en: 'Power' },
+    angle: { ru: 'Угол', en: 'Angle' },
+    field: { ru: 'Карта', en: 'Map' },
+    ready: { ru: 'На позиции', en: 'Ready' },
+    result: { ru: 'Результат', en: 'Result' },
+    record: { ru: 'Запись боя', en: 'Battle recording' },
     pause: { ru: 'Пауза', en: 'Pause' },
     resume: { ru: 'Продолжить', en: 'Resume' },
     challenge: { ru: 'Побей мой бой', en: 'Beat my score' },

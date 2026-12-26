@@ -66,14 +66,11 @@
     font: italic 950 19px/1 var(--ui);
     color: var(--gold);
 }
-.modes button[aria-pressed='true'] {
-    background: var(--armor-grain), linear-gradient(#bdfb5c, #84d633 90%, #64b628);
-    clip-path: var(--shape);
-    color: #102014;
-    text-shadow: 0 1px #fff5;
-}
 .modes button[aria-pressed='true'] span {
-    color: #31541a;
+    color: var(--armor-accent);
+}
+.modes button[aria-pressed='true']::after {
+    background: linear-gradient(125deg, #bdfb5c29, transparent), var(--armor-metal);
 }
 .rule,
 .tip {

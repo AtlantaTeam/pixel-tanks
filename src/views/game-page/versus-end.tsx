@@ -107,7 +107,7 @@ export function VersusEnd({ versus, best, rightBest, highFive, restart }: TProps
                         {t(TEXT.home)}
                     </Link>
                 </div>
-                <Link href={playback} prefetch={false} className="battle-share">
+                <Link href={playback} prefetch={false} className="battle-share armor-key">
                     <Icon name="play" size={18} />
                     {t(TEXT.watch)}
                 </Link>

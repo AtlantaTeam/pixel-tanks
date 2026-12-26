@@ -4,6 +4,7 @@ import type { TLocale } from '@/shared/model';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
 import { decodeBattleReplay } from '@/entities/replays';
 import { hasStockArsenal, verifyBattle } from '@/features/game-engine';
+import { BattleStatus } from '@/widgets/battle-status';
 import { buttonClasses } from '@/shared/ui';
 import { ReplayPlayer } from './replay-player';
 
@@ -28,6 +29,15 @@ export function ReplayPage({ code, wow, locale = 'ru' }: TReplayPageProps) {
     const needsVerification = replay?.version === 6 && replay.rulesVersion === 2 && !paired;
     const verified = needsVerification ? verifyBattle(code) : null;
     if (!replay || (needsVerification && !verified) || (paired && !hasStockArsenal(replay))) {
+        if (wow !== false)
+            return (
+                <BattleStatus
+                    kind="replay"
+                    title={t(TEXT.missing)}
+                    description={t(TEXT.invalid)}
+                    start={t(TEXT.start)}
+                />
+            );
         return (
             <main className="safe-area-inset flex h-dvh flex-col items-center justify-center gap-6 overflow-hidden p-4 text-center">
                 <h1 className="font-display text-h2 text-primary uppercase">{t(TEXT.missing)}</h1>
@@ -43,7 +53,7 @@ export function ReplayPage({ code, wow, locale = 'ru' }: TReplayPageProps) {
         <ReplayPlayer
             key={code}
             replay={replay}
-            wow={paired || (wow ?? needsVerification)}
+            wow={paired || wow !== false}
             verified={verified}
             challenge={verified ? code : undefined}
         />

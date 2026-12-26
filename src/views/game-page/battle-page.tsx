@@ -18,9 +18,10 @@ import { encodeReplayV6 } from '@/entities/replays';
 import { useDailySubmission } from '@/widgets/game-over-dialog';
 import { usePlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
-import { Dialog, Icon } from '@/shared/ui';
+import { ArmorButton, armorButtonClass, Dialog, Icon } from '@/shared/ui';
 import { BattleDeck } from '@/widgets/game-controls';
 import { BattleHud } from '@/widgets/top-hud';
+import { BattleLoading, BattleBackdrop } from '@/widgets/battle-status';
 import { BattlePause } from '@/widgets/pause-overlay';
 import { ShotComic } from './shot-comic';
 import { PassTurn } from './pass-turn';
@@ -86,8 +87,10 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
         const url = new URL(playback, window.location.origin);
         try {
             await navigator.clipboard.writeText(url.href);
+            setCopy('');
             setCopied(true);
         } catch {
+            setCopied(false);
             setCopy(url.href);
         }
     }
@@ -149,24 +152,38 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
                     </Link>
                 </div>
                 {playback && (
-                    <div className="flex flex-wrap justify-center gap-x-5">
-                        <Link href={playback} prefetch={false} className="battle-share">
+                    <div className="battle-invite-links">
+                        <Link
+                            href={playback}
+                            prefetch={false}
+                            className={armorButtonClass('ghost', 'sm')}
+                        >
                             <Icon name="play" size={18} />
                             {t(TEXT.watch)}
                         </Link>
-                        <button type="button" className="battle-share" onClick={challenge}>
-                            <Icon name="share" size={18} />
+                        <ArmorButton
+                            size="sm"
+                            data-metal="gold"
+                            variant="accent"
+                            onClick={challenge}
+                            aria-live="polite"
+                        >
+                            <Icon name={copied ? 'check' : 'share'} size={18} />
                             {t(copied ? TEXT.copied : TEXT.share)}
-                        </button>
+                        </ArmorButton>
                     </div>
                 )}
                 {copy && (
-                    <input
-                        readOnly
-                        value={copy}
-                        aria-label={t(TEXT.share)}
-                        onFocus={(event) => event.target.select()}
-                    />
+                    <label className="battle-invite-copy">
+                        <span role="status">{t(TEXT.copyHint)}</span>
+                        <input
+                            readOnly
+                            value={copy}
+                            aria-label={t(TEXT.share)}
+                            onFocus={(event) => event.target.select()}
+                            onClick={(event) => event.currentTarget.select()}
+                        />
+                    </label>
                 )}
             </div>
         </Dialog>
@@ -204,6 +221,8 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
             data-intensity={calm ? 'calm' : undefined}
         >
             <div className="relative h-full" inert={paused || over || handoff}>
+                {game.field && <BattleBackdrop field={game.field} />}
+                <BattleLoading />
                 <GameCanvas
                     {...game}
                     wow

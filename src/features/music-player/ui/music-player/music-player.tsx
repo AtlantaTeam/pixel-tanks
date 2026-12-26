@@ -26,7 +26,18 @@ import {
     patchPlayerSettings,
     subscribePlayerSettings,
 } from '@/shared/lib/player-settings';
-import { Button, Icon, Toggle } from '@/shared/ui';
+import {
+    ArmorButton,
+    ArmorList,
+    ArmorSlider,
+    ArmorWindow,
+    ArmorSwitch,
+    Button as ClassicButton,
+    Icon,
+    Toggle as ClassicToggle,
+} from '@/shared/ui';
+import { Meter, TrackArt, SoundBooth } from './track-art';
+import styles from './console.module.css';
 
 const PLACES: Record<string, TMusicPlace> = {
     '/': 'hero',
@@ -61,13 +72,14 @@ function useRecord() {
     };
 }
 
-function Volume() {
+function Volume({ steel }: { steel: boolean }) {
+    const Range = steel ? ArmorSlider : 'input';
     const { t } = useI18n();
     const { isMuted, toggle } = useMuteState();
     const settings = useStore(musicSet.panel, (s) => s.settings);
     return (
         <>
-            <input
+            <Range
                 type="range"
                 min="0"
                 max="100"
@@ -91,10 +103,11 @@ function Volume() {
     );
 }
 
-function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
+function RecordRow({ id, choice, steel }: { id: TTrack; choice: TMusicChoice; steel: boolean }) {
     const { t } = useI18n();
     const { settings, paused, scene } = useStore(musicSet.panel);
     const track = TRACKS[id];
+    const Button = steel ? ArmorButton : ClassicButton;
     const selected =
         choice === settings.choice ||
         (scene.classic && choice === 'andrey' && settings.choice === 'auto');
@@ -103,11 +116,13 @@ function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
     const { isMuted, setMuted } = useMuteState();
     return (
         <li
+            data-track={id}
             className={clsx(
                 'flex items-center justify-between gap-2 border-l-4 px-3 py-2',
                 selected ? 'border-accent bg-panel-raised' : 'border-transparent bg-panel',
             )}
         >
+            {steel && <TrackArt id={id} />}
             <div className="min-w-0">
                 <h3 className="text-sm font-bold text-text">
                     {title}
@@ -134,10 +149,11 @@ function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
     );
 }
 
-function LocalMusic() {
+function LocalMusic({ steel }: { steel: boolean }) {
     const { t } = useI18n();
     const { settings, files, scene, paused } = useStore(musicSet.panel);
     const input = useRef<HTMLInputElement>(null);
+    const Button = steel ? ArmorButton : ClassicButton;
     const { setMuted } = useMuteState();
     return (
         <section className="border-2 border-border bg-surface p-4">
@@ -210,12 +226,16 @@ function LocalMusic() {
     );
 }
 
-export function MusicScreen({ close }: { close?: () => void }) {
+export function MusicScreen({ close, classic = false }: { close?: () => void; classic?: boolean }) {
     const { t, locale } = useI18n();
     const ref = useRef<HTMLDialogElement>(null);
     const { scene, settings, paused, error } = useStore(musicSet.panel);
     const { isMuted, setMuted } = useMuteState();
     const record = useRecord();
+    const steel = !classic && !scene.classic;
+    const Button = steel ? ArmorButton : ClassicButton;
+    const List = steel ? ArmorList : 'ul';
+    const sky = scene.place === 'battle' ? scene.sky : 'night';
     function choose(choice: TMusicChoice) {
         musicSet.choose(choice);
         if (isMuted && !paused) setMuted(false);
@@ -232,93 +252,103 @@ export function MusicScreen({ close }: { close?: () => void }) {
             dialog?.close();
         };
     }, []);
-    const controls = (
-        <>
-            <header
+    const header = (
+        <header
+            className={clsx(
+                'sticky top-0 z-10 flex items-center justify-between gap-2 border-b-2 border-border bg-surface px-3 py-3 sm:px-6',
+                scene.classic && 'max-[410px]:flex-wrap max-[410px]:py-2',
+            )}
+        >
+            <div
                 className={clsx(
-                    'sticky top-0 z-10 flex items-center justify-between gap-2 border-b-2 border-border bg-surface px-3 py-3 sm:px-6',
-                    scene.classic && 'max-[410px]:flex-wrap max-[410px]:py-2',
+                    'min-w-0',
+                    scene.classic &&
+                        'max-[410px]:flex max-[410px]:w-full max-[410px]:items-baseline max-[410px]:justify-between max-[410px]:gap-3',
                 )}
             >
-                <div
-                    className={clsx(
-                        'min-w-0',
-                        scene.classic &&
-                            'max-[410px]:flex max-[410px]:w-full max-[410px]:items-baseline max-[410px]:justify-between max-[410px]:gap-3',
-                    )}
-                >
-                    <h2 className="font-display text-xl uppercase text-primary max-[359px]:text-base">
-                        {t(TEXT.heading)}
-                    </h2>
-                    <p className="truncate text-[11px] text-text-muted" aria-live="polite">
-                        {record.label ?? record.author} · {record.title}
-                    </p>
-                </div>
-                <div
-                    className={clsx(
-                        'flex items-center',
-                        scene.classic &&
-                            'max-[410px]:w-full max-[410px]:justify-between max-[410px]:[&_input]:w-1/3',
-                    )}
-                >
-                    {scene.classic && (
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="m-0"
-                            aria-label={t(TEXT.next)}
-                            onClick={() => musicSet.next()}
-                        >
-                            <Icon name="arrow-r" size={16} />
-                        </Button>
-                    )}
-                    <Volume />
-                    {close ? (
-                        <Button
-                            aria-label={t(TEXT.close)}
-                            variant="ghost"
-                            size="icon"
-                            className="m-0"
-                            onClick={close}
-                        >
-                            <Icon name="close" size={16} />
-                        </Button>
-                    ) : (
-                        <Link
-                            className="grid size-11 place-items-center border-2 border-border-strong"
-                            href="/"
-                            aria-label={t(TEXT.home)}
-                        >
-                            <Icon name="arrow-l" size={16} />
-                        </Link>
-                    )}
-                </div>
-            </header>
+                {steel && (
+                    <Meter active={!isMuted && !paused && settings.musicOn && !record.label} />
+                )}
+                <h2 className="font-display text-xl uppercase text-primary max-[359px]:text-base">
+                    {t(TEXT.heading)}
+                </h2>
+                <p className="truncate text-[11px] text-text-muted" aria-live="polite">
+                    {record.label ?? record.author} · {record.title}
+                </p>
+            </div>
+            <div
+                className={clsx(
+                    'flex items-center',
+                    scene.classic &&
+                        'max-[410px]:w-full max-[410px]:justify-between max-[410px]:[&_input]:w-1/3',
+                )}
+            >
+                {scene.classic && (
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        className="m-0"
+                        aria-label={t(TEXT.next)}
+                        onClick={() => musicSet.next()}
+                    >
+                        <Icon name="arrow-r" size={16} />
+                    </Button>
+                )}
+                <Volume steel={steel} />
+                {close ? (
+                    <Button
+                        aria-label={t(TEXT.close)}
+                        variant="ghost"
+                        size="icon"
+                        className="m-0"
+                        onClick={close}
+                    >
+                        <Icon name="close" size={16} />
+                    </Button>
+                ) : (
+                    <Link
+                        className={
+                            steel
+                                ? 'armor-key armor-button armor-icon'
+                                : 'grid size-11 place-items-center border-2 border-border-strong'
+                        }
+                        href="/"
+                        aria-label={t(TEXT.home)}
+                    >
+                        <Icon name="arrow-l" size={16} />
+                    </Link>
+                )}
+            </div>
+        </header>
+    );
+    const catalog = (
+        <>
             <div className="grid gap-4 p-4 sm:grid-cols-[1.65fr_1fr] sm:p-6">
                 <div className="min-w-0">
                     <h3 className="mb-2 text-xs tracking-widest text-text-muted uppercase">
                         {t(TEXT.original)}
                     </h3>
-                    <ul>
+                    <List>
                         <RecordRow
+                            steel={steel}
                             id={scene.place === 'battle' && !scene.outcome ? 'battle' : 'menu'}
                             choice="andrey"
                         />
-                    </ul>
+                    </List>
                     <h3 className="mt-5 mb-2 text-xs tracking-widest text-text-muted uppercase">
                         {t(TEXT.dj)} · Astra
                     </h3>
-                    <ul className="space-y-1">
+                    <List className="space-y-1">
                         {DJ_TRACKS.map((id) => (
-                            <RecordRow key={id} id={id} choice={id} />
+                            <RecordRow steel={steel} key={id} id={id} choice={id} />
                         ))}
-                    </ul>
+                    </List>
                     <h3 className="mt-5 mb-2 text-xs tracking-widest text-text-muted uppercase">
                         {t(TEXT.cover)} · {TRACKS.hero.author}
                     </h3>
-                    <ul>
-                        <RecordRow id="hero" choice="hero" />
-                    </ul>
+                    <List>
+                        <RecordRow steel={steel} id="hero" choice="hero" />
+                    </List>
                 </div>
                 <aside className="flex min-w-0 flex-col gap-4 max-sm:contents">
                     <section
@@ -355,7 +385,12 @@ export function MusicScreen({ close }: { close?: () => void }) {
                             <p className="mt-3 text-xs text-primary">{t(TEXT.resume)}</p>
                         )}
                     </section>
-                    <LocalMusic />
+                    <LocalMusic steel={steel} />
+                    {steel && (
+                        <SoundBooth
+                            active={!isMuted && !paused && settings.musicOn && !record.label}
+                        />
+                    )}
                 </aside>
             </div>
             {error && (
@@ -365,9 +400,27 @@ export function MusicScreen({ close }: { close?: () => void }) {
             )}
         </>
     );
+    const controls = steel ? (
+        <ArmorWindow className={styles.console} header={header}>
+            {catalog}
+        </ArmorWindow>
+    ) : (
+        <>
+            {header}
+            {catalog}
+        </>
+    );
     if (!close)
         return (
-            <main lang={locale} className="font-ui mx-auto min-h-dvh max-w-3xl bg-bg text-text">
+            <main
+                lang={locale}
+                data-sky={steel ? sky : undefined}
+                className={
+                    steel
+                        ? clsx('battle-theme', styles.page)
+                        : 'font-ui mx-auto min-h-dvh max-w-3xl bg-bg text-text'
+                }
+            >
                 {controls}
             </main>
         );
@@ -380,12 +433,17 @@ export function MusicScreen({ close }: { close?: () => void }) {
             onClick={(event) => {
                 if (event.target === event.currentTarget) close();
             }}
-            className={clsx(
-                'font-ui m-auto max-w-3xl overflow-y-auto overscroll-contain border-2 border-border-strong bg-bg text-text backdrop:bg-bg/85 sm:max-h-[92dvh]',
-                scene.classic
-                    ? 'max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] shadow-drop'
-                    : 'max-h-dvh w-full',
-            )}
+            data-sky={steel ? sky : undefined}
+            className={
+                steel
+                    ? clsx('battle-theme armor-dialog', styles.overlay)
+                    : clsx(
+                          'font-ui m-auto max-w-3xl overflow-y-auto overscroll-contain border-2 border-border-strong bg-bg text-text backdrop:bg-bg/85 sm:max-h-[92dvh]',
+                          scene.classic
+                              ? 'max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] shadow-drop'
+                              : 'max-h-dvh w-full',
+                      )
+            }
         >
             {controls}
         </dialog>
@@ -465,6 +523,7 @@ function MusicButton({ children }: { children?: ReactNode }) {
 }
 
 export function PauseSound() {
+    const Toggle = useStore(musicSet.panel, (s) => s.scene.classic) ? ClassicToggle : ArmorSwitch;
     const { t } = useI18n();
     const { isMuted, setMuted } = useMuteState();
     const settings = useStore(musicSet.panel, (s) => s.settings);
@@ -541,7 +600,10 @@ export function MusicSession() {
     )
         return null;
     return (
-        <div className="mx-auto my-3 w-[min(22rem,calc(100vw-2rem))]">
+        <div
+            className="battle-theme site-radio mx-auto my-3 w-[min(22rem,calc(100vw-2rem))]"
+            data-sky="night"
+        >
             <MusicPlayer />
         </div>
     );
@@ -630,7 +692,7 @@ export function MusicPlayer({ compact = false }: { compact?: boolean }) {
                 )}
             </button>
             <div className="hidden items-center @min-[252px]:flex">
-                <Volume />
+                <Volume steel={!classic} />
             </div>
         </aside>
     );

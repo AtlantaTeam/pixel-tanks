@@ -5,6 +5,7 @@ import { useI18n } from '@/shared/lib/i18n';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
 import { PILOTS, useGameStore, type TBattleResult } from '@/features/game-engine';
 import { otherPilot, type TVersus, type TWorld } from '@/shared/model';
+import { ReplayDesk, type TPlayShot } from './replay-desk';
 import { MusicPlayer } from '@/features/music-player';
 import { BOT_NAME } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
@@ -22,7 +23,13 @@ export function ReplayHud({
     wow,
     versus,
     world,
+    seed,
+    shot,
+    reply,
 }: {
+    seed?: number | string;
+    shot?: TPlayShot;
+    reply?: string;
     versus?: TVersus;
     world?: TWorld;
     verified?: TBattleResult | null;
@@ -45,6 +52,31 @@ export function ReplayHud({
     // Как в GameControls: HP скачет в сторе, HUD плавно дотягивает число.
     const displayedPlayerHp = Math.round(useAnimatedValue(playerHp));
     const displayedEnemyHp = Math.round(useAnimatedValue(enemyHp));
+
+    const href = versus
+        ? '/game?mode=' + versus.mode + '&assist=' + versus.assist.map(Number).join('') + worldQuery
+        : challenge
+          ? '/game?look=wow&challenge=' + challenge
+          : wow
+            ? '/game?look=wow' + worldQuery
+            : '/game?look=classic';
+    if (wow)
+        return (
+            <ReplayDesk
+                left={displayedPlayerHp}
+                right={displayedEnemyHp}
+                paused={!!paused}
+                onToggle={onToggle}
+                over={isGameOver}
+                verified={verified}
+                versus={versus}
+                challenge={challenge}
+                href={href}
+                shot={shot}
+                seed={seed}
+                reply={reply}
+            />
+        );
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-2 p-2 sm:gap-4 sm:p-4">
@@ -100,19 +132,7 @@ export function ReplayHud({
                 </Button>
             )}
             <Link
-                href={
-                    versus
-                        ? '/game?mode=' +
-                          versus.mode +
-                          '&assist=' +
-                          versus.assist.map(Number).join('') +
-                          worldQuery
-                        : challenge
-                          ? '/game?look=wow&challenge=' + challenge
-                          : wow
-                            ? '/game?look=wow' + worldQuery
-                            : '/game?look=classic'
-                }
+                href={href}
                 prefetch={false}
                 className={buttonClasses(challenge ? 'primary' : 'ghost', 'sm', 'm-0')}
             >

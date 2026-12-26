@@ -5,7 +5,7 @@ import { pauseOnTouch } from '../lib/pause-on-touch';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '@/shared/ui';
 import { useI18n } from '@/shared/lib/i18n';
-import { useMuteState } from '@/shared/lib/audio';
+import { SoundPrompt, useMuteState } from '@/shared/lib/audio';
 import { otherPilot, type TPilot, type TVersus } from '@/shared/model';
 import {
     MAX_HP,
@@ -22,12 +22,14 @@ export function ArmorGauge({
     hp,
     enemy = false,
     active = false,
+    compactValue = false,
     pilot,
     team,
 }: {
     hp: number;
     enemy?: boolean;
     active?: boolean;
+    compactValue?: boolean;
     pilot?: TPilot;
     team?: boolean;
 }) {
@@ -60,9 +62,9 @@ export function ArmorGauge({
             <div className="gauge-info">
                 <div className="gauge-label">
                     <strong>{name}</strong>
-                    <span>
+                    <span className={compactValue ? 'text-hud' : undefined}>
                         {hp}
-                        <small> / {MAX_HP}</small>
+                        {!compactValue && <small> / {MAX_HP}</small>}
                     </span>
                 </div>
                 <div
@@ -192,6 +194,9 @@ export function BattleHud({
                     <AirGauge key={shift} wind={wind} shift={shift} />
                 </div>
                 {music && <div className="hud-music armor-plate">{music}</div>}
+                {music && !isMuted && !shots && !over && (
+                    <SoundPrompt className="battle-sound-note" />
+                )}
                 <ArmorGauge hp={hp.enemy} active={right} enemy pilot={rightPilot} />
                 <button
                     type="button"

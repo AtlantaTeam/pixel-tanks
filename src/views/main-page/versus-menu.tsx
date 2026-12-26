@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { PILOTS, PilotTank, PixelHeart } from '@/features/game-engine';
 import { DEFAULT_WORLD, type TLocale, type TVersusMode, type TWorld } from '@/shared/model';
-import { Icon } from '@/shared/ui';
+import { ArmorButton, Icon } from '@/shared/ui';
 import { TEXT } from './menu.messages';
 import ridge from './ridge.module.css';
 import styles from './versus-menu.module.css';
@@ -51,17 +51,18 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                     <div className={ridge.plate + ' ' + styles.plate}>
                         <header className={styles.header}>
                             <h2>{TEXT.oneScreen[lang]}</h2>
-                            <button
+                            <ArmorButton
+                                size="icon"
                                 type="button"
                                 aria-label={TEXT.close[lang]}
                                 onClick={() => chooser.current?.close()}
                             >
                                 <Icon name="close" size={22} />
-                            </button>
+                            </ArmorButton>
                         </header>
                         <div className={styles.modes}>
                             {(['team', 'duel'] as const).map((item) => (
-                                <button
+                                <ArmorButton
                                     type="button"
                                     key={item}
                                     onClick={() => setMode(item)}
@@ -69,7 +70,7 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                                 >
                                     <span aria-hidden="true">{item === 'team' ? '+' : 'VS'}</span>
                                     {TEXT[item][lang]}
-                                </button>
+                                </ArmorButton>
                             ))}
                         </div>
                         <p className={styles.rule}>
