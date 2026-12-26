@@ -17,6 +17,7 @@ import { Button, Dialog, buttonClasses } from '@/shared/ui';
 
 type TGameOverDialogProps = {
     seed?: string;
+    onRestart?: () => void;
     /** Проброс `Dialog.variant` (по умолчанию боевой `'modal'`) — витрина
      *  `/design-system` показывает исход статичным срезом `'static'`: в потоке
      *  страницы, без `fixed` и без кражи фокуса, как `PauseOverlay` (#347). */
@@ -64,6 +65,7 @@ const markDailyScoreSubmitted = (seed: string): void => {
 
 export function GameOverDialog({
     seed,
+    onRestart,
     dialogVariant = 'modal',
     preview,
     titleId = 'game-over-title',
@@ -199,6 +201,7 @@ export function GameOverDialog({
                     <Button
                         className="min-h-12 w-full"
                         onClick={() => {
+                            if (onRestart) return onRestart();
                             resetGame();
                             window.location.reload();
                         }}

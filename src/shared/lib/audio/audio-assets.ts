@@ -1,3 +1,4 @@
+import { TRACKS } from './music';
 import type { TMusicTrack, TSfxName } from './t-audio';
 
 // Оригинальные мелодии Андрея и звуки боя. Единый источник — public/audio/
@@ -9,10 +10,10 @@ export const SFX_SOURCES: Record<TSfxName, string> = {
 };
 
 export const MUSIC_SOURCES: Record<TMusicTrack, string> = {
-    menu: '/audio/game-menu.mp3',
-    battle: '/audio/gameplay.mp3',
+    menu: TRACKS.menu.file,
+    battle: TRACKS.battle.file,
     // Эпичная тема главной, сгенерирована Lyria 3 из hero-арта (см. docs/images).
-    hero: '/audio/main-battle.mp3',
+    hero: TRACKS.hero.file,
 };
 
 // Музыка тише эффектов: фон не должен перекрывать выстрел/взрыв.

@@ -1,20 +1,14 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useStore } from 'zustand';
+import { musicSet } from './music-set';
+import { AUDIO_TEXT } from './audio.messages';
 import { clsx } from 'clsx';
 import { Icon } from '@/shared/ui';
 import { markSoundHintSeen, useSoundHintSeen } from './sound-hint';
 
 const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchstart'] as const;
-
-/**
- * Тот же смысл, что несёт визуальная плашка, — словами для скринридера: как
- * включить звук и почему его может не быть на iPhone. Отдельной строкой, а не
- * повтором вёрстки: у визуальной плашки заметка про переключатель показана только
- * на тач-устройствах, а скринридером пользуются и с клавиатуры.
- */
-const SOUND_PROMPT_FACT =
-    'Звук включается после первого клика, касания или нажатия клавиши. На iPhone проверь бесшумный переключатель сбоку.';
 
 type TSoundPromptProps = {
     /** Доп. классы поверх позиции/оформления по умолчанию (боевой экран
@@ -30,12 +24,11 @@ type TSoundPromptProps = {
  * поэтому подсказываем: один клик/тап/клавиша включит музыку. Тот же жест
  * разблокирует общий AudioContext через AudioUnlock в layout, а промпт гаснет.
  *
- * Разовый на все экраны (issue #584): переход `/` → `/game` открывает НОВЫЙ
- * AudioContext (снова suspended), поэтому подсказка стоит и на главной, и в бою
- * (`SoundHintToast`) — но флаг «уже видел» (`sound-hint.ts`) общий, чтобы не
- * мозолить каждый бой тому, кто уже кликнул один раз.
+ * При входе по прямой ссылке первый жест может произойти в бою.
+ * У главной и SoundHintToast общий флаг, чтобы не повторять подсказку.
  */
 export function SoundPrompt({ className }: TSoundPromptProps) {
+    const locale = useStore(musicSet.panel, (s) => s.locale);
     const seen = useSoundHintSeen();
 
     useEffect(() => {
@@ -58,6 +51,7 @@ export function SoundPrompt({ className }: TSoundPromptProps) {
     return (
         <>
             <p
+                lang={locale}
                 aria-hidden
                 className={clsx(
                     'font-ui flex flex-col items-center gap-0.5 text-center text-[10px] text-primary/90 transition-opacity duration-300 sm:text-xs motion-reduce:transition-none',
@@ -69,14 +63,14 @@ export function SoundPrompt({ className }: TSoundPromptProps) {
             >
                 <span className="flex items-center gap-1">
                     <Icon name="play" size={12} />
-                    нажми — играет музыка
+                    {AUDIO_TEXT.prompt[locale]}
                 </span>
                 {/* На iPhone WebAudio может молчать из-за аппаратного бесшумного
                     переключателя (не наш баг, кодом не лечится) — не сказать об этом
                     словами значит оставить игрока думать, что приложение сломано.
                     Только тач (`pointer-coarse`): на мыши/трекпаде строка не по адресу. */}
                 <span className="hidden text-[9px] text-text-dim normal-case pointer-coarse:block">
-                    на iPhone проверь бесшумный переключатель сбоку
+                    {AUDIO_TEXT.iphone[locale]}
                 </span>
             </p>
             {/* Тот же факт для скринридера (ревью #585). Плашка выше — `aria-hidden`
@@ -87,8 +81,8 @@ export function SoundPrompt({ className }: TSoundPromptProps) {
                 раскладку и кадр эталона не двигает. Узел уходит вместе с подсказкой:
                 факт актуален только пока звук не разблокирован. */}
             {!seen && (
-                <span data-testid="sound-prompt-note" className="sr-only">
-                    {SOUND_PROMPT_FACT}
+                <span lang={locale} data-testid="sound-prompt-note" className="sr-only">
+                    {AUDIO_TEXT.promptNote[locale]}
                 </span>
             )}
         </>

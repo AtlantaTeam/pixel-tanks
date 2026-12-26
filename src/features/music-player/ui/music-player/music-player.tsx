@@ -1,0 +1,461 @@
+'use client';
+
+import { useEffect, useRef, type ReactNode } from 'react';
+import Link from 'next/link';
+import { TEXT, TITLES, MOODS } from './music-player.messages';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useStore } from 'zustand';
+import { clsx } from 'clsx';
+import {
+    DJ_TRACKS,
+    HOME,
+    TRACKS,
+    getAudioEngine,
+    musicSet,
+    pickTrack,
+    useMuteState,
+    type TMusicMessage,
+    type TMusicChoice,
+    type TMusicPlace,
+    type TTrack,
+} from '@/shared/lib/audio';
+import { Button, Icon, Toggle } from '@/shared/ui';
+
+const PLACES: Record<string, TMusicPlace> = {
+    '/': 'hero',
+    '/workshop': 'workshop',
+    '/leaders': 'leaders',
+    '/leaderboard': 'leaders',
+};
+
+function useMusicI18n() {
+    const locale = useStore(musicSet.panel, (s) => s.locale);
+    return { locale, t: (message: TMusicMessage) => message[locale] };
+}
+
+function useRecord() {
+    const { t } = useMusicI18n();
+    const { settings, files, scene, playing } = useStore(musicSet.panel);
+    const key = playing ?? pickTrack(settings.choice, scene);
+    if (key !== 'local')
+        return {
+            title: t(TITLES[key]),
+            author: key === 'menu' || key === 'battle' ? t(TEXT.andrey) : TRACKS[key].author,
+        };
+    return {
+        title: files[settings.localIndex % files.length]?.name ?? t(TEXT.local),
+        author: t(TEXT.device),
+    };
+}
+
+function Volume() {
+    const { t } = useMusicI18n();
+    const { isMuted, toggle } = useMuteState();
+    const settings = useStore(musicSet.panel, (s) => s.settings);
+    return (
+        <>
+            <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={Math.round(settings.volume * 100)}
+                aria-label={t(TEXT.volume)}
+                className="h-11 w-16 cursor-pointer accent-primary lg:w-24"
+                onChange={(event) =>
+                    musicSet.configure({ volume: event.currentTarget.valueAsNumber / 100 })
+                }
+            />
+            <button
+                type="button"
+                className="grid size-11 shrink-0 cursor-pointer place-items-center text-text hover:text-primary"
+                aria-label={t(isMuted ? TEXT.unmute : TEXT.mute)}
+                onClick={toggle}
+            >
+                <Icon name={isMuted ? 'mute' : 'sound'} size={18} />
+            </button>
+        </>
+    );
+}
+
+function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
+    const { t } = useMusicI18n();
+    const { settings, paused } = useStore(musicSet.panel);
+    const track = TRACKS[id];
+    const selected = choice === settings.choice;
+    const title = t(choice === 'andrey' ? TEXT.andrey : TITLES[id]);
+    const action = t(paused ? TEXT.choose : TEXT.listen);
+    const { isMuted, setMuted } = useMuteState();
+    return (
+        <li
+            className={clsx(
+                'flex items-center justify-between gap-2 border-l-4 px-3 py-2',
+                selected ? 'border-accent bg-panel-raised' : 'border-transparent bg-panel',
+            )}
+        >
+            <div className="min-w-0">
+                <h3 className="text-sm font-bold text-text">
+                    {title}
+                    <span className="ml-2 inline-block text-[10px] font-normal text-primary">
+                        {track.bpm} BPM
+                    </span>
+                </h3>
+                <p className="font-sans mt-1 text-xs text-text-muted">{t(MOODS[id])}</p>
+            </div>
+            <Button
+                size="sm"
+                variant={selected ? 'accent' : 'ghost'}
+                className="m-0 shrink-0"
+                aria-pressed={selected}
+                aria-label={`${action} · ${title}`}
+                onClick={() => {
+                    if (isMuted && !paused) setMuted(false);
+                    musicSet.choose(choice);
+                }}
+            >
+                {selected && settings.musicOn && !isMuted ? t(TEXT.selected) : action}
+            </Button>
+        </li>
+    );
+}
+
+function LocalMusic() {
+    const { t } = useMusicI18n();
+    const { settings, files } = useStore(musicSet.panel);
+    const input = useRef<HTMLInputElement>(null);
+    const { setMuted } = useMuteState();
+    return (
+        <section className="border-2 border-border bg-surface p-4">
+            <h3 className="text-sm font-bold">{t(TEXT.local)}</h3>
+            <p className="font-sans mt-2 text-xs leading-relaxed text-text-muted">
+                {t(TEXT.privacy)}
+            </p>
+            <input
+                ref={input}
+                hidden
+                type="file"
+                multiple
+                accept="audio/*"
+                aria-label={t(TEXT.files)}
+                onChange={(event) => {
+                    const selected = Array.from(event.currentTarget.files ?? []);
+                    if (selected.length) {
+                        setMuted(false);
+                        void musicSet.replaceFiles(selected);
+                    }
+                    event.currentTarget.value = '';
+                }}
+            />
+            <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                    className="m-0"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => input.current?.click()}
+                >
+                    {t(files.length ? TEXT.replaceFiles : TEXT.selectFiles)}
+                </Button>
+                {files.length > 0 && (
+                    <Button
+                        className="m-0"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void musicSet.replaceFiles([])}
+                    >
+                        {t(TEXT.clear)}
+                    </Button>
+                )}
+            </div>
+            {files.length > 0 && (
+                <ul className="mt-2 max-h-44 overflow-auto">
+                    {files.map((file, i) => (
+                        <li key={i}>
+                            <button
+                                type="button"
+                                className="w-full cursor-pointer truncate py-3 text-left text-xs text-text-muted hover:text-primary aria-pressed:text-accent"
+                                aria-pressed={
+                                    settings.choice === 'local' && i === settings.localIndex
+                                }
+                                onClick={() => {
+                                    setMuted(false);
+                                    musicSet.configure({
+                                        choice: 'local',
+                                        localIndex: i,
+                                        musicOn: true,
+                                    });
+                                }}
+                            >
+                                {i + 1}. {file.name}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+export function MusicScreen({ close }: { close?: () => void }) {
+    const { t, locale } = useMusicI18n();
+    const ref = useRef<HTMLDialogElement>(null);
+    const { scene, settings, paused, error } = useStore(musicSet.panel);
+    const record = useRecord();
+    useEffect(() => {
+        const dialog = ref.current;
+        // Обработчики паузы на document и клавиши боя на window не должны
+        // получить ни Escape этого окна, ни стрелки его регулятора.
+        const isolate = (event: KeyboardEvent) => event.stopPropagation();
+        dialog?.addEventListener('keydown', isolate);
+        dialog?.showModal();
+        return () => {
+            dialog?.removeEventListener('keydown', isolate);
+            dialog?.close();
+        };
+    }, []);
+    const controls = (
+        <>
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b-2 border-border bg-surface px-4 py-3 sm:px-6">
+                <div className="min-w-0">
+                    <h2 className="font-display text-xl uppercase text-primary">
+                        {t(TEXT.heading)}
+                    </h2>
+                    <p className="truncate text-[11px] text-text-muted" aria-live="polite">
+                        {record.author} · {record.title}
+                    </p>
+                </div>
+                <div className="flex items-center">
+                    <Volume />
+                    {close ? (
+                        <Button
+                            aria-label={t(TEXT.close)}
+                            variant="ghost"
+                            size="icon"
+                            className="m-0"
+                            onClick={close}
+                        >
+                            <Icon name="close" size={16} />
+                        </Button>
+                    ) : (
+                        <Link
+                            className="grid size-11 place-items-center border-2 border-border-strong"
+                            href="/"
+                            aria-label={t(TEXT.home)}
+                        >
+                            <Icon name="arrow-l" size={16} />
+                        </Link>
+                    )}
+                </div>
+            </header>
+            <div className="grid gap-4 p-4 sm:grid-cols-[1.65fr_1fr] sm:p-6">
+                <div className="min-w-0">
+                    <h3 className="mb-2 text-xs tracking-widest text-text-muted uppercase">
+                        {t(TEXT.original)}
+                    </h3>
+                    <ul>
+                        <RecordRow
+                            id={scene.place === 'battle' && !scene.outcome ? 'battle' : 'menu'}
+                            choice="andrey"
+                        />
+                    </ul>
+                    <h3 className="mt-5 mb-2 text-xs tracking-widest text-text-muted uppercase">
+                        {t(TEXT.dj)} · Astra
+                    </h3>
+                    <ul className="space-y-1">
+                        {DJ_TRACKS.map((id) => (
+                            <RecordRow key={id} id={id} choice={id} />
+                        ))}
+                    </ul>
+                    <h3 className="mt-5 mb-2 text-xs tracking-widest text-text-muted uppercase">
+                        {t(TEXT.cover)} · {TRACKS.hero.author}
+                    </h3>
+                    <ul>
+                        <RecordRow id="hero" choice="hero" />
+                    </ul>
+                </div>
+                <aside className="flex min-w-0 flex-col gap-4 max-sm:contents">
+                    <section className="order-first border-2 border-border bg-surface p-4 sm:order-none">
+                        <h3 className="text-sm font-bold">{t(TEXT.auto)}</h3>
+                        <p className="font-sans my-2 text-xs leading-relaxed text-text-muted">
+                            {t(TEXT.about)}
+                        </p>
+                        <div className="flex gap-2 sm:flex-col">
+                            <Button
+                                size="sm"
+                                variant={settings.choice === 'auto' ? 'accent' : 'ghost'}
+                                className="m-0 flex-1"
+                                aria-pressed={settings.choice === 'auto'}
+                                onClick={() => musicSet.choose('auto')}
+                            >
+                                {t(TEXT.byScene)}
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant={settings.choice === 'dj' ? 'accent' : 'ghost'}
+                                className="m-0 flex-1"
+                                aria-pressed={settings.choice === 'dj'}
+                                onClick={() => musicSet.choose('dj')}
+                            >
+                                {t(TEXT.djOnly)}
+                            </Button>
+                        </div>
+                        {paused && <p className="mt-3 text-xs text-primary">{t(TEXT.resume)}</p>}
+                    </section>
+                    <LocalMusic />
+                </aside>
+            </div>
+            {error && (
+                <p role="alert" className="sticky bottom-0 bg-surface p-4 text-xs text-primary">
+                    {t(error)}
+                </p>
+            )}
+        </>
+    );
+    if (!close)
+        return (
+            <main lang={locale} className="font-ui mx-auto min-h-dvh max-w-3xl bg-bg text-text">
+                {controls}
+            </main>
+        );
+    return (
+        <dialog
+            ref={ref}
+            lang={locale}
+            aria-label={t(TEXT.dialog)}
+            onCancel={close}
+            onClick={(event) => {
+                if (event.target === event.currentTarget) close();
+            }}
+            className="font-ui m-auto max-h-dvh w-full max-w-3xl overflow-y-auto overscroll-contain border-2 border-border-strong bg-bg text-text backdrop:bg-bg/85 sm:max-h-[92dvh]"
+        >
+            {controls}
+        </dialog>
+    );
+}
+
+function MusicButton({ children }: { children?: ReactNode }) {
+    const { t } = useMusicI18n();
+    return (
+        <Link
+            href="/music"
+            scroll={false}
+            aria-haspopup="dialog"
+            onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+            }}
+            aria-label={t(TEXT.chooseMusic)}
+            className={clsx(
+                'flex min-h-11 min-w-0 cursor-pointer flex-col justify-center hover:text-primary',
+                children
+                    ? 'flex-1 text-left'
+                    : 'w-full border-2 border-border-strong px-3 text-center text-xs uppercase',
+            )}
+        >
+            {children ?? t(TEXT.chooseMusic)}
+        </Link>
+    );
+}
+
+export function PauseSound() {
+    const { t } = useMusicI18n();
+    const { isMuted, setMuted } = useMuteState();
+    const settings = useStore(musicSet.panel, (s) => s.settings);
+    const record = useRecord();
+    return (
+        <>
+            <Toggle label={t(TEXT.sound)} checked={!isMuted} onChange={(on) => setMuted(!on)} />
+            <div className="flex flex-col gap-3.5 border-l-[length:var(--border-w)] border-border pl-3.5">
+                <Toggle
+                    label={t(TEXT.heading)}
+                    sublabel={
+                        record.title.length > 26 ? record.title.slice(0, 25) + '…' : record.title
+                    }
+                    checked={settings.musicOn}
+                    disabled={isMuted}
+                    onChange={(musicOn) => musicSet.configure({ musicOn })}
+                />
+                <MusicButton />
+                <Toggle
+                    label={t(TEXT.effects)}
+                    sublabel={t(TEXT.shots)}
+                    checked={settings.fxOn}
+                    disabled={isMuted}
+                    onChange={(fxOn) => musicSet.configure({ fxOn })}
+                />
+            </div>
+        </>
+    );
+}
+
+export function MusicPlayer() {
+    const { t, locale } = useMusicI18n();
+    const path = usePathname();
+    const kids = useSearchParams().get('mode') === 'kids' && path === '/game';
+    const record = useRecord();
+    const { settings, paused, error } = useStore(musicSet.panel);
+    const { isMuted } = useMuteState();
+    useEffect(() => {
+        const engine = getAudioEngine();
+        const visibility = () => engine.setHidden(document.hidden);
+        const language = () => musicSet.languageChanged();
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const preference = () => musicSet.setReducedMotion(motion.matches);
+        visibility();
+        preference();
+        void musicSet.restore();
+        window.addEventListener('languagechange', language);
+        motion.addEventListener('change', preference);
+        document.addEventListener('visibilitychange', visibility);
+        return () => {
+            window.removeEventListener('languagechange', language);
+            motion.removeEventListener('change', preference);
+            document.removeEventListener('visibilitychange', visibility);
+        };
+    }, []);
+    useEffect(() => {
+        musicSet.setKids(kids);
+        if (path === '/music' || path === '/game' || path.startsWith('/replay/')) return;
+        const place = path.startsWith('/workshop/') ? 'workshop' : (PLACES[path] ?? 'menu');
+        if (musicSet.panel.getState().scene.place !== place) musicSet.locate({ ...HOME, place });
+    }, [path, kids]);
+    if (kids || path === '/music') return null;
+    return (
+        <aside
+            lang={locale}
+            aria-label={t(TEXT.panel)}
+            onKeyDown={(event) => event.stopPropagation()}
+            className={clsx(
+                'font-ui fixed z-30 flex max-w-[calc(100vw-1.25rem)] items-center border-2 border-border-strong bg-surface/95 pl-3 text-text shadow-[var(--shadow-drop)]',
+                path === '/game'
+                    ? 'right-2.5 top-[calc(176px+env(safe-area-inset-top))] w-72 md:max-lg:w-[232px] md:top-[calc(132px+env(safe-area-inset-top))] xl:top-[calc(104px+env(safe-area-inset-top))]'
+                    : path.startsWith('/replay/')
+                      ? 'top-3 right-3 w-80'
+                      : 'bottom-[calc(12px+env(safe-area-inset-bottom))] left-1/2 w-80 -translate-x-1/2 sm:right-4 sm:left-auto sm:translate-x-0',
+            )}
+        >
+            <span className="sr-only" aria-live="polite">
+                {record.author} · {record.title}
+            </span>
+            <MusicButton>
+                <span className="block truncate text-[10px] text-primary">
+                    {error
+                        ? t(TEXT.error)
+                        : paused
+                          ? t(TEXT.pause)
+                          : !settings.musicOn || isMuted
+                            ? t(TEXT.muted)
+                            : record.author}
+                </span>
+                <span className="block truncate text-xs font-bold">{record.title}</span>
+            </MusicButton>
+            <button
+                type="button"
+                className="grid size-11 shrink-0 cursor-pointer place-items-center hover:text-primary"
+                aria-label={t(TEXT.next)}
+                onClick={() => musicSet.next()}
+            >
+                <Icon name="arrow-r" size={16} />
+            </button>
+            <Volume />
+        </aside>
+    );
+}

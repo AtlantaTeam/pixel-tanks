@@ -34,7 +34,8 @@ type TPauseOverlayProps = {
     open: boolean;
     onResume: () => void;
     onRestart: () => void;
-    onExitToMenu: () => void;
+    onExitToMenu?: () => void;
+    soundControls?: ReactNode;
     /** Проброс `Dialog.variant` (по умолчанию `'modal'`) — витрина показывает оверлей
      *  статичным срезом `'static'`, не перехватывая страницу под собой. */
     dialogVariant?: 'modal' | 'static';
@@ -64,6 +65,7 @@ export function PauseOverlay({
     onResume,
     onRestart,
     onExitToMenu,
+    soundControls,
     dialogVariant = 'modal',
 }: TPauseOverlayProps) {
     const [soundOn, setSoundOn] = useState(true);
@@ -102,23 +104,31 @@ export function PauseOverlay({
                 <div className="flex flex-col gap-4.5 px-5 py-5">
                     <div className="flex flex-col gap-3.5">
                         <SectionLabel>Звук</SectionLabel>
-                        <Toggle label="Общий звук" checked={soundOn} onChange={setSoundOn} />
-                        <div className="flex flex-col gap-3.5 border-l-[length:var(--border-w)] border-border pl-3.5">
-                            <Toggle
-                                label="Музыка"
-                                sublabel="фоновая тема"
-                                checked={musicOn}
-                                disabled={!soundOn}
-                                onChange={setMusicOn}
-                            />
-                            <Toggle
-                                label="Эффекты"
-                                sublabel="выстрелы, взрывы"
-                                checked={fxOn}
-                                disabled={!soundOn}
-                                onChange={setFxOn}
-                            />
-                        </div>
+                        {soundControls ?? (
+                            <>
+                                <Toggle
+                                    label="Общий звук"
+                                    checked={soundOn}
+                                    onChange={setSoundOn}
+                                />
+                                <div className="flex flex-col gap-3.5 border-l-[length:var(--border-w)] border-border pl-3.5">
+                                    <Toggle
+                                        label="Музыка"
+                                        sublabel="фоновая тема"
+                                        checked={musicOn}
+                                        disabled={!soundOn}
+                                        onChange={setMusicOn}
+                                    />
+                                    <Toggle
+                                        label="Эффекты"
+                                        sublabel="выстрелы, взрывы"
+                                        checked={fxOn}
+                                        disabled={!soundOn}
+                                        onChange={setFxOn}
+                                    />
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     <Divider />
@@ -172,13 +182,26 @@ export function PauseOverlay({
                         <Button variant="ghost" onClick={onRestart} className="m-0 flex-1">
                             Начать заново
                         </Button>
-                        <Button
-                            variant="ghost"
-                            onClick={onExitToMenu}
-                            className="m-0 flex-1 hover:border-danger! hover:text-danger"
-                        >
-                            Выйти в меню
-                        </Button>
+                        {onExitToMenu ? (
+                            <Button
+                                variant="ghost"
+                                onClick={onExitToMenu}
+                                className="m-0 flex-1 hover:border-danger! hover:text-danger"
+                            >
+                                Выйти в меню
+                            </Button>
+                        ) : (
+                            <Link
+                                href="/"
+                                className={buttonClasses(
+                                    'ghost',
+                                    'md',
+                                    'm-0 flex-1 hover:border-danger! hover:text-danger',
+                                )}
+                            >
+                                Выйти в меню
+                            </Link>
+                        )}
                     </div>
                     {/* Ссылка на витрину компонентов: раньше плавающая иконка
                         поверх арены перекрывала верхний HUD (handoff «Что делать
