@@ -34,3 +34,5 @@ export type { TArenaInsets, TArenaZone } from './lib/arena-insets';
 export { WEAPONS_AMOUNT } from './lib/weapons';
 export { MAX_WIND, WIND_DISPLAY_SCALE, windDirection, windMagnitude } from './lib/wind';
 export type { TWindDirection } from './lib/wind';
+export { attachGestureGuard } from './lib/gesture-guard';
+export { loadSandImage } from './lib/game-assets';

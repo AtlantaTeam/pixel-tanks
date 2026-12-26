@@ -55,13 +55,34 @@ export function MainPage() {
                 там же смена оружия и перемещение танка.
             </p>
 
-            <TankSkinPicker />
+            <div className="flex w-full flex-col items-center gap-8 sm:flex-col-reverse">
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Link href="/game" className={buttonClasses('primary', 'md')}>
+                        Начать игру
+                    </Link>
+                    <DailyChallengeLink />
+                    {/* Полная загрузка нужна для отдельного viewport. При мягком переходе
+                        Next может повторно использовать метаданные обычного /game. */}
+                    <a href="/game?mode=kids" className={buttonClasses('ghost', 'md', 'gap-2')}>
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 16 16"
+                            shapeRendering="crispEdges"
+                        >
+                            <path
+                                fill="#8ad959"
+                                d="M7 10h2v6H7zM3 12h3v1h1v2H5v-1H3zm6 1h2v-2h3v2h-1v1H9z"
+                            />
+                            <path fill="#ff96ad" d="M6 0h4v3h3v2h1v3h-3v3H5V8H2V5h1V3h3z" />
+                            <path fill="#ffdc54" d="M6 4h4v4H6z" />
+                        </svg>
+                        Для малышей
+                    </a>
+                </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2">
-                <Link href="/game" className={buttonClasses('primary', 'md')}>
-                    Начать игру
-                </Link>
-                <DailyChallengeLink />
+                <TankSkinPicker />
             </div>
 
             <SoundPrompt />
