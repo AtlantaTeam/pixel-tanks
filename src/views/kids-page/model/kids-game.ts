@@ -1,5 +1,7 @@
 export const MINUTES = [5, 10, 15] as const;
 export type TMinutes = (typeof MINUTES)[number];
+export type TPlayers = 1 | 2;
+export type TLauncher = { anchor: number; slot: number; angle: number };
 export const SLEEP_MS = 5400;
 export const PLAYER_X = 0.185;
 export const FRIEND_X = 1 - PLAYER_X;
@@ -34,6 +36,10 @@ export function dune(x: number) {
 
 export function tankSize(width: number, height: number) {
     return Math.min(width * 0.218, height * 0.18, 152);
+}
+
+export function pairSize(width: number, height: number) {
+    return Math.min(width * 0.225, height * 0.245, 164);
 }
 
 export function shotHeight(shot: TKidShot, t: number) {
@@ -81,7 +87,15 @@ export class KidsGame {
         return t === 1 ? 0 : Math.sin(Math.PI * t);
     }
 
-    fire(x: number, y: number, width: number, height: number, now: number, reduced = false) {
+    fire(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        now: number,
+        reduced = false,
+        launcher?: TLauncher,
+    ) {
         if (
             !this.started ||
             now >= this.deadline ||
@@ -93,11 +107,15 @@ export class KidsGame {
             !Number.isFinite(height)
         )
             return;
-        const s = this.shots[this.next];
-        this.next = (this.next + 1) % this.shots.length;
-        const size = tankSize(width, height);
-        const px = PLAYER_X * width;
-        const py = dune(PLAYER_X) * height - size * 0.34;
+        // Вдвоём у каждого свои 16 мест. Ладонь на одной половине не
+        // вытесняет ещё летящие шарики партнёра на другой.
+        const s = this.shots[launcher?.slot ?? this.next];
+        if (launcher) launcher.slot = (launcher.slot + 2) % this.shots.length;
+        else this.next = (this.next + 1) % this.shots.length;
+        const size = launcher ? pairSize(width, height) : tankSize(width, height);
+        const anchor = launcher?.anchor ?? PLAYER_X;
+        const px = anchor * width;
+        const py = dune(anchor) * height - size * 0.34;
         s.toX = clamp(x / width);
         s.toY = clamp(y / height);
         const dx = s.toX * width - px;
@@ -106,14 +124,21 @@ export class KidsGame {
         // Чем ближе к верхнему краю, тем положе дуга. Конечная точка —
         // само касание, в том числе в небе и в глубине песка.
         const lift = Math.min(32 + distance * 0.21, (s.toY * height + py) * 0.21, distance * 0.53);
-        this.angle = Math.atan2(dy - 4 * lift, dx);
+        const angle = Math.atan2(dy - 4 * lift, dx);
         const reach = Math.min(size * 0.68, distance * 0.5);
-        s.fromX = (px + Math.cos(this.angle) * reach) / width;
-        s.fromY = (py + Math.sin(this.angle) * reach) / height;
+        s.fromX = (px + Math.cos(angle) * reach) / width;
+        s.fromY = (py + Math.sin(angle) * reach) / height;
         s.lift = lift / height;
         s.duration = Math.min(MAX_FLIGHT_MS, 245 + distance * 0.5);
         s.start = this.lastShot = now;
         s.landed = false;
+        if (launcher) {
+            // Правый рисунок отражён целиком, угол задаём в его осях.
+            launcher.angle = anchor === FRIEND_X ? Math.atan2(dy - 4 * lift, -dx) : angle;
+            s.hit = false;
+            return s;
+        }
+        this.angle = angle;
         const offset = reduced
             ? 0
             : this.friendMotion(now, 'peek') * 0.322 - this.friendMotion(now, 'hop') * 0.66;

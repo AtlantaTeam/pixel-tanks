@@ -3,7 +3,7 @@ import { FIELD } from './wow/field.messages';
 import type { TShotStrip } from './wow/shot-strip';
 import { DEFAULT_WORLD, EWeaponKind, otherPilot, type TVersus, type TWorld } from '@/shared/model';
 import { PILOTS, teamGrumble } from './pilots.messages';
-import { BattleEvents } from '../model/battle-events';
+import { BattleEvents, deriveOutcome } from '../model/battle-events';
 import { BattleSimulation } from '../model/battle-simulation';
 import type { TShotResult } from './battle-round';
 import type { TReplayV6, TReplayInsets } from '@/entities/replays';
@@ -1895,6 +1895,16 @@ export class GamePlay {
         if (result) {
             if (this.scene) {
                 this.scene.report(result, this.lastFrameTs);
+                if (this.scene.finish.active) {
+                    const { player, enemy } = result.hp;
+                    const mode = this.versus?.mode;
+                    const winner = player === enemy ? null : player > enemy ? 'player' : 'enemy';
+                    this.callbacks.onBattleEvent?.({
+                        type: 'knockout',
+                        outcome: deriveOutcome(player, enemy),
+                        ...(mode ? { mode, winner } : {}),
+                    });
+                }
                 this.scene.sight.remember(
                     result,
                     this.leftTank.scale,

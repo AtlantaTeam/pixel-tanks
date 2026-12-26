@@ -35,7 +35,5 @@ export function duelMusic(event: TBattleEvent) {
     if (event.type === 'aim') return musicSet.event({ type: event.active ? 'aim' : 'cancel' });
     if (event.type === 'damage' && event.hpAfter > 0)
         return musicSet.event({ type: 'health', low: event.hpAfter <= MAX_HP * 0.3 });
-    if (event.type === 'end')
-        return battleMusic({ type: 'end', outcome: event.winner ? 'victory' : 'draw' });
     return battleMusic(event);
 }

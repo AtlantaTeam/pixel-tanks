@@ -12,7 +12,10 @@ import {
     SLEEP_MS,
     tankSize,
     type TMinutes,
+    type TPlayers,
 } from '../model/kids-game';
+import { TogetherGame } from '../model/together-game';
+import { paintTogether } from './together-scene';
 import { paintFriend } from './friends';
 import { KidsSound } from './kids-sound';
 import { butterfly, flower, oval, paintShot, paintTap } from './surprises';
@@ -105,6 +108,7 @@ function scoop(ctx: CanvasRenderingContext2D, x: number, r: number, w: number, h
 
 export class KidsScene {
     private readonly game = new KidsGame();
+    together?: TogetherGame;
     private readonly sound = new KidsSound();
     private readonly terrain = document.createElement('canvas');
     private readonly night = document.createElement('canvas');
@@ -147,21 +151,28 @@ export class KidsScene {
         this.loop();
     }
 
-    start(minutes: TMinutes, sound: boolean) {
+    start(minutes: TMinutes, sound: boolean, players: TPlayers = 1) {
+        if (this.game.started || this.disposed) return;
         const now = Date.now();
         this.game.start(minutes, now);
+        if (players === 2) this.together = new TogetherGame(this.game);
         if (sound) this.sound.start();
         this.alarm = window.setTimeout(this.bedtime, this.game.deadline - now);
     }
 
-    tap = (x: number, y: number) => {
-        if (!this.asleep && this.game.fire(x, y, this.w, this.h, Date.now(), this.motion.matches))
-            this.sound.pop();
+    tap = (x: number, y: number, id = 0) => {
+        if (this.asleep || this.disposed) return;
+        const now = Date.now();
+        const shot = this.together
+            ? this.together.press(id, x, y, this.w, this.h, now)
+            : this.game.fire(x, y, this.w, this.h, now, this.motion.matches);
+        if (shot) this.sound.pop();
     };
 
     private bedtime = () => {
         if (this.asleep || this.disposed) return;
         this.asleep = true;
+        this.together?.cancel();
         this.sound.stop();
         this.onSleep();
     };
@@ -215,13 +226,54 @@ export class KidsScene {
         const { w, h, game } = this;
         if (!ctx || !w || !h) return;
         const sleep = clamp((now - game.deadline) / SLEEP_MS);
-        const size = tankSize(w, h);
         const reduced = this.motion.matches;
         game.update(now);
         ctx.clearRect(0, 0, w, h);
 
+        // На низком экране стартовая карточка стоит между танчиками.
+        const preview = !game.started && w >= 580 && h <= 550;
+        if (preview) {
+            ctx.save();
+            ctx.translate(w / 2, h / 2);
+            ctx.scale(1.22, 1.22);
+            ctx.translate(-w / 2, -h / 2);
+        }
         ctx.drawImage(this.terrain, 0, 0, w, h);
 
+        if (this.together) {
+            this.together.update(now);
+            paintTogether(
+                ctx,
+                this.together,
+                game.shots,
+                this.player,
+                this.friend,
+                now,
+                w,
+                h,
+                sleep,
+                reduced,
+            );
+        } else {
+            this.drawSolo(ctx, now, sleep, reduced);
+        }
+        if (preview) ctx.restore();
+        if (sleep > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.fillStyle = '#192344';
+            ctx.globalAlpha = 0.54 * clamp(sleep * 1.24);
+            ctx.fillRect(0, 0, w, h);
+            ctx.globalCompositeOperation = 'destination-over';
+            ctx.globalAlpha = clamp(sleep * 1.35);
+            ctx.drawImage(this.night, 0, 0, w, h);
+            ctx.restore();
+        }
+    }
+
+    private drawSolo(ctx: CanvasRenderingContext2D, now: number, sleep: number, reduced: boolean) {
+        const { w, h, game } = this;
+        const size = tankSize(w, h);
         const fade = 1 - clamp(sleep * 3);
         if (fade > 0) {
             // Сначала вырезаем все лунки. Иначе маска следующего пальца
@@ -263,21 +315,11 @@ export class KidsScene {
         if (!this.asleep) {
             for (const s of game.shots) paintTap(ctx, s, now, w, h, size, reduced);
         }
-        if (sleep > 0) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'source-atop';
-            ctx.fillStyle = '#192344';
-            ctx.globalAlpha = 0.54 * clamp(sleep * 1.24);
-            ctx.fillRect(0, 0, w, h);
-            ctx.globalCompositeOperation = 'destination-over';
-            ctx.globalAlpha = clamp(sleep * 1.35);
-            ctx.drawImage(this.night, 0, 0, w, h);
-            ctx.restore();
-        }
     }
 
     destroy() {
         this.disposed = true;
+        this.together?.cancel();
         cancelAnimationFrame(this.frameId);
         window.clearTimeout(this.alarm);
         this.observer?.disconnect();

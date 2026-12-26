@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { TEXT, TITLES, MOODS } from './music-player.messages';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -36,16 +37,27 @@ const PLACES: Record<string, TMusicPlace> = {
 
 function useRecord() {
     const { t } = useI18n();
-    const { settings, files, scene, playing } = useStore(musicSet.panel);
-    const key = playing ?? pickTrack(settings.choice, scene);
+    const { settings, files, scene, playing, pending, paused, error } = useStore(musicSet.panel);
+    const { isMuted } = useMuteState();
+    const active = !paused && settings.musicOn && !isMuted;
+    const key = active && playing ? playing : pickTrack(settings.choice, scene);
+    let label: string | undefined;
+    if (error) label = t(TEXT.error);
+    else if (isMuted) label = t(TEXT.muted);
+    else if (!settings.musicOn) label = t(TEXT.musicOff);
+    else if (paused) label = t(TEXT.pause);
+    else if (pending) label = t(playing === pending ? TEXT.intro : TEXT.loading);
+    else if (!playing) label = t(scene.classic ? TEXT.choose : TEXT.tap);
     if (key !== 'local')
         return {
             title: t(TITLES[key]),
             author: key === 'menu' || key === 'battle' ? t(TEXT.andrey) : TRACKS[key].author,
+            label,
         };
     return {
         title: files[settings.localIndex % files.length]?.name ?? t(TEXT.local),
         author: t(TEXT.device),
+        label,
     };
 }
 
@@ -81,9 +93,11 @@ function Volume() {
 
 function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
     const { t } = useI18n();
-    const { settings, paused } = useStore(musicSet.panel);
+    const { settings, paused, scene } = useStore(musicSet.panel);
     const track = TRACKS[id];
-    const selected = choice === settings.choice;
+    const selected =
+        choice === settings.choice ||
+        (scene.classic && choice === 'andrey' && settings.choice === 'auto');
     const title = t(choice === 'andrey' ? TEXT.andrey : TITLES[id]);
     const action = t(paused ? TEXT.choose : TEXT.listen);
     const { isMuted, setMuted } = useMuteState();
@@ -110,8 +124,8 @@ function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
                 aria-pressed={selected}
                 aria-label={`${action} · ${title}`}
                 onClick={() => {
-                    if (isMuted && !paused) setMuted(false);
                     musicSet.choose(choice);
+                    if (isMuted && !paused) setMuted(false);
                 }}
             >
                 {selected && settings.musicOn && !isMuted ? t(TEXT.selected) : action}
@@ -122,14 +136,14 @@ function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
 
 function LocalMusic() {
     const { t } = useI18n();
-    const { settings, files } = useStore(musicSet.panel);
+    const { settings, files, scene, paused } = useStore(musicSet.panel);
     const input = useRef<HTMLInputElement>(null);
     const { setMuted } = useMuteState();
     return (
         <section className="border-2 border-border bg-surface p-4">
             <h3 className="text-sm font-bold">{t(TEXT.local)}</h3>
             <p className="font-sans mt-2 text-xs leading-relaxed text-text-muted">
-                {t(TEXT.privacy)}
+                {t(scene.classic ? TEXT.privateFiles : TEXT.privacy)}
             </p>
             <input
                 ref={input}
@@ -141,8 +155,8 @@ function LocalMusic() {
                 onChange={(event) => {
                     const selected = Array.from(event.currentTarget.files ?? []);
                     if (selected.length) {
-                        setMuted(false);
                         void musicSet.replaceFiles(selected);
+                        if (!paused) setMuted(false);
                     }
                     event.currentTarget.value = '';
                 }}
@@ -178,12 +192,12 @@ function LocalMusic() {
                                     settings.choice === 'local' && i === settings.localIndex
                                 }
                                 onClick={() => {
-                                    setMuted(false);
                                     musicSet.configure({
                                         choice: 'local',
                                         localIndex: i,
                                         musicOn: true,
                                     });
+                                    if (!paused) setMuted(false);
                                 }}
                             >
                                 {i + 1}. {file.name}
@@ -200,7 +214,12 @@ export function MusicScreen({ close }: { close?: () => void }) {
     const { t, locale } = useI18n();
     const ref = useRef<HTMLDialogElement>(null);
     const { scene, settings, paused, error } = useStore(musicSet.panel);
+    const { isMuted, setMuted } = useMuteState();
     const record = useRecord();
+    function choose(choice: TMusicChoice) {
+        musicSet.choose(choice);
+        if (isMuted && !paused) setMuted(false);
+    }
     useEffect(() => {
         const dialog = ref.current;
         // Обработчики паузы на document и клавиши боя на window не должны
@@ -215,16 +234,44 @@ export function MusicScreen({ close }: { close?: () => void }) {
     }, []);
     const controls = (
         <>
-            <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b-2 border-border bg-surface px-4 py-3 sm:px-6">
-                <div className="min-w-0">
-                    <h2 className="font-display text-xl uppercase text-primary">
+            <header
+                className={clsx(
+                    'sticky top-0 z-10 flex items-center justify-between gap-2 border-b-2 border-border bg-surface px-3 py-3 sm:px-6',
+                    scene.classic && 'max-[410px]:flex-wrap max-[410px]:py-2',
+                )}
+            >
+                <div
+                    className={clsx(
+                        'min-w-0',
+                        scene.classic &&
+                            'max-[410px]:flex max-[410px]:w-full max-[410px]:items-baseline max-[410px]:justify-between max-[410px]:gap-3',
+                    )}
+                >
+                    <h2 className="font-display text-xl uppercase text-primary max-[359px]:text-base">
                         {t(TEXT.heading)}
                     </h2>
                     <p className="truncate text-[11px] text-text-muted" aria-live="polite">
-                        {record.author} · {record.title}
+                        {record.label ?? record.author} · {record.title}
                     </p>
                 </div>
-                <div className="flex items-center">
+                <div
+                    className={clsx(
+                        'flex items-center',
+                        scene.classic &&
+                            'max-[410px]:w-full max-[410px]:justify-between max-[410px]:[&_input]:w-1/3',
+                    )}
+                >
+                    {scene.classic && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="m-0"
+                            aria-label={t(TEXT.next)}
+                            onClick={() => musicSet.next()}
+                        >
+                            <Icon name="arrow-r" size={16} />
+                        </Button>
+                    )}
                     <Volume />
                     {close ? (
                         <Button
@@ -274,10 +321,15 @@ export function MusicScreen({ close }: { close?: () => void }) {
                     </ul>
                 </div>
                 <aside className="flex min-w-0 flex-col gap-4 max-sm:contents">
-                    <section className="order-first border-2 border-border bg-surface p-4 sm:order-none">
+                    <section
+                        className={clsx(
+                            'border-2 border-border bg-surface p-4 sm:order-none',
+                            !scene.classic && 'order-first',
+                        )}
+                    >
                         <h3 className="text-sm font-bold">{t(TEXT.auto)}</h3>
                         <p className="font-sans my-2 text-xs leading-relaxed text-text-muted">
-                            {t(TEXT.about)}
+                            {t(scene.classic ? TEXT.classic : TEXT.about)}
                         </p>
                         <div className="flex gap-2 sm:flex-col">
                             <Button
@@ -285,7 +337,7 @@ export function MusicScreen({ close }: { close?: () => void }) {
                                 variant={settings.choice === 'auto' ? 'accent' : 'ghost'}
                                 className="m-0 flex-1"
                                 aria-pressed={settings.choice === 'auto'}
-                                onClick={() => musicSet.choose('auto')}
+                                onClick={() => choose('auto')}
                             >
                                 {t(TEXT.byScene)}
                             </Button>
@@ -294,12 +346,14 @@ export function MusicScreen({ close }: { close?: () => void }) {
                                 variant={settings.choice === 'dj' ? 'accent' : 'ghost'}
                                 className="m-0 flex-1"
                                 aria-pressed={settings.choice === 'dj'}
-                                onClick={() => musicSet.choose('dj')}
+                                onClick={() => choose('dj')}
                             >
                                 {t(TEXT.djOnly)}
                             </Button>
                         </div>
-                        {paused && <p className="mt-3 text-xs text-primary">{t(TEXT.resume)}</p>}
+                        {paused && settings.musicOn && !isMuted && (
+                            <p className="mt-3 text-xs text-primary">{t(TEXT.resume)}</p>
+                        )}
                     </section>
                     <LocalMusic />
                 </aside>
@@ -326,7 +380,12 @@ export function MusicScreen({ close }: { close?: () => void }) {
             onClick={(event) => {
                 if (event.target === event.currentTarget) close();
             }}
-            className="font-ui m-auto max-h-dvh w-full max-w-3xl overflow-y-auto overscroll-contain border-2 border-border-strong bg-bg text-text backdrop:bg-bg/85 sm:max-h-[92dvh]"
+            className={clsx(
+                'font-ui m-auto max-w-3xl overflow-y-auto overscroll-contain border-2 border-border-strong bg-bg text-text backdrop:bg-bg/85 sm:max-h-[92dvh]',
+                scene.classic
+                    ? 'max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] shadow-drop'
+                    : 'max-h-dvh w-full',
+            )}
         >
             {controls}
         </dialog>
@@ -335,8 +394,57 @@ export function MusicScreen({ close }: { close?: () => void }) {
 
 function MusicButton({ children }: { children?: ReactNode }) {
     const { t } = useI18n();
+    const classic = useStore(musicSet.panel, (s) => s.scene.classic);
+    const [open, setOpen] = useState(false);
+    const pressed = useRef(false);
+    // После удержания пальца на уходящем экране браузер может отправить
+    // click уже новой ссылке под пальцем. Клавиатуру и скринридер пропускаем.
+    const pointer = {
+        onPointerDown: () => {
+            pressed.current = true;
+        },
+        onPointerCancel: () => {
+            pressed.current = false;
+        },
+        onClick: (event: MouseEvent) => {
+            const native = event.nativeEvent;
+            if (
+                !pressed.current &&
+                event.detail &&
+                'pointerType' in native &&
+                native.pointerType === 'touch'
+            ) {
+                event.preventDefault();
+            } else if (classic) setOpen(true);
+            pressed.current = false;
+        },
+    };
+    if (classic) {
+        return (
+            <>
+                <button
+                    type="button"
+                    aria-label={t(TEXT.chooseMusic)}
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    className={clsx(
+                        'flex min-h-11 cursor-pointer items-center justify-center gap-1 font-ui text-xs font-bold uppercase text-primary hover:bg-panel-raised',
+                        children
+                            ? 'min-w-0 flex-1 @max-[128px]:flex-col @max-[128px]:gap-0'
+                            : 'w-full border-2 border-primary',
+                    )}
+                    {...pointer}
+                >
+                    {children ?? t(TEXT.chooseMusic)}
+                    <Icon name="arrow-d" size={14} className="shrink-0" />
+                </button>
+                {open && createPortal(<MusicScreen close={() => setOpen(false)} />, document.body)}
+            </>
+        );
+    }
     return (
         <Link
+            {...pointer}
             href="/music"
             scroll={false}
             aria-haspopup="dialog"
@@ -443,56 +551,83 @@ export function MusicSession() {
 export function MusicPlayer({ compact = false }: { compact?: boolean }) {
     const { t, locale } = useI18n();
     const record = useRecord();
-    const { settings, paused, error } = useStore(musicSet.panel);
-    const { isMuted } = useMuteState();
+    const classic = useStore(musicSet.panel, (s) => s.scene.classic);
+    const caption = record.label ?? record.author;
     return (
         <aside
             lang={locale}
             aria-label={t(TEXT.panel)}
-            title={`${record.author} · ${record.title}`}
+            title={`${t(TEXT.chooseMusic)} · ${caption} · ${record.title}`}
             onKeyDown={(event) => event.stopPropagation()}
             className={clsx(
                 '@container font-ui flex items-center border-2 border-border-strong bg-surface text-text',
+                classic && 'border-primary/75 bg-panel',
                 compact
                     ? 'h-11 min-w-11 max-w-[272px] flex-1'
                     : 'w-[min(22rem,100%,calc(100vw-2rem))]',
             )}
         >
             <span className="sr-only" aria-live="polite">
-                {record.author} · {record.title}
+                {caption} · {record.title}
             </span>
             <MusicButton>
-                <span className="flex items-center justify-center gap-2 px-1 @min-[130px]:justify-start @min-[130px]:px-2">
-                    <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        className="size-4 shrink-0 fill-primary @min-[64px]:hidden @min-[130px]:block"
-                    >
-                        <path d="M1 6h2v5H1zM5 2h2v12H5zM9 5h2v7H9zM13 4h2v9h-2z" />
-                    </svg>
-                    <span className="hidden min-w-0 @min-[64px]:block">
-                        <span className="block truncate text-[10px] text-primary">
-                            {error
-                                ? t(TEXT.error)
-                                : paused
-                                  ? t(TEXT.pause)
-                                  : !settings.musicOn || isMuted
-                                    ? t(TEXT.muted)
-                                    : record.author}
+                {classic ? (
+                    <span className="min-w-0 px-0.5">
+                        <span className="flex items-center justify-center gap-1">
+                            <svg
+                                aria-hidden="true"
+                                viewBox="0 0 16 16"
+                                className="size-4 shrink-0 fill-current @min-[42px]:hidden @min-[142px]:block"
+                            >
+                                <path d="M5 2h10v10h-2v2H9v-2H8v-2h1V9h4V5H7v8H5v2H1v-1H0v-3h1v-1h4z" />
+                            </svg>
+                            <span className="hidden text-[10px] @min-[42px]:block @min-[128px]:text-xs">
+                                {t(TEXT.heading)}
+                            </span>
                         </span>
-                        <span className="block truncate text-[11px] font-bold @min-[280px]:text-xs">
-                            {record.title}
+                        <span className="hidden truncate text-[10px] font-normal text-text normal-case @min-[142px]:block">
+                            {record.label ?? record.title}
                         </span>
                     </span>
-                </span>
+                ) : (
+                    <span className="flex items-center justify-center gap-2 px-1 @min-[130px]:justify-start @min-[130px]:px-2">
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="size-4 shrink-0 fill-primary @min-[64px]:hidden @min-[130px]:block"
+                        >
+                            <path d="M1 6h2v5H1zM5 2h2v12H5zM9 5h2v7H9zM13 4h2v9h-2z" />
+                        </svg>
+                        <span className="hidden min-w-0 @min-[64px]:block">
+                            <span className="block truncate text-[10px] text-primary">
+                                {caption}
+                            </span>
+                            <span className="block truncate text-[11px] font-bold @min-[280px]:text-xs">
+                                {record.title}
+                            </span>
+                        </span>
+                    </span>
+                )}
             </MusicButton>
             <button
                 type="button"
-                className="hidden size-11 shrink-0 cursor-pointer place-items-center hover:text-primary @min-[174px]:grid"
+                className={clsx(
+                    'hidden size-11 shrink-0 cursor-pointer place-items-center hover:text-primary',
+                    classic
+                        ? 'border-l-2 border-primary/50 text-primary @min-[88px]:grid'
+                        : '@min-[174px]:grid',
+                )}
                 aria-label={t(TEXT.next)}
+                title={t(TEXT.next)}
                 onClick={() => musicSet.next()}
             >
-                <Icon name="arrow-r" size={16} />
+                {classic ? (
+                    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 fill-current">
+                        <path d="M2 2h2v2h3v2h3v4H7v2H4v2H2zM12 2h2v12h-2z" />
+                    </svg>
+                ) : (
+                    <Icon name="arrow-r" size={16} />
+                )}
             </button>
             <div className="hidden items-center @min-[252px]:flex">
                 <Volume />

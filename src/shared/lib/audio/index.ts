@@ -9,6 +9,6 @@ export { useSceneMusic } from './use-scene-music';
 export type { TMusicTrack, TSfxName } from './t-audio';
 export { musicSet } from './music-set';
 export { TRACKS, DJ_TRACKS, HOME, pickTrack } from './music';
-export type { TMusicChoice, TMusicEvent, TMusicPlace, TTrack } from './music';
+export type { TMusicChoice, TMusicEvent, TMusicPlace, TTrack, TScene } from './music';
 export { battleMusic, type TMusicEventSink } from './battle-adapter';
 export type { TMusicMessage } from './audio.messages';

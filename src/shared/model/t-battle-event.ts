@@ -47,6 +47,13 @@ export type TBattleEvent = Readonly<
           hpAfter: number;
       } & TShot)
     | { type: 'pause'; paused: boolean }
+    /** Первый очаг добивания, пока сцена ещё показывает вылет башни. */
+    | {
+          type: 'knockout';
+          outcome: TBattleOutcome;
+          mode?: TVersusMode;
+          winner?: TSide | null;
+      }
     | {
           type: 'end';
           outcome: TBattleOutcome;

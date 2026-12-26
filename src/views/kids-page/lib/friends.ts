@@ -5,14 +5,19 @@ import { heart, oval } from './surprises';
 const WHEELS = getTankSkinById('classic-verdant').geometry.wheels;
 const INK = '#142438';
 
-function face(ctx: CanvasRenderingContext2D, sleep: number) {
+function face(ctx: CanvasRenderingContext2D, sleep: number, happy: boolean) {
     const yawn = Math.sin(Math.PI * clamp((sleep - 0.07) / 0.65));
     ctx.lineWidth = 0.016;
     ctx.lineCap = 'round';
     ctx.strokeStyle = INK;
     for (let i = -1; i <= 1; i += 2) {
         const x = i * 0.101;
-        if (sleep > 0.22) {
+        if (happy && !sleep) {
+            ctx.beginPath();
+            ctx.moveTo(x - 0.037, -0.009);
+            ctx.quadraticCurveTo(x, -0.069, x + 0.037, -0.009);
+            ctx.stroke();
+        } else if (sleep > 0.22) {
             ctx.beginPath();
             ctx.moveTo(x - 0.034, -0.025);
             ctx.quadraticCurveTo(x, 0.016, x + 0.034, -0.025);
@@ -99,21 +104,7 @@ export function paintFriend(
     if (enemy) ctx.scale(-1, 1);
     ctx.rotate(0.14 * bounce * Math.sin(age * 7));
     const tilt = enemy ? -0.25 + 0.073 * Math.sin(now / 600) * motion : game.angle;
-    ctx.save();
-    ctx.translate(0, -0.34);
-    ctx.rotate(tilt * (1 - sleep) + 0.21 * sleep);
-    ctx.drawImage(images.barrel, -0.07 * recoil, -0.052, 0.68, 0.104);
-    ctx.restore();
-    // Корпуса, стволы и шесть колёс — текущая «Классика» с сайта.
-    ctx.drawImage(images.hull, -0.5, -0.5, 1, 0.5);
-    for (const wheel of WHEELS) {
-        const d = wheel.r * 2;
-        ctx.drawImage(images.wheel, wheel.cx - 0.5 - wheel.r, (wheel.cy - 1) * 0.5 - wheel.r, d, d);
-    }
-    ctx.save();
-    ctx.translate(-0.072, -0.36);
-    face(ctx, sleep);
-    ctx.restore();
+    paintBody(ctx, images, recoil, tilt, sleep);
     if (waving) wave(ctx, age < 1.6 ? age : idle);
     if (sleep > 0.63) {
         const puff = Math.sin(Math.PI * clamp((sleep - 0.63) / 0.37));
@@ -128,4 +119,30 @@ export function paintFriend(
         heart(ctx, x, y - size * (0.91 + (reduced ? 0 : age * 0.48) + bounce * 0.48), size * 0.16);
         ctx.restore();
     }
+}
+
+/** Одинаковые классические танчики на обеих площадках. */
+export function paintBody(
+    ctx: CanvasRenderingContext2D,
+    images: TTankSkinImages,
+    recoil: number,
+    tilt: number,
+    sleep: number,
+    happy = false,
+) {
+    ctx.save();
+    ctx.translate(0, -0.34);
+    ctx.rotate(tilt * (1 - sleep) + 0.21 * sleep);
+    ctx.drawImage(images.barrel, -0.07 * recoil, -0.052, 0.68, 0.104);
+    ctx.restore();
+    // Корпуса, стволы и шесть колёс — текущая «Классика» с сайта.
+    ctx.drawImage(images.hull, -0.5, -0.5, 1, 0.5);
+    for (const wheel of WHEELS) {
+        const d = wheel.r * 2;
+        ctx.drawImage(images.wheel, wheel.cx - 0.5 - wheel.r, (wheel.cy - 1) * 0.5 - wheel.r, d, d);
+    }
+    ctx.save();
+    ctx.translate(-0.072, -0.36);
+    face(ctx, sleep, happy);
+    ctx.restore();
 }

@@ -55,6 +55,7 @@ export class AudioEngine {
 
     private hidden = false;
     private unlocked = false;
+    private suspending = false;
 
     constructor(private readonly site?: MusicSet) {
         // Инициализируем mute из сохранённого состояния при создании синглтона —
@@ -62,6 +63,8 @@ export class AudioEngine {
         // где смонтирован хук useMuteState с кнопкой.
         this.muted = readMutedFromStorage();
         site?.panel.subscribe((current, previous) => {
+            if (current.scene.place === 'battle' && previous.scene.place !== 'battle')
+                this.menu.stopAmbience();
             if (previous.settings !== current.settings || previous.paused !== current.paused) {
                 this.applyLevels();
             }
@@ -134,7 +137,9 @@ export class AudioEngine {
         const { settings, paused } = site.panel.getState();
         const silent = this.muted || this.hidden || paused;
         site.silence(silent || !settings.musicOn || !settings.volume);
-        const effects = !silent && settings.fxOn && settings.volume > 0;
+        // При паузе или скрытии вкладки замирают и часы голосов. Удалять их
+        // здесь нельзя: пропадут свист в полёте и отложенные отскоки башни.
+        const effects = !this.muted && settings.fxOn && settings.volume > 0;
         site.world.setEnabled(effects);
         this.menu.setEnabled(effects);
         if (!this.ctx || !this.masterGain || !this.sfxGain || !this.musicGain) return;
@@ -143,8 +148,11 @@ export class AudioEngine {
         glide(this.musicGain.gain, settings.musicOn ? 1 : 0, now, 0.012);
         glide(this.sfxGain.gain, settings.fxOn ? SFX_VOLUME : 0, now, 0.005);
         if (this.hidden || paused) {
+            if (this.suspending) return;
+            this.suspending = true;
             void this.ctx.suspend().catch(() => {});
-        } else if (this.unlocked && this.ctx.state === 'suspended') {
+        } else if (this.unlocked && (this.suspending || this.ctx.state === 'suspended')) {
+            this.suspending = false;
             void this.ctx.resume().catch(() => {});
         }
     }
