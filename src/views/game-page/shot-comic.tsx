@@ -35,7 +35,15 @@ function panel(
     ctx.restore();
 }
 
-export function ShotComic({ shot, seed }: { shot: TShotStrip; seed: string | number | null }) {
+export function ShotComic({
+    shot,
+    seed,
+    highFive,
+}: {
+    shot: TShotStrip;
+    seed: string | number | null;
+    highFive?: boolean;
+}) {
     const canvas = useRef<HTMLCanvasElement>(null);
     const { t } = useI18n();
     const { result } = shot;
@@ -54,7 +62,17 @@ export function ShotComic({ shot, seed }: { shot: TShotStrip; seed: string | num
         ctx.textAlign = 'right';
         ctx.fillStyle = '#ffd365';
         ctx.font = 'italic 900 39px Montserrat, sans-serif';
-        ctx.fillText(t(TEXT.best).toUpperCase(), 1208, 64);
+        ctx.fillText(t(highFive ? TEXT.five : TEXT.best).toUpperCase(), 1208, 64);
+        if (highFive) {
+            // Две половинки одного пиксельного сердца остаются на сохранённом снимке.
+            const heart = ['01100110', '11111111', '11111111', '01111110', '00111100', '00011000'];
+            for (let y = 0; y < heart.length; y++)
+                for (let x = 0; x < 8; x++) {
+                    if (heart[y][x] === '0') continue;
+                    ctx.fillStyle = x < 4 ? '#bafa50' : '#ffc043';
+                    ctx.fillRect(732 + x * 10, 18 + y * 10, 10, 10);
+                }
+        }
         ctx.textAlign = 'left';
         panel(ctx, shot.panels[0], 0, t(TEXT.pop));
         panel(ctx, shot.panels[1], 1, t(result.bounces ? TEXT.ricochet : TEXT.whizz));
@@ -65,11 +83,11 @@ export function ShotComic({ shot, seed }: { shot: TShotStrip; seed: string | num
         ctx.textAlign = 'right';
         ctx.fillStyle = '#ffc866';
         ctx.fillText(
-            `${formatAngle(shot.angle)}°    ${t(TEXT.power)} ${shot.power}    ${t(TEXT.damage)} ${result.dealt}`,
+            `${formatAngle(shot.angle, result.side === 'enemy')}°    ${t(TEXT.power)} ${shot.power}    ${t(TEXT.damage)} ${result.dealt}`,
             1205,
             490,
         );
-    }, [result, seed, shot, t]);
+    }, [result, seed, shot, t, highFive]);
 
     function download() {
         if (!canvas.current) return;

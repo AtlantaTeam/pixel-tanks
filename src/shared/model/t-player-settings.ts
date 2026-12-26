@@ -1,5 +1,6 @@
 import type { TBotLevel } from './t-battle-rules';
 import type { TTankSkinId } from './t-tank-skin-id';
+import type { TWorld } from './t-world';
 
 export type TLocale = 'ru' | 'en';
 
@@ -33,6 +34,7 @@ export type TPlayerSettings = Readonly<{
     calmHud: boolean;
     botLevel: TBotLevel;
     look: 'auto' | 'classic' | 'wow';
+    world: TWorld;
     tankSkinId: TTankSkinId;
 }>;
 

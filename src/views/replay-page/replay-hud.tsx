@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useI18n } from '@/shared/lib/i18n';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
-import { useGameStore, type TBattleResult } from '@/features/game-engine';
+import { PILOTS, useGameStore, type TBattleResult } from '@/features/game-engine';
+import { otherPilot, type TVersus, type TWorld } from '@/shared/model';
 import { MusicPlayer } from '@/features/music-player';
 import { BOT_NAME } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
@@ -19,7 +20,11 @@ export function ReplayHud({
     paused,
     onToggle,
     wow,
+    versus,
+    world,
 }: {
+    versus?: TVersus;
+    world?: TWorld;
     verified?: TBattleResult | null;
     challenge?: string;
     paused?: boolean;
@@ -30,6 +35,12 @@ export function ReplayHud({
     const playerHp = useGameStore((s) => s.hp.player);
     const enemyHp = useGameStore((s) => s.hp.enemy);
     const isGameOver = useGameStore((s) => s.isGameOver);
+    const pilot = useGameStore((s) => s.pilot);
+    const duel = versus?.mode === 'duel';
+    const first = versus?.first ?? 0;
+    const left = duel ? t(PILOTS[first].name) : versus ? t(TEXT.crew) : t(TEXT.player);
+    const right = duel ? t(PILOTS[otherPilot(first)].name) : versus ? t(TEXT.terminator) : BOT_NAME;
+    const worldQuery = world ? '&world=' + world : '';
 
     // Как в GameControls: HP скачет в сторе, HUD плавно дотягивает число.
     const displayedPlayerHp = Math.round(useAnimatedValue(playerHp));
@@ -44,23 +55,32 @@ export function ReplayHud({
                     <>
                         <Icon name="play" size={12} />
                         {t(TEXT.replay)}
+                        {versus && pilot !== undefined && (
+                            <b style={{ color: PILOTS[pilot].color }}>{t(PILOTS[pilot].name)}</b>
+                        )}
                     </>
                 )}
             </div>
 
             <div className="flex items-center gap-3 sm:gap-6">
                 <div className="flex items-baseline gap-2">
-                    <span className="font-ui text-xs text-text-muted">{t(TEXT.player)}</span>
-                    <span className="font-ui text-hud text-primary tabular-nums">
+                    <span className="font-ui text-xs text-text-muted">{left}</span>
+                    <span
+                        className="font-ui text-hud text-primary tabular-nums"
+                        style={duel ? { color: PILOTS[first].color } : undefined}
+                    >
                         {displayedPlayerHp}
                     </span>
                 </div>
                 <span className="font-ui text-xs text-text-muted">:</span>
                 <div className="flex items-baseline gap-2">
-                    <span className="font-ui text-hud text-danger tabular-nums">
+                    <span
+                        className="font-ui text-hud text-danger tabular-nums"
+                        style={duel ? { color: PILOTS[otherPilot(first)].color } : undefined}
+                    >
                         {displayedEnemyHp}
                     </span>
-                    <span className="font-ui text-xs text-text-muted">{BOT_NAME}</span>
+                    <span className="font-ui text-xs text-text-muted">{right}</span>
                 </div>
             </div>
 
@@ -81,16 +101,22 @@ export function ReplayHud({
             )}
             <Link
                 href={
-                    challenge
-                        ? '/game?look=wow&challenge=' + challenge
-                        : wow
-                          ? '/game?look=wow'
-                          : '/game?look=classic'
+                    versus
+                        ? '/game?mode=' +
+                          versus.mode +
+                          '&assist=' +
+                          versus.assist.map(Number).join('') +
+                          worldQuery
+                        : challenge
+                          ? '/game?look=wow&challenge=' + challenge
+                          : wow
+                            ? '/game?look=wow' + worldQuery
+                            : '/game?look=classic'
                 }
                 prefetch={false}
                 className={buttonClasses(challenge ? 'primary' : 'ghost', 'sm', 'm-0')}
             >
-                {t(challenge ? TEXT.challenge : TEXT.start)}
+                {t(versus ? TEXT.pair : challenge ? TEXT.challenge : TEXT.start)}
             </Link>
         </div>
     );

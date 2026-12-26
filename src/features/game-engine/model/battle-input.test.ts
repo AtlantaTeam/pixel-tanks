@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSeededRandom } from '@/shared/lib/random';
+import type { TVersus } from '@/shared/model';
 import { GamePlay } from '../lib/game-play';
 import { BattleInput, KEY_ACTIONS } from './battle-input';
 import { battleRules, dealBattleWeapons } from './battle-rules';
 import { projectBattleEvent, useGameStore } from './game.store';
 
-function setup() {
+function setup(versus?: TVersus) {
     const rules = battleRules(1);
     const arsenal = dealBattleWeapons(rules);
     const state = useGameStore.getState();
@@ -30,12 +31,14 @@ function setup() {
         {
             seed: 42,
             rules,
+            versus,
             fixedLogicalSize: { width: 390, height: 844 },
         },
     );
     game.initPaint();
     const bindings = { clearGesture: vi.fn(), rematch: vi.fn() };
     const input = new BattleInput(game, bindings);
+    input.prepareTurn();
     return { input, game, bindings, battle: game.simulation! };
 }
 
@@ -45,6 +48,41 @@ describe('единый ввод боя', () => {
         useGameStore.getState().resetGame();
     });
     afterEach(() => vi.useRealTimers());
+
+    it('вторая рука принимает телефон без выстрела, потом записывает показанную поправку справа', () => {
+        const { input, battle, game } = setup({ mode: 'duel', first: 0, assist: [false, true] });
+        input.dispatch({ type: 'aim', angle: -0.74, power: 5 });
+        input.dispatch(KEY_ACTIONS.fire);
+        for (let i = 0; i < 2000 && !battle.ready; i++) battle.step();
+        input.prepareTurn();
+        expect(useGameStore.getState().handoff).toBe(true);
+        expect(input.beginGesture()).toBe(false);
+        expect(input.dispatch(KEY_ACTIONS.fire)).toBe(false);
+        expect(input.dispatch({ type: 'takeTurn' })).toBe(true);
+        expect(input.dispatch({ type: 'takeTurn' })).toBe(false);
+        expect(battle.replay.moves).toEqual([
+            { kind: 'fire', pilot: 0, side: 'player', angle: -0.74, power: 5, slot: 0 },
+        ]);
+        expect(input.dispatch({ type: 'weapon', slot: 1 })).toBe(true);
+        expect(input.beginGesture()).toBe(true);
+        expect(input.updateGesture(-2.28, 4)).toBe(true);
+        const { angle, power } = useGameStore.getState();
+        expect([angle, power]).not.toEqual([-2.28, 4]);
+        expect(Math.abs(angle + 2.28)).toBeLessThanOrEqual(Math.PI / 30 + 1e-12);
+        expect(Math.abs(power - 4)).toBeLessThanOrEqual(2);
+        expect(input.releaseGesture()).toBe(true);
+        expect(battle.replay.moves[1]).toEqual({
+            kind: 'fire',
+            pilot: 1,
+            side: 'enemy',
+            angle,
+            power,
+            slot: 1,
+        });
+        expect(battle.enemy.gunpointAngle).toBe(angle);
+        expect(battle.player.gunpointAngle).toBe(-0.74);
+        game.destroy();
+    });
 
     it('в одном такте выбирает оружие и силу, быстрый повтор не тратит второй заряд', () => {
         const { input, battle, game } = setup();

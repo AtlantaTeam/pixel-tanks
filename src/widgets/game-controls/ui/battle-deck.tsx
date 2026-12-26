@@ -2,7 +2,7 @@
 
 import type { RefObject } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
-import { type EWeaponKind, WEAPON_KIND_ORDER } from '@/shared/model';
+import { type EWeaponKind, WEAPON_KIND_ORDER, type TVersus } from '@/shared/model';
 import { useHoldRepeat } from '@/shared/lib/interaction';
 import { Icon } from '@/shared/ui';
 import { POWER_MIN, POWER_MAX } from '@/shared/config';
@@ -103,7 +103,9 @@ function Dial({
 export function BattleDeck({
     gameApiRef,
     risk,
+    versus,
 }: {
+    versus?: TVersus;
     gameApiRef: RefObject<TGameCanvasHandle | null>;
     risk: boolean;
 }) {
@@ -116,26 +118,31 @@ export function BattleDeck({
     const moves = useGameStore((s) => s.moves);
     const turn = useGameStore((s) => s.turn);
     const phase = useGameStore((s) => s.phase);
-    const enemyHp = useGameStore((s) => s.hp.enemy);
+    const pilot = useGameStore((s) => s.pilot);
+    const handoff = useGameStore((s) => s.handoff);
+    const human = turn === 'player' || pilot !== undefined;
+    const fromRight = turn === 'enemy' && human;
+    const elevation = formatAngle(angle, fromRight);
+    const assisted = pilot !== undefined && versus?.assist[pilot];
+    const enemyHp = useGameStore((s) => (turn === 'enemy' && human ? s.hp.player : s.hp.enemy));
     const shots = useGameStore((s) => s.shotsFired);
     const ready = useGameStore((s) => !!s.battleField);
-    const locked = !ready || turn !== 'player' || phase !== 'aiming';
+    const locked = !ready || !human || handoff || phase !== 'aiming';
     // У кластера после первого касания впереди ещё два очага. До передачи
     // хода на палубе остаётся выпущенный заряд, даже при нулевом остатке.
     const firedWeapon = useGameStore((s) => s.firedWeapon);
-    const firing = turn === 'player' && firedWeapon !== null;
+    const firing = human && firedWeapon !== null;
     const exhausted = ready && !weapons.length && !firing;
     const active = firing ? firedWeapon : (selected?.kind ?? WEAPON_KIND_ORDER[0]);
     const rule = WEAPON_RULES[active];
     const counts = WEAPON_KIND_ORDER.map((kind) => weapons.filter((w) => w.kind === kind).length);
-    const action =
-        turn === 'enemy'
-            ? TEXT.waiting
-            : phase === 'flight'
-              ? TEXT.loading
-              : phase === 'resolving'
-                ? TEXT.hold
-                : TEXT.fire;
+    const action = !human
+        ? TEXT.waiting
+        : phase === 'flight'
+          ? TEXT.loading
+          : phase === 'resolving'
+            ? TEXT.hold
+            : TEXT.fire;
     const hint = exhausted
         ? TEXT.empty
         : firing
@@ -144,9 +151,11 @@ export function BattleDeck({
             ? TEXT.risk
             : weapons.length === 1
               ? TEXT.last
-              : enemyHp <= rule.damage.direct
-                ? TEXT.kill
-                : TEXT[`${rule.parts.body}Hint`];
+              : assisted && !locked
+                ? TEXT.assist
+                : enemyHp <= rule.damage.direct
+                  ? TEXT.kill
+                  : TEXT[`${rule.parts.body}Hint`];
     return (
         <section
             ref={ref}
@@ -155,6 +164,8 @@ export function BattleDeck({
                 if (e.button === 0) e.preventDefault();
             }}
             data-weapons-remaining={weapons.length}
+            data-assisted={assisted}
+            data-pilot={pilot}
             className="battle-deck"
             data-risk={risk && !locked}
             data-last={weapons.length === 1}
@@ -221,10 +232,13 @@ export function BattleDeck({
                 <div className="battle-tuning" role="group" aria-label={t(TEXT.measure)}>
                     <Dial
                         label="aim"
-                        value={formatAngle(angle) + '°'}
+                        value={elevation + '°'}
                         disabled={locked}
                         onChange={(step) =>
-                            gameApiRef.current?.dispatch({ type: 'aim', step: step === 1 ? -1 : 1 })
+                            gameApiRef.current?.dispatch({
+                                type: 'aim',
+                                step: fromRight ? step : step === 1 ? -1 : 1,
+                            })
                         }
                     />
                     <Dial
@@ -240,7 +254,7 @@ export function BattleDeck({
                     type="button"
                     className="fire-control armor-fire"
                     disabled={locked || !selected}
-                    aria-label={t(TEXT.trigger, { angle: formatAngle(angle), power })}
+                    aria-label={t(TEXT.trigger, { angle: elevation, power })}
                     onClick={() => gameApiRef.current?.fire()}
                 >
                     <strong>{t(action)}</strong>

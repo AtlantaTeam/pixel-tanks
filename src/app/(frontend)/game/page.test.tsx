@@ -6,6 +6,28 @@ vi.mock('@/views/kids-page', () => ({ KidsPage: () => null }));
 vi.mock('@/views/game-page', () => ({ GamePage: () => null }));
 
 describe('Выбор вида арены по адресу', () => {
+    it('в бою дня мир определяет дата, явный выбор работает в обычном бою', async () => {
+        const searchParams = Promise.resolve({ seed: 'daily-2026-12-26', world: 'city' });
+        expect((await Page({ searchParams })).props.world).toBe('volcano');
+        expect(
+            (await Page({ searchParams: Promise.resolve({ seed: '42', world: 'city' }) })).props
+                .world,
+        ).toBe('city');
+    });
+
+    it('дневной сид и чужой вызов не меняют двухместный режим и помощь пилотам', async () => {
+        const searchParams = Promise.resolve({
+            mode: 'team',
+            seed: 'daily-2026-12-26',
+            world: 'winter',
+            assist: '10',
+            challenge: 'stray',
+        });
+        expect((await Page({ searchParams })).props).toMatchObject({
+            world: 'winter',
+            versus: { mode: 'team', first: 0, assist: [true, false] },
+        });
+    });
     it('включает сцену обложки по look=wow, сохраняя сид боя', async () => {
         const page = await Page({ searchParams: Promise.resolve({ look: 'wow', seed: ' 42 ' }) });
         expect(page.props).toEqual({ seed: '42', wow: true });

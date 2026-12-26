@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { TReplayMove, TReplayV6 } from '@/entities/replays';
-import type { TBattleEvent, TBattleOutcome, TSide, TWeapon } from '@/shared/model';
+import type { TBattleEvent, TBattleOutcome, TSide, TWeapon, TPilot } from '@/shared/model';
 import type { BattleSimulation } from './battle-simulation';
 import { MAX_HP, MOVE_BUDGET } from '@/shared/config';
 import { EMPTY_ARENA_INSETS, type TArenaInsets } from '../lib/arena-insets';
@@ -82,6 +82,8 @@ export const selectShowGestureHint = (s: Pick<TGameState, 'shotsFired'>): boolea
     s.shotsFired === 0;
 
 type TGameState = {
+    pilot?: TPilot;
+    handoff: boolean;
     angle: number;
     power: number;
     moves: number;
@@ -255,6 +257,7 @@ const snapshotStats = (s: TGameState) => ({
 });
 
 export const useGameStore = create<TGameState & TGameActions>((set) => ({
+    handoff: false,
     angle: 0,
     power: 10,
     moves: MOVE_BUDGET,
@@ -342,6 +345,8 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
         ),
     startGame: () =>
         set({
+            handoff: false,
+            pilot: undefined,
             firedWeapon: null,
             isGameOver: false,
             hp: fullHp(),
@@ -366,6 +371,8 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
         }),
     resetGame: () =>
         set({
+            handoff: false,
+            pilot: undefined,
             angle: 0,
             power: 10,
             moves: MOVE_BUDGET,
@@ -431,13 +438,15 @@ export function projectBattleEvent(
         case 'turn':
             useGameStore.setState({
                 turn: event.side,
+                pilot: event.pilot,
+                handoff: !playback && !!battle?.passDevice,
                 phase: 'aiming',
                 firedWeapon: null,
                 wind: event.wind,
             });
             break;
         case 'move':
-            if (event.side === 'player') state.decrementMoves();
+            if (event.pilot !== undefined || event.side === 'player') state.decrementMoves();
             state.setPhase('resolving');
             break;
         case 'shot':
@@ -447,8 +456,9 @@ export function projectBattleEvent(
                 windRevealed: true,
                 turn: event.side,
             });
-            if (event.side === 'player' && battle) {
-                if (!playback) state.removeWeaponById(event.slot * 2);
+            if (battle && (event.pilot !== undefined || event.side === 'player')) {
+                if (!playback)
+                    state.removeWeaponById(event.slot * 2 + (event.side === 'enemy' ? 1 : 0));
                 useGameStore.setState({ shotsFired: battle.events.shots });
             }
             break;

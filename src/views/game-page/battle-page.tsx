@@ -23,9 +23,11 @@ import { BattleDeck } from '@/widgets/game-controls';
 import { BattleHud } from '@/widgets/top-hud';
 import { BattlePause } from '@/widgets/pause-overlay';
 import { ShotComic } from './shot-comic';
+import { PassTurn } from './pass-turn';
+import { VersusEnd } from './versus-end';
 import { BATTLE_TEXT as TEXT } from './battle.messages';
 
-function ImpactNote({ result }: { result: TShotResult }) {
+function ImpactNote({ result, duel }: { result: TShotResult; duel?: boolean }) {
     const { t } = useI18n();
     const scale = useGameStore((s) => s.battleField?.width ?? 1000);
     const vertical = Math.round(
@@ -40,7 +42,7 @@ function ImpactNote({ result }: { result: TShotResult }) {
           ? TEXT.below
           : TEXT.above;
     const d = Math.abs(horizontal ? result.offset : vertical);
-    const target = result.side === 'player';
+    const target = result.side === 'player' || duel;
     const amount = result.dealt || result.self;
     const rare = result.last
         ? TEXT.final
@@ -175,6 +177,11 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
     const paused = game.paused ?? false;
     const [risk, setRisk] = useState(false);
     const [best, setBest] = useState<TShotStrip>();
+    const [rightBest, setRightBest] = useState<TShotStrip>();
+    const [highFive, setHighFive] = useState(false);
+    const pilot = useGameStore((s) => s.pilot);
+    const handoff = useGameStore((s) => s.handoff);
+    const versus = game.versus;
     const calm = usePlayerSettings((s) => s.calmHud);
     const [result, setResult] = useState<TShotResult>();
     const ref = useRef<TGameCanvasHandle>(null);
@@ -191,31 +198,63 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
             className="battle safe-area-inset relative h-dvh overflow-hidden"
             data-sky={sky}
             data-turn={turn}
+            data-mode={versus?.mode}
+            data-world={game.world}
+            data-pilot={pilot}
             data-intensity={calm ? 'calm' : undefined}
         >
-            <div className="relative h-full" inert={paused || over}>
+            <div className="relative h-full" inert={paused || over || handoff}>
                 <GameCanvas
                     {...game}
                     wow
                     ref={ref}
                     onResult={setResult}
-                    onBestShot={setBest}
+                    onBestShot={(shot) =>
+                        shot.result.side === 'enemy' ? setRightBest(shot) : setBest(shot)
+                    }
                     onRisk={setRisk}
                 />
                 <BattleHud
+                    versus={versus}
                     music={<MusicPlayer compact />}
                     onPause={() => ref.current?.dispatch({ type: 'pause' })}
                 />
-                <BattleDeck gameApiRef={ref} risk={risk} />
-                {result && <ImpactNote key={`impact-${result.shot}`} result={result} />}
+                <BattleDeck gameApiRef={ref} risk={risk} versus={versus} />
+                {result && (
+                    <ImpactNote
+                        key={`impact-${result.shot}`}
+                        result={result}
+                        duel={versus?.mode === 'duel'}
+                    />
+                )}
             </div>
+            {handoff && !paused && versus && pilot !== undefined && (
+                <PassTurn
+                    pilot={pilot}
+                    versus={versus}
+                    onContinue={() => ref.current?.dispatch({ type: 'takeTurn' })}
+                    onHighFive={() => setHighFive(true)}
+                />
+            )}
             <BattlePause
                 open={paused}
+                versus={versus}
                 onResume={() => ref.current?.dispatch({ type: 'resume' })}
                 onRestart={() => restart(true)}
                 soundControls={<PauseSound />}
             />
-            {over && <RoundEnd restart={restart} best={best} />}
+            {over &&
+                (versus ? (
+                    <VersusEnd
+                        versus={versus}
+                        best={best}
+                        rightBest={rightBest}
+                        restart={restart}
+                        highFive={highFive}
+                    />
+                ) : (
+                    <RoundEnd restart={restart} best={best} />
+                ))}
         </main>
     );
 }

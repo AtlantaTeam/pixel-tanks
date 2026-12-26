@@ -84,6 +84,7 @@ export const createReplayEngineAdapter = (game: TReplayGameSurface): TReplayEngi
  */
 class TimedMoves<TMove> {
     private index = 0;
+    rejected = false;
     /** Момент, с которого движок непрерывно готов; null — готовность прервана. */
     private readySinceMs: number | null = null;
 
@@ -92,6 +93,7 @@ class TimedMoves<TMove> {
         private readonly ready: () => boolean,
         private readonly apply: (move: TMove) => boolean,
         private readonly delayMs: number = REPLAY_MOVE_DELAY_MS,
+        private readonly preview?: (move: TMove) => void,
     ) {}
 
     get isFinished(): boolean {
@@ -107,11 +109,13 @@ class TimedMoves<TMove> {
         }
         if (this.readySinceMs === null) {
             this.readySinceMs = nowMs;
+            this.preview?.(this.moves[this.index]);
         }
         if (nowMs - this.readySinceMs < this.delayMs) return false;
 
         this.readySinceMs = null;
-        if (!this.apply(this.moves[this.index])) return false;
+        this.rejected = !this.apply(this.moves[this.index]);
+        if (this.rejected) return false;
         this.index++;
         return true;
     }
@@ -137,12 +141,14 @@ export function createReplayDriverV6(
     moves: readonly TReplayMoveV6[],
     game: { simulation?: { ready: boolean; play: (move: TReplayMoveV6) => boolean } },
     delayMs = REPLAY_MOVE_DELAY_MS,
+    preview?: (move: TReplayMoveV6) => void,
 ) {
     return new TimedMoves(
         moves,
         () => game.simulation?.ready === true,
         (move) => game.simulation?.play(move) ?? false,
         delayMs,
+        preview,
     );
 }
 

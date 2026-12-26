@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import type { TReplay, TReplayV6 } from '@/entities/replays';
-import { ReplayCanvas, useGameStore, type TBattleResult } from '@/features/game-engine';
+import { duelMusic, ReplayCanvas, useGameStore, type TBattleResult } from '@/features/game-engine';
+import { useI18n } from '@/shared/lib/i18n';
+import { REPLAY_TEXT } from './replay.messages';
+import Link from 'next/link';
 import { battleMusic } from '@/shared/lib/audio';
 import { ReplayHud } from './replay-hud';
 
@@ -16,6 +19,12 @@ type TReplayPlayerProps = {
 export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayerProps) {
     const [paused, setPaused] = useState(false);
     const [run, setRun] = useState(0);
+    const [invalid, setInvalid] = useState(false);
+    const { t } = useI18n();
+    const versus =
+        replay.version === 6 && (replay.mode === 'duel' || replay.mode === 'team')
+            ? replay
+            : undefined;
     const over = useGameStore((state) => state.isGameOver);
 
     useEffect(() => {
@@ -51,8 +60,19 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
         } else setPaused((current) => !current);
     }
 
+    if (invalid)
+        return (
+            <main className="flex h-dvh flex-col items-center justify-center gap-5 p-6 text-center">
+                <p role="alert">{t(REPLAY_TEXT.invalid)}</p>
+                <Link href="/">{t(REPLAY_TEXT.start)}</Link>
+            </main>
+        );
     return (
-        <main className="safe-area-inset flex h-dvh flex-col justify-center overflow-hidden bg-bg">
+        <main
+            data-mode={versus?.mode}
+            data-world={replay.version === 6 ? (replay.world ?? 'mountains') : undefined}
+            className="safe-area-inset flex h-dvh flex-col justify-center overflow-hidden bg-bg"
+        >
             <div
                 className="relative min-h-0 w-full overflow-hidden"
                 style={
@@ -62,7 +82,8 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
                 }
             >
                 <ReplayCanvas
-                    onBattleEvent={battleMusic}
+                    onBattleEvent={versus?.mode === 'duel' ? duelMusic : battleMusic}
+                    onInvalid={() => setInvalid(true)}
                     key={run}
                     replay={replay}
                     wow={wow}
@@ -71,6 +92,8 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
             </div>
             <div data-testid="replay-hud" className="shrink-0 border-y border-border bg-panel">
                 <ReplayHud
+                    versus={versus}
+                    world={replay.version === 6 ? replay.world : undefined}
                     challenge={challenge}
                     key={run}
                     verified={verified}

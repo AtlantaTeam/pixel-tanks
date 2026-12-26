@@ -2,6 +2,7 @@ import type { TDictionary } from '@/shared/lib/i18n';
 
 export const TEXT = {
     player: { ru: 'Командир', en: 'Commander' },
+    team: { ru: 'Экипаж', en: 'Crew' },
     enemy: { ru: 'Терминатор', en: 'Terminator' },
     acting: { ru: 'Твой ход', en: 'Your turn' },
     opponent: { ru: 'Ход врага', en: 'Their turn' },

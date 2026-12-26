@@ -15,23 +15,32 @@ export type TShotStrip = {
     power: number;
 };
 
-/** Фоторепортаж одного настоящего выстрела. Два комплекта на бой,
- * без чтения пикселей и без кодирования PNG в кадровом цикле. */
+/** Один черновик и по одному лучшему выстрелу на сторону человека.
+ * Без чтения пикселей и кодирования PNG в кадровом цикле. */
 export class ShotStrip {
-    constructor(private readonly view: ArenaView) {}
+    constructor(
+        private readonly view: ArenaView,
+        duel = false,
+    ) {
+        if (duel) this.right = frames();
+    }
     private draft = frames();
     private winner = frames();
+    private right?: ReturnType<typeof frames>;
+    private left = true;
     private shooter?: Tank;
     private launched = 0;
     private middle = 0;
     private time = 0;
     private frame = 0;
     private score = -Infinity;
+    private rightScore = -Infinity;
     private result?: TShotResult;
     best?: TShotStrip;
 
-    start(tank: Tank, now: number, ticks: number) {
+    start(tank: Tank, now: number, ticks: number, left = true) {
         this.shooter = tank;
+        this.left = left;
         this.middle = Math.max(2, Math.floor(ticks * 0.56));
         this.frame = 0;
         this.launched = now;
@@ -39,7 +48,7 @@ export class ShotStrip {
     }
 
     impact(result: TShotResult, now: number) {
-        if (result.side !== 'player') return;
+        if (result.side !== 'player' && !this.right) return;
         this.result = result;
         this.time = now;
     }
@@ -69,25 +78,37 @@ export class ShotStrip {
         const tank = this.shooter;
         if (!tank) return;
         if (this.frame === 0 && (now - this.launched > 23 || this.result)) {
-            this.expose(canvas, tank, tank.gunpointX + 17 * tank.scale, tank.gunpointY - 5, 151);
+            this.expose(
+                canvas,
+                tank,
+                tank.gunpointX + (this.left ? 17 : -17) * tank.scale,
+                tank.gunpointY - 5,
+                151,
+            );
         }
         if (this.frame === 1 && bullet && (bullet.flightTicks >= this.middle || this.result)) {
-            this.expose(canvas, tank, bullet.x - 19 * tank.scale, bullet.y, 147);
+            this.expose(
+                canvas,
+                tank,
+                bullet.x + (this.left ? -19 : 19) * tank.scale,
+                bullet.y,
+                147,
+            );
         }
         const result = this.result;
         if (!result || this.frame !== 2) return;
         // На добивании огонь набирает размер в замедлении. В комикс
         // попадают и пик пламени, и оторвавшаяся от корпуса башня.
-        const peak = !result.hp.enemy && this.view.finale ? 445 : 128;
+        const knockout = this.left ? !result.hp.enemy : !result.hp.player;
+        const peak = knockout && this.view.finale ? 445 : 128;
         if (now - this.time < peak && bullet) return;
         this.shooter = undefined;
         const grade =
             result.dealt -
             result.self +
             (result.dealt && result.bounces ? 14 : 0) +
-            (result.hp.enemy === 0 ? 50 : 0);
-        if (grade < this.score) return;
-        this.score = grade;
+            (knockout ? 50 : 0);
+        if (grade < (this.left ? this.score : this.rightScore)) return;
         this.expose(
             canvas,
             tank,
@@ -95,11 +116,18 @@ export class ShotStrip {
             result.y - 22 * tank.scale,
             214,
         );
-        const old = this.winner;
-        this.winner = this.draft;
-        this.draft = old;
+        const panels = this.draft;
+        if (!this.left && this.right) {
+            this.rightScore = grade;
+            this.draft = this.right;
+            this.right = panels;
+        } else {
+            this.score = grade;
+            this.draft = this.winner;
+            this.winner = panels;
+        }
         this.best = {
-            panels: this.winner.map((ctx) => ctx.canvas),
+            panels: panels.map((ctx) => ctx.canvas),
             result,
             angle: tank.gunpointAngle,
             power: tank.power,

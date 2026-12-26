@@ -147,3 +147,37 @@ it('новая классическая запись хранит второй �
         encodeReplayV6({ ...classic, arsenal: { ...classic.arsenal, enemy: [] } }),
     ).toThrow();
 });
+
+it('не допускает чужой ход, повтор слота пилота и выдачу дуэли за одиночный бой', () => {
+    const left = {
+        kind: 'fire',
+        side: 'player',
+        pilot: 1,
+        slot: 0,
+        angle: -0.8,
+        power: 6,
+    } as const;
+    const right = { ...left, side: 'enemy', pilot: 0, angle: -2.3 } as const;
+    const replay = {
+        ...REPLAY,
+        mode: 'duel',
+        world: 'moon',
+        first: 1,
+        assist: [false, true],
+        botLevel: 1,
+        moves: [left, right],
+    } satisfies TReplayV6;
+    expect(decodeReplayV6(encodeReplayV6(replay))).toEqual(replay);
+    for (const moves of [
+        [right],
+        [left, left],
+        [left, right, left],
+        [left, { ...right, pilot: 1 as const }],
+        [REPLAY.moves[0]],
+    ])
+        expect(() => encodeReplayV6({ ...replay, moves })).toThrow();
+    expect(() => encodeReplayV6({ ...replay, mode: 'standard' })).toThrow();
+    const bytes = fromBase64Url(encodeReplayV6(replay))!;
+    bytes[2] = 0;
+    expect(decodeReplayV6(toBase64Url(bytes))).toBeNull();
+});
