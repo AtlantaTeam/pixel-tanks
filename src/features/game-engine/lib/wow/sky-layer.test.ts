@@ -20,7 +20,7 @@ function render(seed: string) {
             createRadialGradient: () => gradient,
         } as unknown as CanvasRenderingContext2D;
     });
-    const sky = makeSky(new Image(), seed, 390, 844, { top: 168, height: 522 });
+    const sky = makeSky(seed, 390, 844, { top: 168, height: 522 });
     return { colors, discs: discs.length, width: sky.width, height: sky.height };
 }
 
@@ -30,7 +30,7 @@ describe('Небо обложки', () => {
         expect(render('42')).toEqual(sky);
         expect(sky.width).toBeGreaterThanOrEqual(390 + 28);
         expect(sky.height).toBeGreaterThanOrEqual(844 + 28);
-        expect(sky.discs).toBe(0);
+        expect(sky.discs).toBe(1);
     });
 
     it('закат и ночь используют свои цвета и светила', () => {

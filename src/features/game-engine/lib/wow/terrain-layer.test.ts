@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computeSceneLight } from '../scene-light';
 import { resizeScars, TerrainLayer } from './terrain-layer';
 
 afterEach(() => vi.restoreAllMocks());
@@ -38,8 +39,13 @@ describe('След воронки', () => {
                 putImageData,
             } as unknown as CanvasRenderingContext2D;
         });
-        const layer = new TerrainLayer(new Image(), 'day', 0);
-        const ground = { heights: new Array<number>(40).fill(16), fallingFrom: -1, fallingTo: -1 };
+        const layer = new TerrainLayer(new Image(), computeSceneLight('42'), 0);
+        const ground = {
+            heights: new Array<number>(40).fill(16),
+            fallingFrom: -1,
+            fallingTo: -1,
+            darkenCraters() {},
+        };
         const ctx = document.createElement('canvas').getContext('2d')!;
         layer.draw(ctx, 40, 40, ground);
         layer.draw(ctx, 40, 40, ground);

@@ -589,7 +589,11 @@ export class GamePlay {
         ctx.lineJoin = 'round';
         ctx.lineWidth = 4;
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-        const labelY = this.scene ? Math.min(y - 9, activeTank.gunpointY - 15) : y;
+        // Половина ширины знака моноширинного шрифта 13 px с округлением
+        // вверх. Не создаём TextMetrics на каждом кадре движения облаков.
+        const labelY = this.scene
+            ? this.scene.barrelReadoutY(activeTank, x, y, label.length * 4)
+            : y;
         ctx.strokeText(label, x, labelY);
         ctx.fillStyle = color;
         ctx.fillText(label, x, labelY);
@@ -629,7 +633,15 @@ export class GamePlay {
             this.loadClassicImages();
             return;
         }
-        this.scene = new sceneModule.WowScene(this.seed ?? 0, this.reducedMotion, parts);
+        this.scene = new sceneModule.WowScene({
+            seed: this.seed ?? 0,
+            reduced: this.reducedMotion,
+            parts,
+            player: getTankSkinById(this.leftSkinId),
+            enemy: getTankSkinById(this.rightSkinId),
+            light: this.sceneLight,
+            weather: this.precipPreset,
+        });
         this.initPaint();
     }
 
@@ -952,6 +964,8 @@ export class GamePlay {
         const particlesAlive = this.particles.hasAlive();
         const shakeActive = this.camera.isActive();
         const trailActive = this.trail.hasActive();
+        // В ожидании кадр с облаками не должен двигать танки или осыпать грунт.
+        const windMoved = this.scene?.wind.advance(now, this.wind);
         if (
             now - this.prevTimestamp < minInterval ||
             !this.ctx ||
@@ -971,7 +985,7 @@ export class GamePlay {
             if (this.wasShaking && !shakeActive && this.ctx) {
                 this.fullRedraw();
                 this.wasShaking = false;
-            } else if (this.scene?.shots.active(now)) {
+            } else if (windMoved || this.scene?.shots.active(now)) {
                 this.presentScene(now);
             }
             return;
@@ -1094,7 +1108,7 @@ export class GamePlay {
         else if (this.showBarrelReadout) this.drawBarrelReadoutOnly(ctx);
         scene.tank(ctx, leftTank, false, now, ground.heights);
         scene.tank(ctx, rightTank, true, now, ground.heights);
-        scene.shots.draw(ctx, now);
+        scene.shots.draw(ctx, now, this.particles.particlesView);
         ctx.restore();
     }
 

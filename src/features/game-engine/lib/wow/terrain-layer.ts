@@ -1,6 +1,8 @@
 import { computeWorldScale } from '../world-scale';
 import type { Ground } from '../ground';
-import type { TSkyPresetId } from '../sky-preset';
+import { hexToRgb, type TRgb, type TSceneLight } from '../scene-light';
+import { precipGroundTint, type TPrecipPreset } from '../precipitation';
+import { weatherModifierFor } from '../weather-modifiers';
 import { HERO_ATLAS } from './hero-atlas';
 import { surface } from './pixel-art';
 
@@ -9,7 +11,7 @@ const STRIP_WIDTH = HERO_ATLAS.turf[2];
 const ROCKS_TOP = HERO_ATLAS.stones[1] - HERO_ATLAS.turf[1];
 const ROOTS_DEPTH = HERO_ATLAS.turf[3];
 
-type TRelief = Readonly<Pick<Ground, 'heights' | 'fallingFrom' | 'fallingTo'>>;
+type TRelief = Readonly<Pick<Ground, 'heights' | 'fallingFrom' | 'fallingTo' | 'darkenCraters'>>;
 
 /** При ресайзе старая выемка остаётся выемкой, даже если движок пересчитал
  * абсолютную высоту всех колонок. Новых следов от самого ресайза не возникает. */
@@ -26,27 +28,51 @@ export function resizeScars(old: Uint16Array, width: number) {
  * образец породы остаётся на месте, когда по нему осыпается верхний слой. */
 export class TerrainLayer {
     private readonly pixels: Uint8ClampedArray;
-    private readonly red: number;
-    private readonly green: number;
-    private readonly blue: number;
+    private readonly edge: TRgb;
+    private readonly tint: TRgb;
+    private readonly opacity: number;
+    private readonly wet: boolean;
     private readonly phase: number;
     private layer?: CanvasRenderingContext2D;
     private image?: ImageData;
     private last = new Int32Array(0);
     private scars = new Uint16Array(0);
     private zoom = 1;
+    private nightEdge = 0;
 
-    constructor(sheet: HTMLImageElement, preset: TSkyPresetId, phase: number) {
+    constructor(
+        sheet: HTMLImageElement,
+        private readonly scene: TSceneLight,
+        phase: number,
+        weather?: TPrecipPreset,
+        reduced = false,
+    ) {
         const source = surface(STRIP_WIDTH, 128);
         source.drawImage(sheet, 0, HERO_ATLAS.turf[1], STRIP_WIDTH, 128, 0, 0, STRIP_WIDTH, 128);
         this.pixels = source.getImageData(0, 0, STRIP_WIDTH, 128).data;
-        this.red = preset === 'night' ? 0.69 : preset === 'sunset' ? 1.16 : 1;
-        this.green = preset === 'night' ? 0.76 : preset === 'sunset' ? 0.84 : 1;
-        this.blue = preset === 'night' ? 1.52 : 1;
+        this.edge = hexToRgb(scene.edgeColor);
+        this.wet = weatherModifierFor(weather?.id).craterDarkenAlpha > 0;
+        // Сворачиваем слои тонировки один раз. В глубине их интенсивность
+        // падает вместе с освещением породы, чтобы тени не стали плоскими.
+        const tint: [number, number, number] = [0, 0, 0];
+        let opacity = 0;
+        for (const layer of [...scene.groundTint, ...precipGroundTint(weather, reduced)]) {
+            const color = hexToRgb(layer.color);
+            for (let i = 0; i < 3; i++) tint[i] += (color[i] - tint[i]) * layer.alpha;
+            opacity += (1 - opacity) * layer.alpha;
+        }
+        this.tint = tint;
+        this.opacity = opacity;
         this.phase = phase;
     }
 
-    draw(ctx: CanvasRenderingContext2D, width: number, height: number, ground: TRelief) {
+    draw(
+        ctx: CanvasRenderingContext2D,
+        width: number,
+        height: number,
+        ground: TRelief,
+        nightEdge = 0,
+    ) {
         const { heights, fallingFrom, fallingTo } = ground;
         let from = fallingFrom,
             to = fallingTo;
@@ -65,15 +91,24 @@ export class TerrainLayer {
         } else if (from >= 0) {
             // Осадка может ещё числиться активной, хотя нижняя граница
             // уже достигнута. Переносим только реально опустившуюся полосу.
-            from = -1;
-            to = -1;
+            // Под дождём меняется и край выемки, даже если крайний столбец
+            // не осел. Переносим полную затронутую полосу перед затемнением.
+            if (!this.wet) {
+                from = -1;
+                to = -1;
+            }
             for (let x = fallingFrom; x <= fallingTo; x++) {
                 if (this.last[x] === heights[x]) continue;
                 if (from < 0) from = x;
-                to = x;
+                to = Math.max(to, x);
                 this.scars[x] += Math.max(0, this.last[x] - heights[x]);
                 this.last[x] = heights[x];
             }
+        }
+        if (this.nightEdge !== nightEdge) {
+            this.nightEdge = nightEdge;
+            from = 0;
+            to = width - 1;
         }
         if (from >= 0 && this.image) {
             const start = from <= 5 ? -PAD : from - 5;
@@ -88,6 +123,17 @@ export class TerrainLayer {
                 end - start + 1,
                 height + PAD,
             );
+            if (this.wet) {
+                // На чистом растре обновлённой полосы применяем точно ту же
+                // маску дождя, что на песке, без накопления альфы в соседях.
+                this.layer.save();
+                this.layer.translate(PAD, 0);
+                this.layer.beginPath();
+                this.layer.rect(start, 0, end - start + 1, height);
+                this.layer.clip();
+                ground.darkenCraters(this.layer);
+                this.layer.restore();
+            }
         }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(this.layer.canvas, -PAD, 0);
@@ -104,7 +150,9 @@ export class TerrainLayer {
         const strip = u % STRIP_WIDTH;
         const slope =
             (this.last[Math.min(width - 1, col + 4)] - this.last[Math.max(0, col - 4)]) / 8;
-        const light = 1 - 0.18 * Math.min(1, Math.abs(slope)) + 0.065 * Math.min(1, slope);
+        const incidence = Math.max(-1, Math.min(1, slope * this.scene.direction.dx));
+        const light = 1 - 0.18 * Math.min(1, Math.abs(slope)) + 0.09 * incidence;
+        const crest = 0.21 + this.nightEdge * 0.62 + 0.16 * incidence;
         const strength = Math.min(1, depth / (6 * z));
         const data = image.data;
         const src = this.pixels;
@@ -126,9 +174,12 @@ export class TerrainLayer {
             const green =
                 src[k + 1] * earth + (grass ? src[m + 1] * grass * light * 0.83 : 0) + rim * 69;
             const blue = src[k + 2] * earth + (grass ? src[m + 2] * grass : 0) + rim * 10;
-            data[j] = 5 + red * this.red;
-            data[j + 1] = 3 + green * this.green;
-            data[j + 2] = 6 + blue * this.blue;
+            const edge = y === top ? crest : 0;
+            const tone = fade * fade;
+            const base = (1 - tone * this.opacity) * (1 - edge);
+            data[j] = 5 + red * base + this.tint[0] * tone + this.edge[0] * edge;
+            data[j + 1] = 3 + green * base + this.tint[1] * tone + this.edge[1] * edge;
+            data[j + 2] = 6 + blue * base + this.tint[2] * tone + this.edge[2] * edge;
             data[j + 3] = 255;
         }
     }

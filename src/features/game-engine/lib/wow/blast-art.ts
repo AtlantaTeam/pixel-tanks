@@ -1,3 +1,4 @@
+import { makeCharges } from './weapon-art';
 import { createSeededRandom, type TSeededRandom } from '@/shared/lib/random';
 import { halo, stamp, surface } from './pixel-art';
 
@@ -146,6 +147,7 @@ export function makeBlastArt(sheet: HTMLImageElement) {
     ]);
     return {
         sheet,
+        charges: makeCharges(),
         fire: Array.from({ length: 10 }, (_, i) => flare(random, i / 10)),
         smoke: Array.from({ length: 3 }, () => cloud(random)),
         flame: flash.canvas,
