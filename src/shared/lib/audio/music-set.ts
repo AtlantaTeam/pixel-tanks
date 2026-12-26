@@ -116,8 +116,16 @@ export class MusicSet {
 
     languageChanged() {
         const languages = navigator.languages.length ? navigator.languages : [navigator.language];
+        let saved;
+        try {
+            saved = document.cookie.match(/(?:^|;\s*)pt-locale=(ru|en)(?:;|$)/)?.[1];
+        } catch {
+            // Встроенный браузер может закрыть доступ к cookie.
+        }
+        const explicit = new URLSearchParams(location.search).get('lang') ?? saved;
+        const choice = explicit === 'en' || explicit === 'ru' ? explicit : 'auto';
         this.panel.setState({
-            locale: musicLocale(this.port?.getPlayerSettings().locale ?? 'auto', languages),
+            locale: musicLocale(this.port?.getPlayerSettings().locale ?? choice, languages),
         });
     }
 

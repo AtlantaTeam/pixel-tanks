@@ -1,0 +1,38 @@
+import type { TMusicMessage } from '@/shared/lib/audio';
+
+export const TEXT = {
+    title: { ru: 'Танковая дуэль', en: 'Tank Duel' },
+    description: {
+        ru: 'Два танка на горных гребнях. Лови ветер, выбирай угол и разноси горы выстрел за выстрелом. Играй прямо в браузере.',
+        en: 'Two tanks on the ridgeline. Read the wind, set your angle and blast the mountains apart. Play right in your browser.',
+    },
+    preview: {
+        ru: 'Зелёный и фиолетовый танки ведут дуэль под луной',
+        en: 'Green and purple tanks trading fire under the moon',
+    },
+    play: { ru: 'Играть', en: 'Play' },
+    target: { ru: 'Выстрелить по логотипу и играть', en: 'Shoot the logo and play' },
+    practice: { ru: 'Пробный выстрел по Терминатору', en: 'Take a practice shot at Terminator' },
+    day: { ru: 'Бой дня', en: 'Daily battle' },
+    kids: { ru: 'Для малышей', en: 'For kids' },
+    opponent: { ru: 'Соперник', en: 'Opponent' },
+    enemy: { ru: 'Терминатор', en: 'Terminator' },
+    garage: { ru: 'Мой танк', en: 'My tank' },
+    prev: { ru: 'Предыдущий танк', en: 'Previous tank' },
+    next: { ru: 'Следующий танк', en: 'Next tank' },
+    menu: { ru: 'Меню', en: 'Menu' },
+    close: { ru: 'Закрыть меню', en: 'Close menu' },
+    language: { ru: 'Язык', en: 'Language' },
+    classicMenu: { ru: 'Прежняя главная', en: 'Classic home' },
+    classicGame: { ru: 'Классический бой', en: 'Classic battle' },
+    upcoming: { ru: 'Скоро', en: 'Coming soon' },
+    battles: { ru: 'Мои бои', en: 'My battles' },
+    leaders: { ru: 'Лидеры', en: 'Leaders' },
+    workshop: { ru: 'Мастерская', en: 'Workshop' },
+    profile: { ru: 'Профиль', en: 'Profile' },
+    classic: { ru: 'Классика', en: 'Classic' },
+    heavy: { ru: 'Тяжёлый', en: 'Heavy' },
+    verdant: { ru: 'Изумруд', en: 'Emerald' },
+    crimson: { ru: 'Багрянец', en: 'Crimson' },
+    amber: { ru: 'Янтарь', en: 'Amber' },
+} satisfies Record<string, TMusicMessage>;

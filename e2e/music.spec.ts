@@ -25,7 +25,10 @@ test('пульт поверх боя возвращает к паузе и со�
                 const start = source.start.bind(source);
                 source.start = (...args) => {
                     const [at = 0] = args;
-                    if (source.loop) root.dataset.beats = (root.dataset.beats ?? '') + at + ',';
+                    // Периодические эффекты неба тоже зациклены. Входные поля
+                    // и границы периода есть только у музыкальных дорожек.
+                    if (source.loop && source.loopEnd > 0)
+                        root.dataset.beats = (root.dataset.beats ?? '') + at + ',';
                     start(...args);
                 };
                 return source;
@@ -38,7 +41,7 @@ test('пульт поверх боя возвращает к паузе и со�
     await expect(choose).toBeVisible();
     expect(audio).toEqual([]);
     await choose.click();
-    await expect(page.locator('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Выбор музыки' })).toBeVisible();
     const starts = async () =>
         ((await root.getAttribute('data-beats')) ?? '').split(',').filter(Boolean).map(Number);
     await expect.poll(starts).toHaveLength(4);
@@ -48,12 +51,12 @@ test('пульт поверх боя возвращает к паузе и со�
     const elapsed = ((before[4] - before[0]) * 125) / 60;
     expect(elapsed).toBeCloseTo(Math.round(elapsed), 7);
     await page.goBack();
-    await page.getByRole('link', { name: 'Начать игру' }).click();
+    await page.getByRole('link', { name: 'Играть', exact: true }).click();
     await page.getByRole('button', { name: 'Пауза', exact: true }).click();
     const pause = page.getByRole('dialog', { name: 'Пауза' });
     await expect(root).toHaveAttribute('data-audio-state', 'suspended');
     await pause.getByRole('link', { name: 'Выбрать музыку' }).click();
-    await expect(page.locator('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Выбор музыки' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(pause).toBeVisible();
     await expect(root).toHaveAttribute('data-audio-state', 'suspended');

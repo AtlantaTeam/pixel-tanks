@@ -36,3 +36,4 @@ export { MAX_WIND, WIND_DISPLAY_SCALE, windDirection, windMagnitude } from './li
 export type { TWindDirection } from './lib/wind';
 export { attachGestureGuard } from './lib/gesture-guard';
 export { loadSandImage } from './lib/game-assets';
+export { mountMenuScene, type MenuScene } from './lib/menu-scene';
