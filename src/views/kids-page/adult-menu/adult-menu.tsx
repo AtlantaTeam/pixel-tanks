@@ -1,8 +1,9 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
-import { LanguageSwitch } from '@/shared/ui';
+import { ArmorButton, ArmorWindow, Icon, LanguageSwitch, armorButtonClass } from '@/shared/ui';
 import { TEXT } from '../kids.messages';
 import { HOLD_MS } from '../lib/kids-controls';
+import { PlayFlower, TinyFriend } from '../world-choice/world-choice';
 import styles from './adult-menu.module.css';
 
 type TActions = {
@@ -16,13 +17,11 @@ export function MenuButton({ button, open }: { button: Ref<HTMLButtonElement>; o
     const { t } = useI18n();
     return (
         <button
-            className={styles.door}
+            className={armorButtonClass('ghost', 'sm', styles.door)}
             type="button"
             ref={button}
             aria-haspopup="dialog"
             aria-keyshortcuts="Escape"
-            aria-label={t(TEXT.lock) + '. ' + t(TEXT.exitTip)}
-            title={t(TEXT.lock) + ' · Esc'}
             onClick={(event) => {
                 // Указатели принимает общий обработчик игры. Здесь остаётся
                 // клавиатура и активация средствами доступности.
@@ -61,18 +60,22 @@ export function MenuButton({ button, open }: { button: Ref<HTMLButtonElement>; o
                 />
                 <path d="M18 20v2" stroke="#1b365a" strokeLinecap="round" />
             </svg>
+            {t(TEXT.lock)}
+            <span className={styles.hold}>{t(TEXT.hold)}</span>
+            <kbd>Esc</kbd>
         </button>
     );
 }
 
 export function AdultMenu({
     current,
+    space,
     sleeping,
     back,
     restart,
     choose,
     home,
-}: TActions & { current: string; sleeping: boolean }) {
+}: TActions & { current: string; space: boolean; sleeping: boolean }) {
     const { t } = useI18n();
     const dialog = useRef<HTMLDialogElement>(null);
     useEffect(() => {
@@ -83,28 +86,49 @@ export function AdultMenu({
     return (
         <dialog
             ref={dialog}
-            className={styles.dialog}
+            className={'armor-dialog ' + styles.dialog}
             aria-labelledby="adult-title"
             onCancel={back}
         >
-            <LanguageSwitch variant="kids" className={styles.language} />
-            <h2 id="adult-title">{t(TEXT.parent)}</h2>
-            <p>{current}</p>
-            <div className={styles.actions}>
-                <button type="button" onClick={back}>
-                    {t(sleeping ? TEXT.close : TEXT.continue)}
-                </button>
-                <button type="button" onClick={restart}>
-                    {t(TEXT.restart)}
-                </button>
-                <button type="button" onClick={choose}>
-                    {t(TEXT.change)}
-                </button>
-                <button type="button" onClick={home}>
-                    {t(TEXT.home)}
-                </button>
-            </div>
-            <small>{t(sleeping ? TEXT.asleep : TEXT.timer)}</small>
+            <ArmorWindow
+                header={
+                    <header className={styles.heading}>
+                        <PlayFlower />
+                        <h2 id="adult-title" className="armor-title">
+                            {t(TEXT.parent)}
+                        </h2>
+                        <LanguageSwitch className={styles.language} />
+                    </header>
+                }
+            >
+                <p className={styles.current}>
+                    <TinyFriend space={space} />
+                    {current}
+                    <TinyFriend space={space} right />
+                </p>
+                <div className={styles.actions}>
+                    <ArmorButton variant="primary" onClick={back}>
+                        <Icon name={sleeping ? 'close' : 'play'} size={18} />
+                        {t(sleeping ? TEXT.close : TEXT.continue)}
+                    </ArmorButton>
+                    <ArmorButton onClick={restart}>
+                        <Icon name="replay" size={18} />
+                        {t(TEXT.restart)}
+                    </ArmorButton>
+                    <ArmorButton onClick={choose}>
+                        <Icon name="star" size={18} />
+                        {t(TEXT.change)}
+                    </ArmorButton>
+                    <ArmorButton onClick={home}>
+                        <Icon name="arrow-l" size={18} />
+                        {t(TEXT.home)}
+                    </ArmorButton>
+                </div>
+                <small className={styles.note}>
+                    <Icon name="clock" size={16} />
+                    {t(sleeping ? TEXT.asleep : TEXT.timer)}
+                </small>
+            </ArmorWindow>
         </dialog>
     );
 }

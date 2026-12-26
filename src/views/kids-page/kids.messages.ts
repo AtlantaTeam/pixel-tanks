@@ -49,6 +49,7 @@ export const TEXT = {
     start: { ru: 'Начать игру', en: 'Start playing' },
     home: { ru: 'В главное меню', en: 'Main menu' },
     lock: { ru: 'Меню', en: 'Menu' },
+    hold: { ru: 'держите 3 с', en: 'hold 3 sec' },
     exitTip: { ru: 'Для меню держите замок 3 с', en: 'Menu · hold the lock for 3s' },
     parent: { ru: 'Меню для взрослых', en: 'Grown-up menu' },
     continue: { ru: 'Вернуться в игру', en: 'Back to game' },
