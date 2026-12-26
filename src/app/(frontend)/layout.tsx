@@ -1,6 +1,8 @@
+import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { QueryProvider } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
+import { MusicPlayer } from '@/features/music-player';
 import { AudioUnlock } from '@/shared/lib/audio';
 import '../globals.css';
 
@@ -17,7 +19,9 @@ export const viewport: Viewport = {
 
 export default function FrontendLayout({
     children,
+    music,
 }: Readonly<{
+    music: React.ReactNode;
     children: React.ReactNode;
 }>) {
     return (
@@ -62,7 +66,11 @@ export default function FrontendLayout({
             <body className="font-ui antialiased">
                 <QueryProvider>
                     <AudioUnlock />
+                    <Suspense fallback={null}>
+                        <MusicPlayer />
+                    </Suspense>
                     {children}
+                    {music}
                 </QueryProvider>
             </body>
         </html>

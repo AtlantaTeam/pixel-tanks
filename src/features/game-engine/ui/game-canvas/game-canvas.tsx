@@ -4,12 +4,14 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { SkyBackground } from '../sky-background';
 import { PrecipitationLayer } from '../precipitation-layer';
 import { WindDustLayer } from '../wind-dust-layer';
+import type { TMusicEventSink } from '@/shared/lib/audio';
 import { floor } from '@/shared/lib/canvas';
 import { createSeededRandom } from '@/shared/lib/random';
 import { WEAPON_KIND_ORDER, type TWeapon } from '@/shared/model';
 import { ChatBubble, type TBotReply } from '@/entities/bot-messages';
 import { getStoredTankSkinId, selectTankSkinForSeed } from '@/entities/tank-skins';
 import { selectIsBotTurn, useGameStore, type TSide } from '../../model/game.store';
+import { bindBattleMusic } from '../../lib/battle-music';
 import { GamePlay } from '../../lib/game-play';
 import { DamageNumber, type TDamageHit } from '../damage-number';
 import { dealWeapons } from '../../lib/weapons';
@@ -87,6 +89,7 @@ const GESTURE_ZONE_INSET =
     'top-[242px] right-[10px] bottom-[196px] left-[10px] md:top-[128px] md:bottom-[168px] lg:bottom-[124px] xl:top-[98px]';
 
 type TGameCanvasProps = {
+    onBattleEvent?: TMusicEventSink;
     wow?: boolean;
     seed?: number | string;
 };
@@ -127,7 +130,7 @@ function commitPlayerShot(
 }
 
 export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(function GameCanvas(
-    { seed, wow }: TGameCanvasProps,
+    { seed, wow, onBattleEvent }: TGameCanvasProps,
     ref,
 ) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -143,6 +146,10 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // положение облаков совпадают с боем. Без seed-пропа — случайный бой (Date.now).
     const [classicSky, setClassicSky] = useState(!wow);
     const [battleSeed] = useState<number | string>(() => seed ?? Date.now());
+    useEffect(
+        () => bindBattleMusic(battleSeed, wow, onBattleEvent),
+        [battleSeed, wow, onBattleEvent],
+    );
     // Скины танков (issue #481): свой — из сохранённого предпочтения (читается
     // один раз на старте боя, как и battleSeed — смена скина в настройках
     // подхватится следующим боем), бот — детерминированно от сида боя, чтобы
@@ -301,6 +308,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 // fireStore сама решает, раскрывать ли ветер (только из aiming,
                 // см. game.store.fire) — тот же вызов годится и для игрока, и для
                 // бота: у обоих выстрел — это переход aiming → flight.
+                onBattleEvent,
                 onShotStart: () => fireStore(),
                 onShotEnd: () => setPhase('aiming'),
                 onSceneFallback: () => setClassicSky(true),

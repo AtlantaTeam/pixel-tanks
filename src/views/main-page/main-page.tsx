@@ -2,15 +2,12 @@ import Link from 'next/link';
 import { DailyChallengeLink } from '@/features/daily-challenge';
 import { TankSkinPicker } from '@/features/tank-skin-select';
 import { APP_NAME } from '@/shared/config';
-import { SceneMusic, SoundPrompt } from '@/shared/lib/audio';
+import { SoundPrompt } from '@/shared/lib/audio';
 import { buttonClasses } from '@/shared/ui';
 
 export function MainPage() {
     return (
-        <main className="relative flex min-h-dvh flex-col items-center justify-center gap-8 overflow-hidden p-6">
-            {/* Эпичная тема главной — сгенерирована Lyria 3 из hero-арта */}
-            <SceneMusic track="hero" />
-
+        <main className="relative flex min-h-dvh flex-col items-center justify-center gap-8 overflow-hidden p-6 pb-20">
             {/* Пульсирующее радиальное свечение в тон арта */}
             <div
                 aria-hidden

@@ -1,13 +1,14 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     GameCanvas,
     selectIsBotTurn,
     useGameStore,
     type TGameCanvasHandle,
 } from '@/features/game-engine';
-import { SceneMusic } from '@/shared/lib/audio';
+import { PauseSound } from '@/features/music-player';
+import { battleMusic } from '@/shared/lib/audio';
 import { themeAttrs } from '@/shared/lib/theme';
 import {
     AmmoEmptyToast,
@@ -35,7 +36,19 @@ type TGamePageProps = {
  */
 export function GamePage({ seed, wow }: TGamePageProps = {}) {
     const [isPaused, setIsPaused] = useState(false);
+    const [match, setMatch] = useState(0);
+    useEffect(() => {
+        battleMusic({ type: 'pause', paused: isPaused });
+        return () => {
+            battleMusic({ type: 'pause', paused: false });
+        };
+    }, [isPaused]);
     const resetGame = useGameStore((s) => s.resetGame);
+    const restart = () => {
+        setIsPaused(false);
+        resetGame();
+        setMatch((n) => n + 1);
+    };
     const gameApiRef = useRef<TGameCanvasHandle>(null);
 
     // Ход бота (handoff «Ход бота»): весь --accent корня → маджента. Бой
@@ -48,29 +61,26 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
             className="safe-area-inset relative h-dvh overflow-hidden"
             {...themeAttrs({ faction: isBotTurn ? 'enemy' : undefined })}
         >
-            <SceneMusic track="battle" />
-            <GameCanvas key={wow ? 'wow' : 'classic'} ref={gameApiRef} seed={seed} wow={wow} />
+            <GameCanvas
+                key={`${wow ? 'wow' : 'classic'}-${match}`}
+                ref={gameApiRef}
+                seed={seed}
+                wow={wow}
+                onBattleEvent={battleMusic}
+            />
             <TopHud onPauseClick={() => setIsPaused(true)} />
             <AmmoEmptyToast />
             {/* Плашка смены ветра бурей (#547): свой слой поверх арены, как
                 `AmmoEmptyToast` — показывается в момент смены и сама гаснет. */}
             <WindShiftBanner />
-            {/* Подсказка «нажми — играет музыка» (#584): новый AudioContext на
-                этом экране снова suspended до жеста — тот же промпт, что на
-                главной, разово (флаг общий на все экраны). */}
             <SoundHintToast />
             <GameControls gameApiRef={gameApiRef} />
-            <GameOverDialog seed={seed} />
+            <GameOverDialog seed={seed} onRestart={restart} />
             <PauseOverlay
                 open={isPaused}
                 onResume={() => setIsPaused(false)}
-                onRestart={() => {
-                    resetGame();
-                    window.location.reload();
-                }}
-                onExitToMenu={() => {
-                    window.location.href = '/';
-                }}
+                onRestart={restart}
+                soundControls={<PauseSound />}
             />
         </main>
     );

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { floor, getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
-import { getAudioEngine } from '@/shared/lib/audio';
+import { getAudioEngine, type TMusicEventSink } from '@/shared/lib/audio';
 import type { TSeededRandom } from '@/shared/lib/random';
 import type { TCoords, TWeapon } from '@/shared/model';
 import { pickBotReply, resolveBotReplyCategory, type TBotReply } from '@/entities/bot-messages';
@@ -21,6 +21,7 @@ import { loadSandImage } from './game-assets';
 import { Ground } from './ground';
 import { Tank } from './tank';
 import { TANK_SHADOW_COLOR } from './tank-shadow';
+import { scoreImpact, scoreShot } from './battle-music';
 import { Bullet } from './bullet';
 import { generateWind } from './wind';
 import { BULLET_GRAVITY, fillTrajectoryPreview, TRAJECTORY_PREVIEW_POINTS } from './bullet-physics';
@@ -93,6 +94,7 @@ export type TTanksWeapons = {
 export type TGameMode = 'idle' | 'fire' | 'angle' | 'move';
 
 export type TGamePlayCallbacks = {
+    onBattleEvent?: TMusicEventSink;
     /**
      * Попадание снаряда в танк: снимает урон с HP задетой стороны (HP-модель, §2.5).
      * `x`/`y` — центр очага взрыва (`bullet.explosionCenterX/Y`, CSS-пиксели
@@ -1329,6 +1331,7 @@ export class GamePlay {
             // и звук трижды (ловушка #483).
             if (!this.bullet.detonated) {
                 this.bullet.detonated = true;
+                scoreImpact(this.bullet, this.callbacks.onBattleEvent);
                 this.scene?.shots.impact(this.bullet, this.lastFrameTs);
                 this.resolveDetonation();
             }
@@ -1565,6 +1568,7 @@ export class GamePlay {
             spec,
         );
         this.scene?.shots.fire(activeTank, this.bullet, this.lastFrameTs);
+        if (!this.fixedLogicalSize) scoreShot(this, activeTank, ground);
         void this.audio.playSfx('fire');
         activeTank.fire(weaponType);
     };
