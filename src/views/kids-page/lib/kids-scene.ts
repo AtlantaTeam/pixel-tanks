@@ -8,17 +8,24 @@ import {
     dune,
     HEAL_MS,
     MAX_FLIGHT_MS,
+    pairSize,
     KidsGame,
     SLEEP_MS,
     tankSize,
     type TMinutes,
     type TPlayers,
 } from '../model/kids-game';
+import { paintStory } from './stories';
+import { paintReplies } from './replies';
+import type { TPlayCue } from '../model/playroom';
+import type { SpaceScene } from './space/space-scene';
+import { pillow, blanket } from './bedtime';
 import { TogetherGame } from '../model/together-game';
 import { paintTogether } from './together-scene';
 import { paintFriend } from './friends';
 import { KidsSound } from './kids-sound';
-import { butterfly, flower, oval, paintShot, paintTap } from './surprises';
+import { oval } from './drawing';
+import { butterfly, flower, paintShot, paintTap } from './surprises';
 
 function paintNight(ctx: CanvasRenderingContext2D, w: number, h: number) {
     const gradient = ctx.createLinearGradient(0, 0, 0, h * 0.72);
@@ -107,9 +114,17 @@ function scoop(ctx: CanvasRenderingContext2D, x: number, r: number, w: number, h
 }
 
 export class KidsScene {
-    private readonly game = new KidsGame();
+    private space?: SpaceScene;
+    private enabled = false;
+    private sound: KidsSound & { play?: TPlayCue } = new KidsSound();
+    private cue: TPlayCue = (event) => {
+        if (!this.enabled || this.disposed || this.asleep) return;
+        // Пока у звукового модуля нет отдельных голосов, сохраняем штатный тихий пуск.
+        if (this.sound.play) this.sound.play(event);
+        else if (event === 'rocketLaunch' || event === 'tankLaunch') this.sound.pop();
+    };
+    private game = new KidsGame(Date.now(), this.cue);
     together?: TogetherGame;
-    private readonly sound = new KidsSound();
     private readonly terrain = document.createElement('canvas');
     private readonly night = document.createElement('canvas');
     private readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -151,13 +166,38 @@ export class KidsScene {
         this.loop();
     }
 
+    showWorld(space?: SpaceScene) {
+        if (this.disposed || this.game.started) return;
+        this.space = space;
+        this.game.rockets = !!space;
+        this.fit();
+    }
+
+    reset() {
+        if (this.disposed) return;
+        cancelAnimationFrame(this.frameId);
+        window.clearTimeout(this.alarm);
+        this.together?.cancel();
+        this.together = undefined;
+        this.enabled = false;
+        this.sound.stop();
+        this.sound = new KidsSound();
+        this.asleep = false;
+        this.game = new KidsGame(Date.now(), this.cue);
+        this.showWorld(this.space);
+        this.loop();
+    }
+
     start(minutes: TMinutes, sound: boolean, players: TPlayers = 1) {
         if (this.game.started || this.disposed) return;
         const now = Date.now();
         this.game.start(minutes, now);
+        this.space?.wake(now);
         if (players === 2) this.together = new TogetherGame(this.game);
+        this.enabled = sound;
         if (sound) this.sound.start();
         this.alarm = window.setTimeout(this.bedtime, this.game.deadline - now);
+        this.draw(now);
     }
 
     tap = (x: number, y: number, id = 0) => {
@@ -166,11 +206,12 @@ export class KidsScene {
         const shot = this.together
             ? this.together.press(id, x, y, this.w, this.h, now)
             : this.game.fire(x, y, this.w, this.h, now, this.motion.matches);
-        if (shot) this.sound.pop();
+        if (shot) this.cue(this.space ? 'rocketLaunch' : 'tankLaunch');
     };
 
     private bedtime = () => {
         if (this.asleep || this.disposed) return;
+        this.cue('sleep');
         this.asleep = true;
         this.together?.cancel();
         this.sound.stop();
@@ -195,8 +236,12 @@ export class KidsScene {
         }
         const land = this.terrain.getContext('2d'),
             sky = this.night.getContext('2d');
-        if (land) paintDunes(land, this.w, this.h, this.sand);
-        if (sky) paintNight(sky, this.w, this.h);
+        if (this.space && land && sky) {
+            this.space.prepare(land, sky, this.w, this.h, this.game.room);
+        } else {
+            if (land) paintDunes(land, this.w, this.h, this.sand);
+            if (sky) paintNight(sky, this.w, this.h);
+        }
         this.draw(Date.now());
     };
 
@@ -205,8 +250,7 @@ export class KidsScene {
         const now = Date.now();
         if (now >= this.game.deadline) this.bedtime();
         if (getDevicePixelRatio() !== this.dpr) this.fit();
-        // Во время ожидания двигаются только бабочка и рука. Для них
-        // достаточно 24 кадров/с, касание возвращает полный темп.
+        // В ожидании достаточно 24 кадров/с. Касание возвращает полный темп.
         const finished = now >= this.game.deadline + SLEEP_MS;
         if (
             finished ||
@@ -227,7 +271,9 @@ export class KidsScene {
         if (!ctx || !w || !h) return;
         const sleep = clamp((now - game.deadline) / SLEEP_MS);
         const reduced = this.motion.matches;
+        game.room.beginFrame();
         game.update(now);
+        this.together?.update(now);
         ctx.clearRect(0, 0, w, h);
 
         // На низком экране стартовая карточка стоит между танчиками.
@@ -238,10 +284,27 @@ export class KidsScene {
             ctx.scale(1.22, 1.22);
             ctx.translate(-w / 2, -h / 2);
         }
+        if (this.space) {
+            ctx.drawImage(this.night, 0, 0, w, h);
+            this.space.sky(ctx, game, this.together, now, w, h, sleep, reduced);
+        }
         ctx.drawImage(this.terrain, 0, 0, w, h);
+        if (this.space && sleep < 0.34) {
+            ctx.save();
+            ctx.globalAlpha = 1 - clamp(sleep * 3);
+            this.space.surface(
+                ctx,
+                game,
+                now,
+                w,
+                h,
+                this.together ? pairSize(w, h) : tankSize(w, h),
+                reduced,
+            );
+            ctx.restore();
+        }
 
         if (this.together) {
-            this.together.update(now);
             paintTogether(
                 ctx,
                 this.together,
@@ -253,9 +316,17 @@ export class KidsScene {
                 h,
                 sleep,
                 reduced,
+                this.space,
             );
         } else {
             this.drawSolo(ctx, now, sleep, reduced);
+        }
+        if (game.started && sleep < 0.31) {
+            ctx.save();
+            ctx.globalAlpha = 1 - clamp(sleep / 0.31);
+            paintStory(ctx, game.room, now, w, h, reduced, game.rockets);
+            paintReplies(ctx, game.room, now, reduced);
+            ctx.restore();
         }
         if (preview) ctx.restore();
         if (sleep > 0) {
@@ -264,10 +335,13 @@ export class KidsScene {
             ctx.fillStyle = '#192344';
             ctx.globalAlpha = 0.54 * clamp(sleep * 1.24);
             ctx.fillRect(0, 0, w, h);
-            ctx.globalCompositeOperation = 'destination-over';
-            ctx.globalAlpha = clamp(sleep * 1.35);
-            ctx.drawImage(this.night, 0, 0, w, h);
+            if (!this.space) {
+                ctx.globalCompositeOperation = 'destination-over';
+                ctx.globalAlpha = clamp(sleep * 1.35);
+                ctx.drawImage(this.night, 0, 0, w, h);
+            }
             ctx.restore();
+            this.space?.bedtime(ctx, w, h, sleep);
         }
     }
 
@@ -278,38 +352,60 @@ export class KidsScene {
         if (fade > 0) {
             // Сначала вырезаем все лунки. Иначе маска следующего пальца
             // могла бы стереть уже нарисованного соседа.
-            for (const s of game.shots) {
-                const age = now - s.start - s.duration;
-                if (s.hit || age <= 0 || age >= HEAL_MS) continue;
-                const x = s.toX * w,
-                    y = s.toY * h;
-                const ground = dune(s.toX) * h;
-                const radius = craterScale(age) * size * 0.38 * fade;
-                if (y < ground - size * 0.08) continue;
-                if (y - ground < size * 0.12) {
-                    scoop(ctx, x, radius, w, h);
-                } else {
-                    oval(ctx, x, y + radius * 0.12, radius, radius * 0.44, '#ffd182');
-                    oval(ctx, x, y, radius, radius * 0.45, '#c57834');
-                    oval(ctx, x, y - radius * 0.06, radius * 0.79, radius * 0.3, '#a85b30');
+            if (!this.space) {
+                for (const s of game.shots) {
+                    const age = now - s.start - s.duration;
+                    if (s.hit || age <= 0 || age >= HEAL_MS) continue;
+                    const x = s.toX * w,
+                        y = s.toY * h;
+                    const ground = dune(s.toX) * h;
+                    const radius = craterScale(age) * size * 0.38 * fade;
+                    if (y < ground - size * 0.08) continue;
+                    if (y - ground < size * 0.12) {
+                        scoop(ctx, x, radius, w, h);
+                    } else {
+                        oval(ctx, x, y + radius * 0.12, radius, radius * 0.44, '#ffd182');
+                        oval(ctx, x, y, radius, radius * 0.45, '#c57834');
+                        oval(ctx, x, y - radius * 0.06, radius * 0.79, radius * 0.3, '#a85b30');
+                    }
                 }
             }
-            if (!reduced) {
+            if (!reduced && !this.space) {
                 ctx.globalAlpha = fade;
-                butterfly(ctx, now / 1000, w, h, size * 0.117);
+                butterfly(ctx, now / 1000, w, h, size * 0.117, game);
                 ctx.globalAlpha = 1;
             }
             for (const s of game.shots) {
-                if (now - s.start < HEAL_MS) paintShot(ctx, s, now, w, h, size, reduced, fade);
+                if (now - s.start < HEAL_MS)
+                    paintShot(ctx, s, now, w, h, size, reduced, fade, game);
             }
         }
-        const sway = reduced ? 0 : Math.sin(now * 0.0018) * 0.075 * (1 - sleep);
-        flower(ctx, w * 0.055, dune(0.055) * h + size * 0.22, size * 0.126, 0, sway);
-        flower(ctx, w * 0.108, dune(0.108) * h + size * 0.24, size * 0.087, 3, -sway);
-        flower(ctx, w * 0.937, dune(0.937) * h + size * 0.18, size * 0.13, 2, -sway);
-        if (this.player && this.friend) {
-            paintFriend(ctx, this.player, game, false, now, w, h, size, sleep, reduced);
-            paintFriend(ctx, this.friend, game, true, now, w, h, size, sleep, reduced);
+        if (this.space) {
+            pillow(ctx, w, h, size, sleep);
+            this.space.rockets(ctx, game, undefined, now, w, h, size, sleep, reduced);
+            blanket(ctx, w, h, size, sleep);
+        } else {
+            const sway = reduced ? 0 : Math.sin(now * 0.0018) * 0.075 * (1 - sleep);
+            flower(ctx, w * 0.055, dune(0.055) * h + size * 0.22, size * 0.126, 0, sway);
+            flower(ctx, w * 0.108, dune(0.108) * h + size * 0.24, size * 0.087, 3, -sway);
+            flower(ctx, w * 0.937, dune(0.937) * h + size * 0.18, size * 0.13, 2, -sway);
+            game.room.place(game.room.flowers[0], w * 0.055, dune(0.055) * h, size * 0.132);
+            game.room.place(
+                game.room.flowers[1],
+                w * 0.108,
+                dune(0.108) * h + size * 0.09,
+                size * 0.087,
+            );
+            game.room.place(
+                game.room.flowers[2],
+                w * 0.937,
+                dune(0.937) * h - size * 0.05,
+                size * 0.13,
+            );
+            if (this.player && this.friend) {
+                paintFriend(ctx, this.player, game, false, now, w, h, size, sleep, reduced);
+                paintFriend(ctx, this.friend, game, true, now, w, h, size, sleep, reduced);
+            }
         }
         // Контакт с самим танком тоже должен быть виден сразу.
         if (!this.asleep) {

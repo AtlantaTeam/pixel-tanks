@@ -1,3 +1,4 @@
+import type { Playroom } from '../model/playroom';
 import { clamp } from '../model/kids-game';
 import {
     ballX,
@@ -8,13 +9,20 @@ import {
     type TogetherGame,
     type TPlaymate,
 } from '../model/together-game';
-import { oval, star, heart, smile } from './surprises';
+import { oval, star, heart, smile } from './drawing';
 
 type TContext = CanvasRenderingContext2D;
 const INK = '#203054';
 const COLORS = ['#ff616c', '#ffda46', '#46cdeb', '#fff9ec', '#fe8f3c', '#64da90'];
 
-function beachBall(ctx: TContext, x: number, y: number, r: number, turn: number, squash: number) {
+export function beachBall(
+    ctx: TContext,
+    x: number,
+    y: number,
+    r: number,
+    turn: number,
+    squash: number,
+) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(r * (1 + squash), r * (1 - squash));
@@ -105,14 +113,16 @@ export function paintBall(
 ) {
     const ball = team.position(now, w, h, calm);
     if (!ball || team.sender === undefined) return;
+    team.game.room.place(team.game.room.ball, ball.x, ball.y, size * 0.239);
     const elapsed = now - team.sentAt;
     const remaining = TOSS_MS - elapsed;
     const target = team.players[1 - team.sender];
     const arrive = clamp(-remaining / CATCH_MS);
     const catchPulse = calm ? 0 : Math.sin(arrive * Math.PI);
     const r = size * 0.224;
-    const x = ballX(target, w, size),
-        y = ballY(target, h, size);
+    const side = team.sideCatch(w, h);
+    const x = ballX(target, w, size, side),
+        y = ballY(target, h, size, team.game.rockets && !side);
     const mitt = Math.max(
         clamp(1 - remaining / 425),
         team.returning ? clamp((now - target.gloveAt) / 175) : 0,
@@ -128,8 +138,9 @@ export function paintBall(
         ctx.globalAlpha *= 1 - clamp(elapsed / 275);
         glove(
             ctx,
-            ballX(thrower, w, size),
-            ballY(thrower, h, size) + r * (0.65 + (0.54 * elapsed) / 275),
+            ballX(thrower, w, size, side),
+            ballY(thrower, h, size, team.game.rockets && !side) +
+                r * (0.65 + (0.54 * elapsed) / 275),
             r,
             thrower.side === 1,
             1,
@@ -182,11 +193,13 @@ export function paintGuide(
     h: number,
     size: number,
     calm: boolean,
+    room: Playroom,
 ) {
     if (!guiding(p, now)) return;
     const r = size * 0.229;
     const x = p.lightX * w,
         y = p.lightY * h;
+    room.place(room.lights[p.side], x, y, r);
     const age = now - p.lightAt;
     ctx.save();
     ctx.globalAlpha *= clamp(age / 280);

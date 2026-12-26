@@ -29,6 +29,31 @@ describe('Конец сеанса', () => {
         expect(onSleep).toHaveBeenCalledOnce();
         scene.destroy();
     });
+    it('перезапуск сбрасывает старый таймер, оба пальца и сон. Новое время считается от запуска', () => {
+        vi.useFakeTimers();
+        vi.stubGlobal('requestAnimationFrame', () => 1);
+        const sleep = vi.fn();
+        const scene = new KidsScene(document.createElement('canvas'), sleep, vi.fn());
+        scene.start(5, false, 2);
+        const first = scene.together!;
+        first.press(2, 20, 110, 390, 844, Date.now());
+        vi.advanceTimersByTime(299_990);
+        scene.reset();
+        expect(first.players[0].finger).toBeUndefined();
+        expect(scene.together).toBeUndefined();
+        scene.start(10, false, 1);
+        vi.advanceTimersByTime(599_999);
+        expect(sleep).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(sleep).toHaveBeenCalledOnce();
+        scene.reset();
+        scene.start(5, false, 2);
+        expect(scene.together).not.toBe(first);
+        expect(scene.together?.players[0].firedAt).toBe(-Infinity);
+        vi.advanceTimersByTime(300_000);
+        expect(sleep).toHaveBeenCalledTimes(2);
+        scene.destroy();
+    });
     it('не сообщает о завершении после выхода взрослого', () => {
         vi.useFakeTimers();
         const sleep = vi.fn();

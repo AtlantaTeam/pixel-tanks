@@ -1,0 +1,147 @@
+.door {
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    background: #122549e0;
+    color: #fff;
+    border-radius: 35px;
+    box-shadow: inset 0 0 0 1px #bde0ff55;
+    touch-action: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    font: 800 14px/1.1 var(--font-sans);
+    gap: 5px;
+    padding: 6px 13px 6px 6px;
+}
+.door > * {
+    pointer-events: none;
+}
+.hold {
+    border-left: 1px solid #fff6;
+    padding-left: 7px;
+    margin-left: 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e0f2ff;
+}
+.door kbd {
+    display: none;
+}
+@media (pointer: fine) and (hover: hover) {
+    .door:hover {
+        background: #163761;
+    }
+    .door .hold {
+        display: none;
+    }
+    .door kbd {
+        font-size: 12px;
+        font-weight: 650;
+        display: block;
+        border: 1px solid #b7d9ffab;
+        border-radius: 5px;
+        padding: 3px 4px;
+        margin-left: 4px;
+    }
+}
+.progress {
+    transform: rotate(-90deg);
+    transform-origin: center;
+    stroke: #ffe456;
+    stroke-width: 3;
+}
+canvas[data-holding] + .door {
+    background: #102649;
+    color: #ffdf57;
+}
+canvas[data-holding] + .door .progress {
+    animation-name: count;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+}
+@keyframes count {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+.dialog {
+    text-align: center;
+    margin: auto;
+    border: 3px solid #16365a;
+    border-radius: 22px;
+    width: min(390px, 94vw);
+    max-height: 92dvh;
+    padding: 18px;
+    color: #16365a;
+    font: 600 15px/1.4 var(--font-sans);
+    background: #fffdf3;
+    box-shadow: 0 6px 0 #183653;
+    overscroll-behavior: contain;
+}
+.dialog::backdrop {
+    background: #080e39a6;
+}
+.dialog h2 {
+    font-size: clamp(20px, 6vw, 25px);
+    font-weight: 900;
+    letter-spacing: -0.035em;
+}
+.dialog p {
+    margin-top: 5px;
+}
+.dialog small {
+    color: #425c77;
+    font-size: 13px;
+}
+.actions {
+    display: grid;
+    gap: 9px;
+    margin: 18px 0 13px;
+}
+.actions button {
+    background: #edf6ff;
+    border: 2px solid #accde7;
+    border-radius: 12px;
+    min-height: 50px;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.actions button:first-child {
+    color: #422300;
+    background: #ffcc42;
+    border-color: #784300;
+}
+.actions button:last-child {
+    color: white;
+    background: #225998;
+    border-color: #15385f;
+}
+.actions button:focus-visible,
+.door:focus-visible {
+    outline: 3px solid #2489e9;
+    outline-offset: 3px;
+}
+@media (min-width: 525px) and (max-height: 530px) {
+    .dialog {
+        width: min(94vw, 490px);
+        padding: 15px;
+    }
+    .actions {
+        grid-template-columns: repeat(2, 1fr);
+        margin: 13px 0;
+    }
+}
+@media (max-height: 580px), (max-width: 364px) {
+    .door {
+        font-size: 13px;
+        padding: 6px 10px 6px 6px;
+        top: max(4px, env(safe-area-inset-top));
+        gap: 4px;
+    }
+    .hold {
+        font-size: 12px;
+        padding-left: 6px;
+    }
+}

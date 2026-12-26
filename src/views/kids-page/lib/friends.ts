@@ -1,6 +1,6 @@
 import { getTankSkinById, type TTankSkinImages } from '@/entities/tank-skins';
 import { clamp, dune, FRIEND_X, PLAYER_X, type KidsGame } from '../model/kids-game';
-import { heart, oval } from './surprises';
+import { heart, oval } from './drawing';
 
 const WHEELS = getTankSkinById('classic-verdant').geometry.wheels;
 const INK = '#142438';
@@ -101,6 +101,12 @@ export function paintFriend(
         ctx.clip();
     }
     ctx.translate(-0.036 * recoil, -0.66 * bounce + 0.322 * hide);
+    game.room.place(
+        game.room.pilots[enemy ? 1 : 0],
+        x,
+        y + size * (-0.244 - 0.66 * bounce + 0.322 * hide),
+        size * 0.401,
+    );
     if (enemy) ctx.scale(-1, 1);
     ctx.rotate(0.14 * bounce * Math.sin(age * 7));
     const tilt = enemy ? -0.25 + 0.073 * Math.sin(now / 600) * motion : game.angle;

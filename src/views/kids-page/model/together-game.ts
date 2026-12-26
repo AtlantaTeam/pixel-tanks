@@ -1,13 +1,13 @@
 import {
     clamp,
     dune,
-    SURPRISES,
     FRIEND_X,
     PLAYER_X,
     pairSize,
     type KidsGame,
     type TLauncher,
 } from './kids-game';
+import { another } from './playroom';
 
 export const WATER_MS = 480;
 export const TOSS_MS = 1540;
@@ -69,12 +69,12 @@ export function growth(player: TPlaymate, now: number) {
     return (clamp((now - player.firstWater) / 610) + clamp((now - player.secondWater) / 670)) / 2;
 }
 
-export function ballX(player: TPlaymate, width: number, size: number) {
-    return player.anchor * width + (player.side === 0 ? 1 : -1) * size * 0.23;
+export function ballX(player: TPlaymate, width: number, size: number, sideCatch: boolean) {
+    return player.anchor * width + (player.side === 0 ? 1 : -1) * size * (sideCatch ? 0.83 : 0.23);
 }
 
-export function ballY(player: TPlaymate, height: number, size: number) {
-    return dune(player.anchor) * height - size * 1.03;
+export function ballY(player: TPlaymate, height: number, size: number, highCatch: boolean) {
+    return dune(player.anchor) * height - size * (highCatch ? 1.55 : 1.03);
 }
 
 /** Отдельные руки, общий цветок и один пляжный мяч. Часы и предел сеанса
@@ -88,13 +88,17 @@ export class TogetherGame {
     // Всего три фиксированные пары клумб. Храним момент прорастания,
     // координаты детей для сада не нужны.
     readonly seeds = [Infinity, Infinity, Infinity];
-    petals = 0;
-    company = 0;
+    private patch = 0;
+    private bloomed = false;
+    petals: number;
+    company = -1;
     sender?: TSide;
     sentAt = -Infinity;
     returning = false;
 
-    constructor(private readonly game: KidsGame) {}
+    constructor(readonly game: KidsGame) {
+        this.petals = another(game.random, 3, -1);
+    }
 
     press(id: number, x: number, y: number, w: number, h: number, now: number) {
         const side = x < w * 0.5 ? 0 : 1;
@@ -109,13 +113,12 @@ export class TogetherGame {
         player.paired = false;
         this.move(id, x, y, w, h);
         shot.color = side === 0 ? 1 : 0;
-        shot.surprise = SURPRISES[Math.floor(player.slot / 2) % SURPRISES.length];
         const arrives = now + shot.duration + WATER_MS;
         if (player.firstWater === Infinity) player.firstWater = arrives;
         else if (player.secondWater === Infinity) {
             player.secondWater = Math.max(player.firstWater + 260, arrives);
             this.bloomAt = Math.max(player.secondWater, partner.secondWater);
-            if (this.seeds[this.petals] === Infinity) this.seeds[this.petals] = this.bloomAt + 1640;
+            if (this.seeds[this.patch] === Infinity) this.seeds[this.patch] = this.bloomAt + 1640;
         }
         player.lastWater = arrives;
 
@@ -126,13 +129,15 @@ export class TogetherGame {
                     Math.max(56, pairSize(w, h))
             ) {
                 player.starAt = now;
+                this.game.room.cue('fireflyCatch');
                 partner.lightAt = now + 920;
             }
             // Один может заранее положить палец и дождаться второго.
             // Один и тот же удерживаемый палец повторно радугу не запускает.
             if (!partner.paired) {
                 if (now - this.magicAt >= MAGIC_MS) {
-                    this.company = this.magicAt === -Infinity ? 0 : (this.company + 1) % 3;
+                    this.company = another(this.game.random, 3, this.company);
+                    this.game.room.cue('rainbow');
                     this.magicAt = now;
                 }
                 if (now - this.pairedAt >= 950) this.pairedAt = now;
@@ -153,6 +158,7 @@ export class TogetherGame {
     }
 
     private send(side: TSide, now: number) {
+        this.game.room.cue('ballToss');
         this.sender = side;
         this.sentAt = now;
         this.returning = false;
@@ -173,11 +179,18 @@ export class TogetherGame {
     }
 
     release(id: number) {
-        for (const p of this.players) if (p.finger === id) forget(p);
+        for (const p of this.players) {
+            if (p.finger !== id) continue;
+            this.game.room.lights[p.side].clear();
+            forget(p);
+        }
     }
 
     cancel() {
-        for (const p of this.players) forget(p);
+        for (const p of this.players) {
+            this.game.room.lights[p.side].clear();
+            forget(p);
+        }
     }
 
     update(now: number) {
@@ -185,18 +198,30 @@ export class TogetherGame {
             this.cancel();
             return;
         }
+        if (!this.bloomed && now >= this.bloomAt) {
+            this.bloomed = true;
+            if (now - this.bloomAt < 350) this.game.room.cue('flowerBloom');
+        }
         if (now >= this.bloomAt + BLOOM_MS) {
             for (const p of this.players) p.firstWater = p.secondWater = Infinity;
-            this.petals = (this.petals + 1) % 3;
+            this.patch = Math.min(this.seeds.length, this.patch + 1);
+            this.bloomed = false;
+            this.petals = another(this.game.random, 3, this.petals);
             this.bloomAt = Infinity;
         }
         if (this.sender === undefined) return;
         const receiver = this.players[1 - this.sender];
         const arrival = this.sentAt + TOSS_MS;
         if (now < arrival) return;
+        if (receiver.caughtAt !== arrival && now - arrival < 350) this.game.room.cue('ballCatch');
         receiver.caughtAt = receiver.gloveAt = arrival;
         if (this.returning && now >= arrival + CATCH_MS)
             this.send(receiver.side, arrival + CATCH_MS);
+    }
+
+    sideCatch(w: number, h: number) {
+        // На широком экране над носом ракеты уже гость на радуге.
+        return this.game.rockets && w > h * 1.13;
     }
 
     position(now: number, w: number, h: number, reduced: boolean) {
@@ -205,11 +230,13 @@ export class TogetherGame {
         const from = this.players[this.sender],
             to = this.players[1 - this.sender];
         const t = clamp((now - this.sentAt) / TOSS_MS);
-        const x = ballX(from, w, size),
-            y = ballY(from, h, size);
+        const side = this.sideCatch(w, h);
+        const x = ballX(from, w, size, side),
+            y = ballY(from, h, size, this.game.rockets && !side);
         const lift = reduced ? 0 : Math.min(y - h * 0.23, h * 0.25);
-        this.ball.x = x + (ballX(to, w, size) - x) * t;
-        this.ball.y = y + (ballY(to, h, size) - y) * t - 4 * lift * t * (1 - t);
+        this.ball.x = x + (ballX(to, w, size, side) - x) * t;
+        this.ball.y =
+            y + (ballY(to, h, size, this.game.rockets && !side) - y) * t - 4 * lift * t * (1 - t);
         this.ball.progress = t;
         return this.ball;
     }

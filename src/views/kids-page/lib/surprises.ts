@@ -1,71 +1,21 @@
-import { clamp, craterScale, dune, FRIEND_X, shotHeight, type TKidShot } from '../model/kids-game';
+import { bee, chick, jelly } from './little-friends';
+import { oval, star, smile, heart } from './drawing';
+import {
+    clamp,
+    craterScale,
+    dune,
+    FRIEND_X,
+    shotHeight,
+    type TSurprise,
+    type TKidShot,
+    type KidsGame,
+} from '../model/kids-game';
 
 type TContext = CanvasRenderingContext2D;
 const PETAL = ['#ff7593', '#58d6f3', '#b788fc', '#ffad35', '#fd80cd'];
 const EDGE = ['#c73563', '#1082b8', '#7852ce', '#d97619', '#bf478a'];
 const TAU = Math.PI * 2;
 const INK = '#263252';
-
-export function oval(
-    ctx: TContext,
-    x: number,
-    y: number,
-    rx: number,
-    ry: number,
-    color: string,
-    angle = 0,
-) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, angle, 0, TAU);
-    ctx.fillStyle = color;
-    ctx.fill();
-}
-
-export function star(ctx: TContext, x: number, y: number, r: number, angle: number) {
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-        const a = (i * Math.PI) / 5 + angle;
-        const radius = r * (i % 2 ? 0.55 : 1);
-        ctx.lineTo(x + Math.sin(a) * radius, y - Math.cos(a) * radius);
-    }
-    ctx.closePath();
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#c97625';
-    ctx.lineWidth = r * 0.21;
-    ctx.stroke();
-    ctx.fillStyle = '#ffde44';
-    ctx.fill();
-    oval(ctx, x - r * 0.22, y - r * 0.21, r * 0.105, r * 0.14, '#fffada', 0.55);
-}
-
-export function smile(ctx: TContext, x: number, y: number, size: number) {
-    oval(ctx, x - size * 0.43, y, size * 0.115, size * 0.166, INK);
-    oval(ctx, x + size * 0.43, y, size * 0.115, size * 0.166, INK);
-    ctx.beginPath();
-    ctx.moveTo(x - size * 0.26, y + size * 0.23);
-    ctx.quadraticCurveTo(x, y + size * 0.59, x + size * 0.26, y + size * 0.23);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = size * 0.12;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-}
-
-export function heart(ctx: TContext, x: number, y: number, r: number) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(r, r);
-    ctx.beginPath();
-    ctx.moveTo(0, 0.92);
-    ctx.bezierCurveTo(-2, -0.44, -0.58, -1.47, 0, -0.57);
-    ctx.bezierCurveTo(0.58, -1.47, 2, -0.44, 0, 0.92);
-    ctx.strokeStyle = '#ffedd9';
-    ctx.lineWidth = 0.2;
-    ctx.stroke();
-    ctx.fillStyle = '#ef496b';
-    ctx.fill();
-    oval(ctx, -0.48, -0.4, 0.11, 0.17, '#ffbfc3', 0.61);
-    ctx.restore();
-}
 
 export function flower(
     ctx: TContext,
@@ -123,7 +73,7 @@ function balloon(ctx: TContext, t: number, color: number) {
     smile(ctx, 0.06, 0.12, 0.81);
 }
 
-function fish(ctx: TContext, t: number, color: number) {
+export function fish(ctx: TContext, t: number, color: number) {
     ctx.rotate(Math.sin(5.5 * t - 0.95) * 0.45);
     ctx.save();
     ctx.translate(-0.76, 0);
@@ -168,15 +118,20 @@ function ball(ctx: TContext, x: number, y: number, r: number, color: number) {
 
 // Сразу при касании — мягкие цветные капли. На месте приземления — второй
 // разлёт и игрушка. Яркость фона при этом не меняется.
-function drops(ctx: TContext, t: number, r: number, color: number) {
+function drops(ctx: TContext, t: number, r: number, color: number, kind?: TSurprise) {
     if (t < 0 || t >= 1) return;
     const spread = r * (0.32 + 1.23 * (1 - (1 - t) ** 2));
-    ctx.globalAlpha = clamp(0.19 + t * 6) * (1 - t) * 0.89;
+    ctx.globalAlpha *= clamp(0.19 + t * 6) * (1 - t) * 0.89;
     for (let i = 0; i < 9; i++) {
         const a = (i * TAU) / 9 + color;
         const x = Math.cos(a) * spread;
         const y = Math.sin(a) * spread + r * t * t * 0.52;
-        if (i % 3 === 0) star(ctx, x, y, r * 0.2, a + t);
+        if (i % 3 === 0 && (kind === 'chick' || kind === 'bee')) heart(ctx, x, y, r * 0.217);
+        else if (i % 3 === 0 && (kind === 'fish' || kind === 'jelly')) {
+            oval(ctx, x, y, r * 0.259, r * 0.259, '#f8ffed');
+            oval(ctx, x, y, r * 0.212, r * 0.212, '#7fdcff');
+            oval(ctx, x - 0.084 * r, y - 0.11 * r, r * 0.08, r * 0.053, 'white', -0.43);
+        } else if (i % 3 === 0) star(ctx, x, y, r * 0.2, a + t);
         else oval(ctx, x, y, r * 0.086, r * 0.184, PETAL[(color + i) % 5], a - 0.5 * Math.PI);
     }
     ctx.globalAlpha = 1;
@@ -196,7 +151,7 @@ export function paintTap(
     const r = Math.max(15, size * 0.29);
     ctx.save();
     ctx.translate(shot.toX * w, shot.toY * h);
-    drops(ctx, age / 550, reduced ? r * 0.56 : r, shot.color);
+    drops(ctx, age / 550, reduced ? r * 0.56 : r, shot.color, shot.surprise);
     ctx.restore();
 }
 
@@ -209,6 +164,7 @@ export function paintShot(
     size: number,
     reduced: boolean,
     fade: number,
+    game?: KidsGame,
 ) {
     const age = now - shot.start;
     const t = (age - shot.duration) / 1000;
@@ -220,7 +176,34 @@ export function paintShot(
     ctx.save();
     ctx.translate(x, y);
 
-    if (t >= 0) drops(ctx, t / 0.83, reduced ? r * 0.66 : r * 1.52, color + 1);
+    if (t >= 0 && t < 0.915) {
+        ctx.globalAlpha = fade;
+        if (game?.rockets && !reduced) {
+            const p = 1 - (1 - t / 0.915) ** 3;
+            ctx.beginPath();
+            ctx.ellipse(
+                0,
+                0,
+                r * (0.63 + 2.053 * p),
+                r * (0.21 + 0.842 * p),
+                -0.35,
+                0,
+                Math.PI * 2,
+            );
+            ctx.strokeStyle = '#ffefa8';
+            ctx.lineWidth = r * 0.134;
+            ctx.globalAlpha = fade * Math.sin(Math.PI * p) * 0.766;
+            ctx.stroke();
+            ctx.globalAlpha = fade;
+        }
+        drops(
+            ctx,
+            t / 0.83,
+            reduced ? r * 0.66 : r * (game?.rockets ? 1.855 : 1.52),
+            color + 1,
+            game?.rockets ? 'stars' : shot.surprise,
+        );
+    }
     ctx.restore();
 
     if (t < 0) {
@@ -230,7 +213,10 @@ export function paintShot(
             if (u < 0) continue;
             const cx = (shot.fromX + (shot.toX - shot.fromX) * u) * w;
             const cy = shotHeight(shot, u) * h;
-            if (i === 0) ball(ctx, cx, cy, r * 0.43, color);
+            if (i === 0 && game?.rockets) {
+                oval(ctx, cx, cy, r * 0.688, r * 0.688, '#ffec9e40');
+                star(ctx, cx, cy, r * 0.512, reduced ? 0 : p * 2.18);
+            } else if (i === 0) ball(ctx, cx, cy, r * 0.43, color);
             else oval(ctx, cx, cy, r * (7 - i) * 0.036, r * (7 - i) * 0.036, '#fffbddbe');
         }
         return;
@@ -252,8 +238,13 @@ export function paintShot(
     const lift = reduced ? 0 : Math.min(cy - 1.36 * r, h * 0.31);
     ctx.save();
     ctx.globalAlpha = clamp((3.9 - t) / 0.86) * fade;
-    ctx.translate(x + (cx - x) * growth, y + (cy - y) * growth);
-    ctx.scale(scale, scale);
+    const ox = x + (cx - x) * growth,
+        oy = y + (cy - y) * growth;
+    ctx.translate(ox, oy);
+    const pulse = reduced ? 0 : Math.sin(Math.PI * clamp((now - shot.toy.touched) / 550));
+    ctx.scale(scale * (1 + 0.12 * pulse), scale * (1 - 0.09 * pulse));
+    let offsetX = 0;
+    let offsetY = -1.45;
     switch (shot.surprise) {
         case 'flower':
             if (y < surface - size * 0.08 || shot.hit) {
@@ -262,23 +253,34 @@ export function paintShot(
                 oval(ctx, 0.12, -0.16, 0.41, 0.26, '#f8fcff');
                 oval(ctx, 0, -0.045, 0.72, 0.16, '#f8fcff');
             }
+            offsetY = -1.75;
             flower(ctx, 0, 0, 1, color, reduced ? 0 : Math.sin(t * 3.1) * 0.095);
 
             break;
         case 'balloon':
-            ctx.translate(
-                reduced ? 0 : Math.sin(t * 2.7) * 0.51,
-                -1.23 - (lift * clamp(t / 3.3)) / r,
-            );
+            offsetX = reduced ? 0 : Math.sin(t * 2.7) * 0.51;
+            offsetY = -1.23 - (lift * clamp(t / 3.3)) / r;
+            ctx.translate(offsetX, offsetY);
             balloon(ctx, reduced ? 0 : t, color);
             break;
         case 'fish':
-            ctx.translate(0, -0.95 - (lift * clamp(Math.sin(t * 0.87)) * 0.72) / r);
+            offsetY = -0.95 - (lift * clamp(Math.sin(t * 0.87)) * 0.72) / r;
+            ctx.translate(0, offsetY);
             if (cx > w * 0.5) ctx.scale(-1, 1);
             fish(ctx, reduced ? 0 : t, color);
             break;
+        case 'bee':
+        case 'chick':
+        case 'jelly':
+            offsetY = -1.15 - (reduced ? 0 : 0.53 - 0.52 * Math.cos(3.43 * t));
+            offsetX = reduced || shot.surprise === 'chick' ? 0 : Math.sin(2.62 * t) * 0.65;
+            ctx.translate(offsetX, offsetY);
+            if (shot.surprise === 'chick') chick(ctx, t, reduced);
+            else if (shot.surprise === 'jelly') jelly(ctx, reduced ? 0 : t);
+            else bee(ctx, reduced ? 0 : t);
+            break;
         case 'stars':
-            ctx.translate(0, -1.45);
+            ctx.translate(0, offsetY);
             star(ctx, 0, 0, 0.98, reduced ? 0 : Math.sin(t * 3) * 0.18);
             smile(ctx, 0, -0.05, 0.75);
             for (let i = 0; i < 5; i++) {
@@ -286,15 +288,25 @@ export function paintShot(
                 star(ctx, Math.cos(a) * 1.48, Math.sin(a) * 1.43, 0.34, a);
             }
     }
+    if (t > 0.17 && ctx.globalAlpha > 0.35)
+        game?.room.place(shot.toy, ox + scale * offsetX, oy + scale * offsetY, scale);
     ctx.restore();
 }
 
-// Медленный полёт с короткими взмахами крыльев. Касание бабочки
-// обрабатывается точно так же, как касание любого другого места арены.
-export function butterfly(ctx: TContext, seconds: number, w: number, h: number, size: number) {
+export function butterfly(
+    ctx: TContext,
+    seconds: number,
+    w: number,
+    h: number,
+    size: number,
+    game: KidsGame,
+) {
     const t = seconds * 0.34;
+    const x = w * (0.48 + 0.32 * Math.sin(t)),
+        y = h * (0.41 + Math.sin(2 * t + 0.45) * 0.054);
+    game.room.place(game.room.butterfly, x, y, size * 1.35);
     ctx.save();
-    ctx.translate(w * (0.48 + 0.32 * Math.sin(t)), h * (0.41 + Math.sin(2 * t + 0.45) * 0.054));
+    ctx.translate(x, y);
     ctx.rotate(0.21 * Math.cos(3 * t));
     ctx.scale(size, size);
     const stretch = 0.68 + 0.24 * Math.sin(16 * seconds);
