@@ -23,8 +23,16 @@ describe('Каталог и выбор сета', () => {
         expect(pickTrack('auto', BATTLE)).toBe('desert');
         expect(pickTrack('auto', { ...BATTLE, sky: 'night' })).toBe('night');
         expect(pickTrack('dj', { ...BATTLE, sky: 'sunset', classic: true })).toBe('acid');
-        expect(pickTrack('dj', { ...BATTLE, low: true })).toBe('steel');
+        expect(pickTrack('dj', { ...BATTLE, low: true })).toBe(pickTrack('dj', BATTLE));
         expect(pickTrack('auto', { ...BATTLE, low: true, outcome: 'victory' })).toBe('party');
+    });
+    it('берёт мир боя или записи, уважает закрепление и сохраняет старые горы', () => {
+        const scene = { ...BATTLE, sky: 'sunset' } as const;
+        expect(pickTrack('auto', { ...scene, world: 'mountains' })).toBe(pickTrack('auto', scene));
+        expect(pickTrack('auto', { ...scene, world: 'moon' })).toBe('night');
+        expect(pickTrack('auto', { ...scene, world: 'volcano' })).toBe('steel');
+        expect(pickTrack('hope', { ...scene, world: 'volcano' })).toBe('hope');
+        expect(pickTrack('auto', { ...scene, world: 'moon', classic: true })).toBe('battle');
     });
     it('не перебивает закреплённый трек даже при смене места', () => {
         expect(pickTrack('night', HOME)).toBe('night');

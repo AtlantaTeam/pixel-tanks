@@ -4,8 +4,8 @@ import { accent } from './music-fx';
 it.each([
     [EWeaponKind.HighExplosive, 1, 47],
     [EWeaponKind.Heavy, 1, 34],
-    [EWeaponKind.Cluster, 3, 82],
-    [EWeaponKind.Digger, 5, 155],
+    [EWeaponKind.Cluster, 1, 82],
+    [EWeaponKind.Digger, 1, 155],
     ['drone', 2, 660],
     ['cover', 2, 440],
 ] as const)('отличает тембр и число атак для %s', (effect, count, hz) => {

@@ -9,7 +9,8 @@ import { APP_NAME } from '@/shared/config';
 import { markSoundHintSeen } from '@/shared/lib/audio';
 import { Icon } from '@/shared/ui';
 import { TEXT } from './menu.messages';
-import type { TLocale } from '@/shared/model';
+import { DEFAULT_WORLD, type TLocale, type TWorld } from '@/shared/model';
+import { VersusMenu } from './versus-menu';
 import { useMenuLanguage } from './use-menu-language';
 import {
     resolveBattleLook,
@@ -28,12 +29,23 @@ const DESTINATIONS = [
     ['profile', '/profile'],
 ] as const;
 
-export function Ridge({ language, daily }: { language?: TLocale; daily: string }) {
+export function Ridge({
+    language,
+    daily,
+    world: linked,
+}: {
+    language?: TLocale;
+    daily: string;
+    world?: TWorld;
+}) {
     const { locale: lang, changeLanguage, t } = useMenuLanguage(language);
     const look = usePlayerSettings((s) => s.look);
     const level = usePlayerSettings((s) => s.botLevel);
     const view = resolveBattleLook(look);
-    const game = '/game?look=' + view;
+    const stored = usePlayerSettings((s) => s.world);
+    const world = linked ?? stored;
+    const game =
+        '/game?look=' + view + (view === 'wow' && world !== DEFAULT_WORLD ? '&world=' + world : '');
     const { skinId, setSkinId } = useTankSkinPreference();
     const index = Math.max(
         0,
@@ -98,7 +110,12 @@ export function Ridge({ language, daily }: { language?: TLocale; daily: string }
     }
     const label = TEXT[skin.palette.id][lang];
     return (
-        <main className={`battle-theme ${styles.ridge}`} data-sky="night" lang={lang}>
+        <main
+            className={`battle-theme ${styles.ridge}`}
+            data-sky="night"
+            lang={lang}
+            data-world={world}
+        >
             <h1 className="sr-only">{APP_NAME}</h1>
             <link rel="preload" href="/game/hero-parts.png" as="image" fetchPriority="low" />
             <link rel="preload" href="/home/wordmark.webp" as="image" fetchPriority="low" />
@@ -204,8 +221,13 @@ export function Ridge({ language, daily }: { language?: TLocale; daily: string }
                     </svg>
                     {TEXT.play[lang]}
                 </Link>
+                <VersusMenu
+                    world={world}
+                    language={lang}
+                    onDepart={() => scene.current?.depart()}
+                />
                 <Link
-                    href={`${game}&seed=${daily}`}
+                    href={`/game?look=${view}&seed=${daily}`}
                     className={`${styles.plate} ${styles.small}`}
                     onNavigate={() => scene.current?.depart()}
                 >

@@ -7,6 +7,10 @@ export const TEXT = {
     listen: { ru: 'Послушать', en: 'Listen' },
     selected: { ru: 'Выбрано', en: 'Selected' },
     next: { ru: 'Следующий трек', en: 'Next track' },
+    tap: { ru: 'Нажми для звука', en: 'Tap for sound' },
+    intro: { ru: 'Вступление', en: 'Intro' },
+    loading: { ru: 'Загрузка…', en: 'Loading…' },
+    musicOff: { ru: 'Музыка выкл.', en: 'Music off' },
     close: { ru: 'Закрыть пульт', en: 'Close player' },
     home: { ru: 'На главную', en: 'Home' },
     panel: { ru: 'Пульт музыки', en: 'Music player' },
@@ -23,8 +27,12 @@ export const TEXT = {
     resume: { ru: 'Музыка заиграет после паузы.', en: 'Music will play when you resume.' },
     auto: { ru: 'Автовыбор', en: 'Automatic selection' },
     about: {
-        ru: 'В классическом бою играет Андрей. Диджей подбирает музыку по небу и ходу боя. Выберите трек, чтобы закрепить его на всём сайте.',
-        en: 'Classic battles feature Andrey. The DJ follows the sky and the action. Select a track to keep it playing across the site.',
+        ru: 'Диджей подбирает тему по миру и небу. Выберите трек, чтобы оставить его в новом виде игры. В классике свой выбор.',
+        en: 'The DJ follows the world and sky. Pick a track to keep it in the new look. Classic has its own selection.',
+    },
+    classic: {
+        ru: 'Выбор для классики хранится отдельно на этом устройстве. В бою треки звучат целиком.',
+        en: 'Your Classic selection is saved separately on this device. Tracks play in full during battle.',
     },
     byScene: { ru: 'По сцене', en: 'By scene' },
     djOnly: { ru: 'Только диджей', en: 'DJ only' },
@@ -37,6 +45,10 @@ export const TEXT = {
     privacy: {
         ru: 'Файлы хранятся только в этом браузере и не отправляются на сервер. При прицеливании музыка станет тише, при взрыве вернётся к прежней громкости.',
         en: 'Files stay in this browser and are never uploaded. Your music softens when you aim and returns to full volume on impact.',
+    },
+    privateFiles: {
+        ru: 'Файлы остаются в этом браузере и не отправляются на сервер.',
+        en: 'Files stay in this browser and are never uploaded.',
     },
     files: { ru: 'Файлы музыки', en: 'Music files' },
     selectFiles: { ru: 'Выбрать файлы', en: 'Choose files' },

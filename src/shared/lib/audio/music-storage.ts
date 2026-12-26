@@ -1,13 +1,14 @@
-import { DEFAULT_SETTINGS, DJ_TRACKS, type TMusicSettings } from './music';
+import { MUSIC_CHOICES } from '@/shared/model';
+import { DEFAULT_SETTINGS, type TMusicSettings } from './music';
 
 const KEY = 'pt-music-v1';
-const CHOICES: readonly string[] = ['auto', 'andrey', 'dj', 'local', 'hero', ...DJ_TRACKS];
+const CLASSIC_KEY = 'pt-music-classic-v1';
 
-export function readSettings(): TMusicSettings {
+export function readSettings(classic = false): TMusicSettings {
     try {
-        const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+        const saved = JSON.parse(localStorage.getItem(classic ? CLASSIC_KEY : KEY) ?? '{}');
         return {
-            choice: CHOICES.includes(saved.choice) ? saved.choice : DEFAULT_SETTINGS.choice,
+            choice: MUSIC_CHOICES.includes(saved.choice) ? saved.choice : DEFAULT_SETTINGS.choice,
             volume: Number.isFinite(saved.volume)
                 ? Math.max(0, Math.min(1, saved.volume))
                 : DEFAULT_SETTINGS.volume,
@@ -20,6 +21,15 @@ export function readSettings(): TMusicSettings {
         };
     } catch {
         return { ...DEFAULT_SETTINGS };
+    }
+}
+
+/** У общего профиля один choice. Классика помнит собственный выбор на устройстве. */
+export function saveClassicSelection({ choice, localIndex }: TMusicSettings) {
+    try {
+        localStorage.setItem(CLASSIC_KEY, JSON.stringify({ choice, localIndex }));
+    } catch {
+        // В приватном режиме выбор живёт в текущей сессии.
     }
 }
 

@@ -1,4 +1,6 @@
 export type { TCoords } from './t-coords';
+export { WORLDS, DEFAULT_WORLD, parseWorldParam, dailyWorld, type TWorld } from './t-world';
+export { otherPilot, type TPilot, type TVersus, type TVersusMode } from './t-versus';
 export type { TWeapon } from './t-weapon';
 export { EWeaponKind, WEAPON_KIND_ORDER, WEAPON_LABELS } from './e-weapon-kind';
 export type { TBattleAction, TBattleDispatch } from './t-battle-action';

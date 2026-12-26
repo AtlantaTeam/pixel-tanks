@@ -2,10 +2,18 @@ import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { APP_NAME } from '@/shared/config';
 import { MainPage, MENU_TEXT } from '@/views/main-page';
+import { parseWorldParam } from '@/shared/model';
 
 import { getRequestLocale } from './request-locale';
 
-type TProps = { searchParams: Promise<{ look?: string; lang?: string; mode?: string }> };
+type TProps = {
+    searchParams: Promise<{
+        look?: string;
+        lang?: string;
+        mode?: string;
+        world?: string | string[];
+    }>;
+};
 
 export async function generateMetadata(): Promise<Metadata> {
     const lang = await getRequestLocale();
@@ -37,10 +45,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page(props: TProps) {
-    const { look, lang } = await props.searchParams;
+    const { look, lang, world } = await props.searchParams;
     return (
         <MainPage
             classic={look === 'classic'}
+            world={world === undefined ? undefined : parseWorldParam(world)}
             language={lang === 'ru' || lang === 'en' ? lang : undefined}
         />
     );

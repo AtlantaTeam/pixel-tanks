@@ -1,5 +1,6 @@
 import { WEAPON_KIND_ORDER, type TBattleAction, type TWeapon } from '@/shared/model';
 import { markAimHintSeen } from '../lib/aim-hint';
+import { assistAim } from '../lib/assist-aim';
 import type { GamePlay } from '../lib/game-play';
 import type { TKeyboardIntent } from '../lib/keyboard-scheme';
 import { clampPower } from '../lib/power';
@@ -27,6 +28,8 @@ export const KEY_ACTIONS = {
 /** Ровно одна точка принятия команд. Решение всегда по свежему снимку, даже до рендера React. */
 export class BattleInput {
     private previous?: TAimSnapshot;
+    /** Шаги ручек прибавляются к исходному вводу. Поправки не накапливаются. */
+    private raw?: TAimSnapshot;
     private dragging = false;
 
     constructor(
@@ -37,20 +40,39 @@ export class BattleInput {
     get available() {
         const { game } = this;
         const state = useGameStore.getState();
+        const tank = game.simulation?.activeTank ?? game.leftTank;
         return (
             !game.isPaused &&
             !game.isOver &&
             !game.isFireMode &&
             !game.isMoveMode &&
-            !!game.leftTank?.isActive &&
-            !game.leftTank.dx &&
-            !game.leftTank.dy &&
+            !!tank?.isActive &&
+            !tank.dx &&
+            !tank.dy &&
             !game.ground?.isFalling &&
-            state.turn === 'player' &&
+            !state.handoff &&
+            state.turn === (game.simulation?.side ?? 'player') &&
             state.phase === 'aiming' &&
             !state.isGameOver &&
-            (!game.simulation || game.simulation.ready)
+            (!game.simulation || (game.simulation.ready && game.simulation.driver === 'local'))
         );
+    }
+
+    /** Вызывается на старте и после смены пилота. Последний выстрел возвращаем
+     * точно, даже если с тех пор сдвинулись цель, ветер или общий танк. */
+    prepareTurn() {
+        const battle = this.game.simulation;
+        const loadout = battle?.loadout;
+        if (!battle || !loadout) return;
+        this.previous = this.raw = undefined;
+        const { weapons, selected, angle, power, moves } = loadout;
+        useGameStore.setState({ weapons, selectedWeapon: selected, moves, angle, power });
+        if (battle.assisted && weapons.length === useGameStore.getState().ammoTotal)
+            this.aim({ angle, power, weapon: selected }, true, true);
+    }
+
+    afterMove() {
+        if (this.game.simulation?.assisted) this.aim(this.raw ?? this.snapshot(), true, true);
     }
 
     beginGesture() {
@@ -83,15 +105,23 @@ export class BattleInput {
         return { angle, power, weapon: selectedWeapon };
     }
 
-    private aim({ angle, power, weapon }: TAimSnapshot, active = true) {
-        const tank = this.game.leftTank;
+    private aim({ angle, power, weapon }: TAimSnapshot, active = true, initial = false) {
+        const battle = this.game.simulation;
+        const tank = battle?.activeTank ?? this.game.leftTank;
         if (!tank || !Number.isFinite(angle) || !Number.isFinite(power)) return false;
         const normalized = Math.abs(angle) > 2 * Math.PI ? angle % (2 * Math.PI) : angle;
         const strength = clampPower(Math.round(power));
-        if (active) this.previous ??= this.snapshot();
-        tank.gunpointAngle = normalized;
-        tank.power = strength;
-        useGameStore.setState({ angle: normalized, power: strength, selectedWeapon: weapon });
+        if (active && !initial) this.previous ??= this.snapshot();
+        this.raw =
+            battle?.assisted && active ? { angle: normalized, power: strength, weapon } : undefined;
+        const aim =
+            this.raw && battle && weapon
+                ? assistAim(battle, weapon.kind, normalized, strength)
+                : { angle: normalized, power: strength };
+        tank.gunpointAngle = aim.angle;
+        tank.power = aim.power;
+        useGameStore.setState({ ...aim, selectedWeapon: weapon });
+        if (initial) return true;
         if (this.game.simulation) this.game.setAimPreviewVisible(active && this.dragging);
         this.game.activateMode('angle');
         this.game.announceAim(weapon, active);
@@ -101,6 +131,17 @@ export class BattleInput {
     dispatch(action: TBattleAction, gesture = false): boolean {
         const { game } = this;
         const state = useGameStore.getState();
+        if (action.type === 'takeTurn') {
+            if (
+                !state.handoff ||
+                game.isPaused ||
+                !game.simulation?.ready ||
+                game.simulation.driver !== 'local'
+            )
+                return false;
+            useGameStore.setState({ handoff: false });
+            return true;
+        }
         if (action.type === 'rematch') {
             if (!game.isPaused && !state.isGameOver) return false;
             this.bindings.rematch(action.map);
@@ -123,7 +164,11 @@ export class BattleInput {
         }
         if (!this.available || this.dragging !== gesture) return false;
 
-        const { angle, power, selectedWeapon: weapon, weapons } = state;
+        const { selectedWeapon: weapon, weapons } = state;
+        const { angle, power } = this.raw ?? state;
+        const actor = game.simulation?.versus
+            ? { side: game.simulation.side, pilot: game.simulation.pilot }
+            : undefined;
         switch (action.type) {
             case 'aim':
                 return this.aim(
@@ -160,7 +205,7 @@ export class BattleInput {
                 if (state.moves <= 0) return false;
                 const delta = action.direction * MOVE_DISTANCE;
                 if (game.simulation) {
-                    if (!game.simulation.play({ kind: 'move', delta })) return false;
+                    if (!game.simulation.play({ kind: 'move', delta, ...actor })) return false;
                 } else {
                     game.changeTankPosition(delta);
                     state.recordMove(delta);
@@ -177,8 +222,9 @@ export class BattleInput {
                         !game.simulation.play({
                             kind: 'fire',
                             slot: weaponSlot(weapon),
-                            angle,
-                            power,
+                            angle: state.angle,
+                            power: state.power,
+                            ...actor,
                         })
                     )
                         return false;
@@ -189,7 +235,7 @@ export class BattleInput {
                     game.onFire(weapon);
                     state.removeWeaponById(weapon.id);
                 }
-                this.previous = undefined;
+                this.previous = this.raw = undefined;
                 if (game.simulation) game.setAimPreviewVisible(false);
                 markAimHintSeen();
                 return true;

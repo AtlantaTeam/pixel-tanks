@@ -14,6 +14,7 @@ const DAILY = {
     version: 6,
     rulesVersion: 2,
     mode: 'daily',
+    world: 'volcano',
     botLevel: 1,
     seed: 'daily-2026-12-26',
     width: 1280,
@@ -33,6 +34,12 @@ it('передаёт в запись только результат серве�
     }
     const calculated = verifyBattle(code);
     expect(calculated).not.toBeNull();
+    await expect(submitVerifiedDaily(encodeReplayV6({ ...DAILY, world: 'city' }))).rejects.toThrow(
+        'Запись не относится',
+    );
+    await expect(
+        submitVerifiedDaily(encodeReplayV6({ ...DAILY, world: undefined })),
+    ).rejects.toThrow('Запись не относится');
     await submitVerifiedDaily(code);
     expect(submitDailyScore).toHaveBeenCalledWith({
         seed: DAILY.seed,

@@ -1,5 +1,5 @@
 // Проверяет граф Web Audio и пишет примеры прямо из игровых инструментов.
-// node scripts/music/render-world.mjs [weapons weather terminator workshop battle]
+// node scripts/music/render-world.mjs [weapons weather terminator workshop battle finale]
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -36,7 +36,14 @@ try {
     await page.addScriptTag({ content: outputFiles[0].text });
     let blocks = [];
     await page.exposeFunction('pcm', (chunk) => blocks.push(Buffer.from(chunk, 'base64')));
-    const durations = { weapons: 20, weather: 26, terminator: 9, workshop: 12, battle: 24 };
+    const durations = {
+        weapons: 20,
+        weather: 26,
+        terminator: 9,
+        workshop: 12,
+        battle: 24,
+        finale: 10,
+    };
     for (const [name, duration] of Object.entries(durations)) {
         if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue;
         blocks = [];
@@ -80,10 +87,14 @@ try {
                         if (music) {
                             if (event.type === 'shot')
                                 music.event(
-                                    { type: 'shot', seconds: event.flightMs / 1000 },
+                                    {
+                                        type: 'shot',
+                                        seconds: event.flightMs / 1000,
+                                        weapon: event.weapon,
+                                    },
                                     ctx.currentTime,
                                 );
-                            if (event.type === 'explosion')
+                            if (event.type === 'explosion' && event.focus === 0)
                                 music.event(
                                     { type: 'impact', weapon: event.weapon },
                                     ctx.currentTime,
@@ -104,14 +115,37 @@ try {
                         width: 1,
                         flightMs: seconds * 1000,
                     });
-                    shots.push(time + seconds);
+                    shots.push({ t: time + seconds, weapon });
                     send(time + seconds, { type: 'explosion', weapon, focus: 0, x: to, width: 1 });
+                    if (weapon === 'cluster') {
+                        send(time + seconds + 0.26, {
+                            type: 'explosion',
+                            weapon,
+                            focus: 1,
+                            x: to - 0.08,
+                            width: 1,
+                        });
+                        send(time + seconds + 0.45, {
+                            type: 'explosion',
+                            weapon,
+                            focus: 2,
+                            x: to + 0.08,
+                            width: 1,
+                        });
+                    }
                 };
                 const speak = (time, mood, text) => send(time, { type: 'reply', mood, text });
                 if (name === 'weapons') {
                     ['high-explosive', 'heavy', 'cluster', 'digger'].forEach((weapon, i) =>
                         shot(0.3 + i * 5, weapon, 1.67),
                     );
+                } else if (name === 'finale') {
+                    for (const [i, outcome] of ['victory', 'defeat', 'draw'].entries()) {
+                        const t = 0.15 + i * 3.2;
+                        at(t, () => set.locate(scene));
+                        send(t + 0.08, { type: 'knockout', outcome });
+                        send(t + 2.73, { type: 'end', outcome });
+                    }
                 } else if (name === 'weather') {
                     send(0.1, { type: 'wind', wind: 0.003 });
                     send(2.4, { type: 'wind', wind: 0.01 });
@@ -200,9 +234,22 @@ try {
                     rms(l, duration - 0.18, duration),
                     rms(r, duration - 0.18, duration),
                 );
-                const gaps = shots.map((t) =>
-                    Math.max(rms(l, t - 0.044, t - 0.008), rms(r, t - 0.044, t - 0.008)),
+                const gaps = shots.map(({ t, weapon }) => ({
+                    weapon,
+                    level: Math.max(rms(l, t - 0.044, t - 0.008), rms(r, t - 0.044, t - 0.008)),
+                }));
+                const badGap = gaps.some(({ weapon, level }) =>
+                    weapon === 'heavy' ? level > 0.001 : music && level < 0.005,
                 );
+                if (name === 'finale') {
+                    for (const t of [0.23, 3.43, 6.63]) {
+                        for (const dt of [0.2, 1.386, 1.731, 1.906]) {
+                            const start = t + dt;
+                            if (rms(l, start, start + 0.065) + rms(r, start, start + 0.065) < 0.01)
+                                throw new Error('Потерян звук башни на ' + start);
+                        }
+                    }
+                }
                 if (name === 'weather') {
                     if (
                         rms(l, 2.95, 4.36) <= rms(r, 2.95, 4.36) ||
@@ -212,7 +259,7 @@ try {
                     if (rms(l, 24.9, 25.6) + rms(r, 24.9, 25.6) > 1e-5)
                         throw new Error('Выключенные эффекты слышны');
                 }
-                if (peak >= 0.99 || rest > 1e-5 || gaps.some((x) => x > 0.001))
+                if (peak >= 0.99 || rest > 1e-5 || badGap)
                     throw new Error(JSON.stringify({ name, peak, rest, gaps }));
                 const bytes = new Uint8Array(samples.buffer);
                 for (let i = 0; i < bytes.length; i += 32768)

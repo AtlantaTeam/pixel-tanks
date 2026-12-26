@@ -3,7 +3,7 @@ import { getI18n } from '@/shared/lib/i18n';
 import type { TLocale } from '@/shared/model';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
 import { decodeBattleReplay } from '@/entities/replays';
-import { verifyBattle } from '@/features/game-engine';
+import { hasStockArsenal, verifyBattle } from '@/features/game-engine';
 import { buttonClasses } from '@/shared/ui';
 import { ReplayPlayer } from './replay-player';
 
@@ -24,9 +24,10 @@ export function ReplayPage({ code, wow, locale = 'ru' }: TReplayPageProps) {
     const replay = decodeBattleReplay(code);
 
     // Сервер проверяет последовательность и завершённость v6 перед запуском плеера.
-    const needsVerification = replay?.version === 6 && replay.rulesVersion === 2;
+    const paired = replay?.version === 6 && (replay.mode === 'duel' || replay.mode === 'team');
+    const needsVerification = replay?.version === 6 && replay.rulesVersion === 2 && !paired;
     const verified = needsVerification ? verifyBattle(code) : null;
-    if (!replay || (needsVerification && !verified)) {
+    if (!replay || (needsVerification && !verified) || (paired && !hasStockArsenal(replay))) {
         return (
             <main className="safe-area-inset flex h-dvh flex-col items-center justify-center gap-6 overflow-hidden p-4 text-center">
                 <h1 className="font-display text-h2 text-primary uppercase">{t(TEXT.missing)}</h1>
@@ -42,7 +43,7 @@ export function ReplayPage({ code, wow, locale = 'ru' }: TReplayPageProps) {
         <ReplayPlayer
             key={code}
             replay={replay}
-            wow={wow ?? needsVerification}
+            wow={paired || (wow ?? needsVerification)}
             verified={verified}
             challenge={verified ? code : undefined}
         />

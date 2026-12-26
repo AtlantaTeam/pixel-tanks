@@ -1,4 +1,6 @@
 export { GameCanvas } from './ui/game-canvas';
+export { duelMusic } from './lib/battle-music';
+export { PILOTS } from './lib/pilots.messages';
 export type { TGameCanvasHandle } from './ui/game-canvas';
 export { ReplayCanvas } from './ui/replay-canvas';
 export { SkyBackground } from './ui/sky-background';
@@ -27,6 +29,7 @@ export type { TSide, TPhase, TBattleOutcome } from './model/game.store';
 export { computeBattleStats, computeLeaderboardPoints } from './lib/battle-stats';
 export {
     verifyBattle,
+    hasStockArsenal,
     battleChallenge,
     type TBattleChallenge,
     type TBattleResult,
@@ -49,3 +52,4 @@ export { WeaponGlyph } from './ui/weapon-glyph/weapon-glyph';
 export type { TShotStrip } from './lib/wow/shot-strip';
 export { mountMenuScene, type MenuScene } from './lib/menu-scene';
 export type { TShotResult } from './lib/battle-round';
+export { PilotTank, PixelHeart } from './ui/pilot-tank/pilot-tank';

@@ -1,6 +1,27 @@
 import type { TDictionary } from '@/shared/lib/i18n';
 
 export const BATTLE_TEXT = {
+    pass: { ru: 'Передай телефон', en: 'Pass the phone' },
+    passTurn: { ru: 'Передай ход', en: 'Pass the turn' },
+    tap: { ru: 'Коснись экрана, чтобы продолжить', en: 'Tap anywhere to continue' },
+    click: { ru: 'Клик или пробел, чтобы продолжить', en: 'Click or press Space to continue' },
+    secret: { ru: 'Коснитесь с двух сторон вместе', en: 'Touch both sides together' },
+    secretKeys: { ru: 'Вместе нажмите A + L', en: 'Press A + L together' },
+    five: { ru: 'Дай пять!', en: 'High five!' },
+    four: { ru: 'Эй! У вас четыре руки!', en: 'Hey! You’ve got four hands!' },
+    friends: {
+        ru: 'Гусеницы врозь, а дружба крепче!',
+        en: 'Rivals on the field. Friends for life!',
+    },
+    teamWin: { ru: 'Победа на двоих!', en: 'You both win!' },
+    teamLoss: { ru: 'Ещё заход?', en: 'One more try?' },
+    duoWin: { ru: '{name} побеждает!', en: '{name} wins!' },
+    another: { ru: 'Ещё?', en: 'Again?' },
+    return: { ru: 'Реванш', en: 'Rematch' },
+    swap: { ru: 'Меняемся сторонами', en: 'Switch sides' },
+    first: { ru: 'Начинает {name}', en: '{name} goes first' },
+    crew: { ru: 'Экипаж', en: 'Crew' },
+    terminator: { ru: 'Терминатор', en: 'Terminator' },
     power: { ru: 'Сила', en: 'Power' },
     pop: { ru: 'ПЛИ!', en: 'FIRE!' },
     whizz: { ru: 'ВЖУХ!', en: 'WHOOSH!' },

@@ -3,13 +3,37 @@ import { EWeaponKind } from '@/shared/model';
 import { BattleEvents } from '../model/battle-events';
 import { BattleSimulation } from '../model/battle-simulation';
 import { useGameStore } from '../model/game.store';
-import { bindBattleMusic } from './battle-music';
+import { bindBattleMusic, duelMusic } from './battle-music';
 import { pickSkyPreset } from './sky-preset';
 
 afterEach(() => {
     vi.restoreAllMocks();
     useGameStore.getState().resetGame();
     musicSet.panel.setState(musicSet.panel.getInitialState(), true);
+});
+
+it('правая сторона дуэли управляет прицелом и слышит победу ровно один раз', () => {
+    const leave = bindBattleMusic('42', true, true, 'moon');
+    expect(musicSet.panel.getState().scene).toMatchObject({ world: 'moon' });
+    const event = vi.spyOn(musicSet, 'event');
+    const source = new BattleEvents(duelMusic);
+    source.turn('enemy', 0, 1);
+    source.fire({
+        side: 'enemy',
+        pilot: 1,
+        slot: 0,
+        angle: -2.3,
+        power: 9,
+        x: 240,
+        y: 310,
+        weapon: EWeaponKind.HighExplosive,
+        flightMs: 480,
+    });
+    source.damage('player', 100, 'direct', { x: 120, y: 310 });
+    source.end('duel');
+    source.end('duel');
+    expect(event.mock.calls.map(([signal]) => signal.type)).toEqual(['aim', 'shot', 'victory']);
+    leave();
 });
 
 it('берёт небо с карты и не озвучивает повторные проекции тех же событий в HUD', () => {

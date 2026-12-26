@@ -123,8 +123,9 @@ export function makeTankArt(
     enemy: boolean,
     skin: TTankSkin,
     light?: TSceneLight,
+    human = false,
 ) {
-    const colors = enemy ? terminatorArmor() : playerArmor(skin.palette);
+    const colors = enemy && !human ? terminatorArmor() : playerArmor(skin.palette);
     const heavy = skin.geometry.id === 'heavy';
     const part = (rect: readonly number[]) => piece(sheet, enemy, colors, rect);
     const turret = part(enemy ? HERO_ATLAS.enemyTurret : HERO_ATLAS.playerTurret);

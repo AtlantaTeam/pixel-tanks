@@ -37,5 +37,6 @@ export const TEXT = {
     powerMore: { ru: 'Увеличить силу', en: 'Increase power' },
     space: { ru: 'Пробел', en: 'Space' },
     swipe: { ru: 'Тяни по полю и отпусти', en: 'Pull and release' },
+    assist: { ru: 'Помощь прицела', en: 'Aim assist on' },
     click: { ru: 'Мышь — прицел · Колесо — сила', en: 'Aim with mouse · Scroll for power' },
 } satisfies TDictionary;

@@ -1,6 +1,8 @@
 import * as z from 'zod/mini';
 import {
     BOT_LEVELS,
+    DEFAULT_WORLD,
+    WORLDS,
     DEFAULT_TANK_SKIN_ID,
     MUSIC_CHOICES,
     TANK_GEOMETRY_IDS,
@@ -19,6 +21,7 @@ export const DEFAULT_PLAYER_SETTINGS: TPlayerSettings = {
     calmHud: false,
     botLevel: 1,
     look: 'auto',
+    world: DEFAULT_WORLD,
     tankSkinId: DEFAULT_TANK_SKIN_ID,
 };
 
@@ -40,6 +43,7 @@ export const PLAYER_SETTINGS_SCHEMA = z.strictObject({
     calmHud: z.boolean(),
     botLevel: z.literal(BOT_LEVELS),
     look: z.enum(['auto', 'classic', 'wow']),
+    world: z.enum(WORLDS),
     tankSkinId: SKIN_ID,
 }) satisfies z.ZodMiniType<TPlayerSettings>;
 
