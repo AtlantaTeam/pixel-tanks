@@ -47,6 +47,12 @@ export class Grass {
     private readonly blades;
     private readonly lit;
     private readonly patches;
+    private layer?: CanvasRenderingContext2D;
+    private stampAt = -Infinity;
+    private revision = -1;
+    private flash = -Infinity;
+    private top = 0;
+    private bottom = 0;
 
     constructor(seed: number | string, light: TSceneLight) {
         this.blades = banks(light, false);
@@ -70,6 +76,45 @@ export class Grass {
         shots: ShotEffects,
         now: number,
     ) {
+        const width = heights.length + 32;
+        if (
+            !this.layer ||
+            this.layer.canvas.width !== width ||
+            this.layer.canvas.height !== height
+        ) {
+            this.layer = surface(width, height);
+            this.layer.translate(16, 0);
+            this.revision = -1;
+        }
+        // Травинки привязаны к реальным столбцам. Движение грунта
+        // и новый очаг сразу сбрасывают кеш, покачивание — по часам ветра.
+        if (
+            this.revision !== terrain.revision ||
+            this.flash !== shots.lastFlash ||
+            now - this.stampAt >= (wind.sparse ? 108 : 56)
+        ) {
+            this.revision = terrain.revision;
+            this.flash = shots.lastFlash;
+            this.stampAt = now;
+            this.layer.clearRect(-16, this.top, width, this.bottom - this.top);
+            this.top = height;
+            this.bottom = 0;
+            this.paint(this.layer, heights, height, scale, terrain, wind, shots, now);
+        }
+        const h = this.bottom - this.top;
+        if (h > 0) ctx.drawImage(this.layer.canvas, 0, this.top, width, h, -16, this.top, width, h);
+    }
+
+    private paint(
+        ctx: CanvasRenderingContext2D,
+        heights: readonly number[],
+        height: number,
+        scale: number,
+        terrain: TerrainLayer,
+        wind: WindLayer,
+        shots: ShotEffects,
+        now: number,
+    ) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         const skip = (heights.length < 640 ? 3 : 1) * (wind.sparse ? 2 : 1);
@@ -83,6 +128,8 @@ export class Grass {
             const size = Math.round(p.size * Math.max(6, scale * 8) * (1 + 0.13 * wind.pulse));
             const left = x - size;
             const top = y - size + 2;
+            this.top = Math.min(this.top, top);
+            this.bottom = Math.max(this.bottom, top + size);
             ctx.drawImage(this.blades[index], left, top, size * 2, size);
             const glare = shots.lightAt(x, y, now);
             if (glare <= 0) continue;

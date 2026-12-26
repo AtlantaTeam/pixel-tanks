@@ -27,6 +27,8 @@ export function resizeScars(old: Uint16Array, width: number) {
 /** Альфа дернины уже содержит разную длину корней. Второй, бесшовный
  * образец породы остаётся на месте, когда по нему осыпается верхний слой. */
 export class TerrainLayer {
+    revision = 0;
+    private high = 0;
     private readonly pixels: Uint8ClampedArray;
     private readonly edge: TRgb;
     private readonly tint: TRgb;
@@ -81,6 +83,7 @@ export class TerrainLayer {
             this.last.length !== width ||
             this.layer.canvas.height !== height + PAD
         ) {
+            this.high = height;
             this.zoom = Math.max(0.36, computeWorldScale(width) * 0.432);
             this.layer = surface(width + 2 * PAD, height + PAD);
             this.image = this.layer.createImageData(width + 2 * PAD, height + PAD);
@@ -111,6 +114,7 @@ export class TerrainLayer {
             to = width - 1;
         }
         if (from >= 0 && this.image) {
+            this.revision++;
             const start = from <= 5 ? -PAD : from - 5;
             const end = to >= width - 6 ? width + PAD - 1 : to + 5;
             for (let x = start; x <= end; x++) this.column(this.image, x, width, height);
@@ -136,7 +140,10 @@ export class TerrainLayer {
             }
         }
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(this.layer.canvas, -PAD, 0);
+        // Верх целиком прозрачный. Не масштабируем его до размера экрана.
+        const w = width + PAD * 2;
+        const h = height + PAD - this.high;
+        ctx.drawImage(this.layer.canvas, 0, this.high, w, h, -PAD, this.high, w, h);
     }
 
     scorched(x: number) {
@@ -150,6 +157,7 @@ export class TerrainLayer {
         const depth = this.scars[col];
         const surfaceY = height - this.last[col];
         const top = Math.max(0, Math.round(surfaceY / unit) * unit - 1);
+        this.high = Math.min(this.high, top);
         const u = Math.floor((x + PAD) / z) + this.phase;
         const strip = u % STRIP_WIDTH;
         const slope =

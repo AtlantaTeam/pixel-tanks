@@ -65,6 +65,7 @@ export class WindLayer {
     private count = 0;
     private breeze = 0;
     private strength = 0;
+    private lastWind = 0;
     private readonly offset;
     private readonly hotBig;
     private readonly hotSmall;
@@ -140,7 +141,13 @@ export class WindLayer {
             this.weather && !this.reduced ? buildPrecipField(this.seed, width, this.weather) : [];
     }
 
+    /** Последние кадры после остановки физики ещё идут на ветру. */
+    continueAt(now: number) {
+        if (now > this.lastFrame) this.advance(now, this.lastWind);
+    }
+
     advance(now: number, wind: number): boolean {
+        this.lastWind = wind;
         const count = windDustCount(wind);
         const edge = this.night && count ? 0.15 + 0.35 * Math.abs(precipWindNorm(wind)) : 0;
         const changed = this.breeze !== edge;
@@ -149,9 +156,14 @@ export class WindLayer {
         if (this.reduced || this.width <= 0) return changed;
         const frame = now - this.lastFrame;
         this.lastFrame = now;
-        this.slowFrames = Math.max(0, Math.min(36, this.slowFrames + (frame > 28 ? 2 : -1)));
-        if (this.width >= 760 || this.slowFrames < 4) this.sparse = false;
-        else if (this.slowFrames > 22) this.sparse = true;
+        // Быстро разгружаем тяжёлую серию кадров. Назад к полной
+        // детализации возвращаемся только после устойчивого восстановления.
+        if (frame < 240) {
+            const cost = frame > 47 ? 12 : frame > 28 ? 4 : -1;
+            this.slowFrames = Math.max(0, Math.min(32, this.slowFrames + cost));
+        }
+        if (this.slowFrames < 3) this.sparse = false;
+        else if (this.slowFrames >= (this.width < 760 ? 10 : 24)) this.sparse = true;
 
         this.time ??= now;
         if (now - this.time < (this.sparse ? 45 : 32)) return changed;
@@ -208,15 +220,13 @@ export class WindLayer {
         ctx.restore();
     }
 
-    /** Без `glow` облака не ловят отблеск взрывов: на главной боевых выстрелов нет. */
-    drawClouds(
-        ctx: CanvasRenderingContext2D,
-        glow?: { shots: ShotEffects; now: number; view: ArenaView },
-    ) {
-        if (this.panel === undefined) {
-            this.panel = ctx.canvas.closest<HTMLElement>('.battle');
-            this.lamp = this.panel?.querySelector<HTMLElement>('.turn-label strong')?.style;
-        }
+    bindPanel(canvas: HTMLCanvasElement) {
+        this.panel = canvas.closest<HTMLElement>('.battle');
+        this.lamp = this.panel?.querySelector<HTMLElement>('.turn-label strong')?.style;
+    }
+
+    /** На главной боевых вспышек нет, там нужны только облака и светило. */
+    drawClouds(ctx: CanvasRenderingContext2D, shots?: ShotEffects, now = 0, view?: ArenaView) {
         ctx.save();
         for (const cloud of this.clouds) {
             const mask = cloud.big ? this.big : this.small;
@@ -231,14 +241,15 @@ export class WindLayer {
             }
             ctx.drawImage(mask, 0, 0, cloud.size, cloud.height);
             const facing = 1 - Math.min(1, Math.abs(cloud.x / this.width - this.lightX) * 3);
-            const reflected = glow
-                ? glow.shots.lightAt(
-                      (cloud.x - glow.view.x) / glow.view.scale,
-                      (cloud.y - glow.view.y) / glow.view.scale,
-                      glow.now,
-                      7,
-                  )
-                : 0;
+            const reflected =
+                shots && view
+                    ? shots.lightAt(
+                          (cloud.x - view.x) / view.scale,
+                          (cloud.y - view.y) / view.scale,
+                          now,
+                          7,
+                      )
+                    : 0;
             ctx.save();
             if (facing > 0) {
                 ctx.globalAlpha = facing * (0.29 + this.pulse * 0.08);

@@ -150,3 +150,45 @@ export function makeHub({ paint }: TArmor) {
     ]);
     return ctx.canvas;
 }
+
+// Следы остаются в осях корпуса. Углубления ловят свет по нижней кромке,
+// а над рваным краем разрастается пятно сажи.
+export function makeScars(enemy: boolean) {
+    const plates = surface(68, 21 * 3);
+    const colors = {
+        x: '#080716de',
+        k: '#0b0813',
+        c: '#5e4547',
+        b: '#241a24',
+        l: '#ffcb84',
+        o: '#ff7325',
+    };
+    const scars = [
+        ['   xxx', '  xkkkx   x', ' xkkbkkxxx', '  kbbckkx', '   ckclk', '     l'],
+        [' x      x', ' xx   xx', '  xkxxk', '   kbbkl', '  xkbok', '  kkcl', ' kc  l', 'x'],
+        [
+            '   x  xxxxxxx',
+            ' xxxkkkbbkkx',
+            'xxxkkkoocckkxx',
+            ' xkkkblokkcxx',
+            '    kcoclkx',
+            '     ck  l',
+        ],
+    ];
+    plates.translate(enemy ? 68 : 0, 0);
+    if (enemy) plates.scale(-1, 1);
+    for (let stage = 0; stage < 3; stage++) {
+        for (let i = 0; i <= stage; i++) {
+            const x = [45, 28, 12][i];
+            const y = [2, 4, 3][i];
+            const soot = plates.createRadialGradient(x + 5, y + 4, 2, x + 5, y + 4, 11);
+            soot.addColorStop(0, '#0f0b17ed');
+            soot.addColorStop(1, '#16101d00');
+            plates.fillStyle = soot;
+            plates.fillRect(0, 0, 68, 16);
+            stamp(plates, colors, x, y, scars[i]);
+        }
+        plates.translate(0, 21);
+    }
+    return plates.canvas;
+}

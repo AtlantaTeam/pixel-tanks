@@ -18,7 +18,10 @@ export type TShotStrip = {
 /** Фоторепортаж одного настоящего выстрела. Два комплекта на бой,
  * без чтения пикселей и без кодирования PNG в кадровом цикле. */
 export class ShotStrip {
-    constructor(private readonly view: ArenaView) {}
+    constructor(
+        private readonly view: ArenaView,
+        private readonly onImpact?: (result: TShotResult, now: number) => void,
+    ) {}
     private draft = frames();
     private winner = frames();
     private shooter?: Tank;
@@ -40,6 +43,9 @@ export class ShotStrip {
     }
 
     impact(result: TShotResult, now: number) {
+        // Отчёт о выстреле один для всех очагов. На него реагируют обе
+        // машины, даже когда в комикс не попадает ход соперника.
+        this.onImpact?.(result, now);
         if (result.side !== 'player') return;
         this.result = result;
         this.time = now;
@@ -77,7 +83,11 @@ export class ShotStrip {
             this.expose(canvas, tank, bullet.x - 19 * tank.scale, bullet.y, 147);
         }
         const result = this.result;
-        if (!result || this.frame !== 2 || (now - this.time < 128 && bullet)) return;
+        if (!result || this.frame !== 2) return;
+        // На добивании огонь набирает размер в замедлении. В комикс
+        // попадают и пик пламени, и оторвавшаяся от корпуса башня.
+        const peak = !result.hp.enemy && this.view.finale ? 445 : 128;
+        if (now - this.time < peak && bullet) return;
         this.shooter = undefined;
         const grade =
             result.dealt -

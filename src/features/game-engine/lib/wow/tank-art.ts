@@ -1,5 +1,6 @@
 import type { TSceneLight } from '../scene-light';
-import type { WindLayer } from './wind-layer';
+import { clearVisor, makeFaces, paintFace } from './tank-face';
+import type { TankMotion } from './tank-motion';
 import type { TTankSkin } from '@/entities/tank-skins';
 import { ENGINE_COLORS } from '../engine-palette';
 import { TANK_SHADOW_OFFSET_X_FRAC, TANK_SHADOW_RADIUS_X_FRAC } from '../tank-shadow';
@@ -16,6 +17,7 @@ import {
     makeCupola,
     makeHub,
     makeSkirt,
+    makeScars,
     playerArmor,
     terminatorArmor,
     type TArmor,
@@ -27,33 +29,21 @@ import { stamp, surface } from './pixel-art';
 
 // Части docs/images/pixel-tanks-hero.png отделены друг от друга и выровнены
 // по горизонту. Силуэты асимметричны, из-за этого правый спрайт не зеркалим.
-function piece(
-    sheet: HTMLImageElement,
-    enemy: boolean,
-    colors: TArmor,
-    [x, y, width, height]: readonly number[],
-) {
+function piece(sheet: HTMLImageElement, enemy: boolean, colors: TArmor, rect: readonly number[]) {
+    const [x, y, width, height] = rect;
     const ctx = surface(width, height);
     ctx.drawImage(sheet, x, y, width, height, 0, 0, width, height);
     // Поднимаем полутона стали при уменьшении в три-восемь раз.
     // Сохраняем чёрный контур и белки глаз.
     const pixels = ctx.getImageData(0, 0, width, height);
     enamel(pixels.data, enemy, colors);
+    if (rect === HERO_ATLAS.playerTurret || rect === HERO_ATLAS.enemyTurret)
+        clearVisor(pixels, enemy);
     ctx.putImageData(pixels, 0, 0);
     return ctx.canvas;
 }
 
 const MINI_PALETTE = { k: '#090611', w: '#ffffff', s: '#c4bee0', p: '#efe2ff' };
-const EYE = [
-    'kk       ',
-    'kkkk     ',
-    ' kkkkk  k',
-    ' kwwkkkkk',
-    ' kwwwkkk ',
-    ' kwwwkwk ',
-    '  kwwwk  ',
-    '   kkk   ',
-];
 const STAR = ['   w   ', '  www  ', 'swwwwws', '  www  ', ' sw ws '];
 const SKULL = [' pppp ', 'pppppp', 'pkppkp', 'pkppkp', ' pkkp ', ' p pp '];
 
@@ -70,7 +60,6 @@ function smallTurret(turret: HTMLCanvasElement, enemy: boolean, colors: TArmor) 
     ctx.fillStyle = enemy ? '#ffc9fb' : colors.paint.w;
     ctx.fillRect(10, 1, 7, 1);
     ctx.fillRect(17, 2, 4, 1);
-    stamp(ctx, MINI_PALETTE, enemy ? 14 : 13, 3, EYE);
     stamp(ctx, MINI_PALETTE, enemy ? 4 : 5, 5, enemy ? SKULL : STAR);
     const out = surface(108, 52);
     out.imageSmoothingEnabled = false;
@@ -144,6 +133,8 @@ export function makeTankArt(
     const rim = light?.preset.id === 'day' ? '#e5ff83' : (light?.edgeColor ?? '#fff3ce');
     return {
         enemy,
+        faces: makeFaces(enemy),
+        scars: makeScars(enemy),
         sunX: light?.celestial.xFrac ?? 0.5,
         rimLeft: facets(turret, hull, rim, false),
         rimRight: facets(turret, hull, rim, true),
@@ -164,7 +155,7 @@ export function makeTankArt(
     };
 }
 
-type TArt = ReturnType<typeof makeTankArt>;
+export type TTankArt = ReturnType<typeof makeTankArt>;
 
 export function hullWidth(tankWidth: number) {
     return tankWidth * (tankWidth <= 39 ? 1.36 : 1.22);
@@ -241,7 +232,7 @@ function tread(ctx: CanvasRenderingContext2D, angle: number, enemy: boolean) {
     }
 }
 
-function hubs(ctx: CanvasRenderingContext2D, art: TArt, angle: number) {
+function hubs(ctx: CanvasRenderingContext2D, art: TTankArt, angle: number) {
     const positions = art.enemy ? RIGHT_HUBS : LEFT_HUBS;
     const d = art.enemy ? 0.116 : 0.1;
     for (const x of positions) {
@@ -335,14 +326,10 @@ export function paintPennant(
 export function paintTank(
     ctx: CanvasRenderingContext2D,
     tank: Readonly<Tank>,
-    art: TArt,
-    recoil: number,
-    hit: number,
-    illumination: number,
-    sleeve?: HTMLCanvasElement,
-    wind?: WindLayer,
-    flareX = 0,
+    art: TTankArt,
+    motion: Readonly<TankMotion>,
 ) {
+    const { recoil, hit, illumination, sleeve, wind, flareX, wear } = motion;
     const w = hullWidth(tank.tankWidth);
     const mini = tank.tankWidth <= 39;
     const sign = art.enemy ? -1 : 1;
@@ -359,7 +346,8 @@ export function paintTank(
     const turretHeight = mini ? 0.304 : 0.28;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'medium';
+    ctx.imageSmoothingQuality = mini ? 'low' : 'medium';
+    if (motion.lift) ctx.translate(0, -w * motion.lift);
     ctx.save();
     localAxes(ctx, tank);
     ctx.scale(w, w);
@@ -376,13 +364,25 @@ export function paintTank(
         ctx.globalAlpha = illumination * 0.85;
         ctx.drawImage(fire.base, -0.5, -0.294, 1, 0.304);
     }
+    if (wear) {
+        ctx.globalAlpha = 1;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(art.scars, 0, 21 * (wear - 1), 68, 21, -0.5, -0.291, 1, 0.3);
+    }
     ctx.restore();
 
+    if (motion.wrecked) {
+        // Ствол и мачта улетают вместе с башней. Ось отрыва совпадает
+        // с её реальным центром вращения, в том числе на склоне.
+        ctx.translate(tank.gunpointX + motion.turretX, tank.gunpointY + motion.turretY);
+        ctx.rotate(motion.spin);
+        ctx.translate(-tank.gunpointX, -tank.gunpointY);
+    }
     // Угол пушки задан в системе мира даже на крутом склоне.
     const length = WORLD_UNITS.gunpointWidth * tank.scale + muzzleExtension(tank.scale);
     ctx.save();
     ctx.translate(tank.gunpointX, tank.gunpointY);
-    ctx.rotate(tank.gunpointAngle);
+    ctx.rotate(tank.gunpointAngle - motion.salute);
     if (art.enemy) ctx.scale(1, -1);
     ctx.translate(-recoil * tank.scale * 6, 0);
     const thickness = w * (heavy ? 0.2 : mini ? 0.17 : 0.15);
@@ -419,7 +419,13 @@ export function paintTank(
     ctx.save();
     ctx.translate(art.enemy ? 0.183 : MAST_X, MAST_Y);
     if (tank.windFlagRotationRad !== null) {
-        paintPennant(ctx, tank, w, sway * 0.17 * Math.sin(elapsed * 9));
+        // Перед коронацией мачта складывается. У подбитой машины
+        // освободившееся гнездо пригодится для флажка реванша.
+        const mast = Math.min(1, Math.max(0, 1 - (motion.finale - 580) / 190));
+        if (mast) {
+            ctx.scale(1, mast);
+            paintPennant(ctx, tank, w, sway * 0.17 * Math.sin(elapsed * 9));
+        }
     } else {
         ctx.rotate((hit * 0.49 + recoil * 0.35) * sign + sway * 0.32 + beat * 0.065);
         ctx.drawImage(art.antenna, -0.045, -0.2, 0.09, 0.22);
@@ -440,6 +446,32 @@ export function paintTank(
         ctx.globalAlpha = illumination * 0.65;
         ctx.drawImage(mini ? art.litMini : art.lit, left, top, turretWidth, turretHeight);
     }
+    ctx.globalAlpha = 1;
+    paintFace(ctx, art.faces, motion.face, art.enemy, mini, left, top, turretWidth, turretHeight);
     ctx.restore();
+    ctx.restore();
+}
+
+/** Крупный план для рации. Берём ту же раскрашенную башню, включая
+ * командирский люк выбранного корпуса, и ту же маску века. */
+export function paintPortrait(
+    ctx: CanvasRenderingContext2D,
+    art: TTankArt,
+    face: TankMotion['face'],
+) {
+    ctx.save();
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.scale(ctx.canvas.width / 168, ctx.canvas.height / 108);
+    ctx.translate(82, 64);
+    ctx.rotate(face === 'joy' ? 0.13 : face === 'hurt' ? -0.13 : -0.05);
+    ctx.imageSmoothingEnabled = true;
+    const sign = art.enemy ? 1 : -1;
+    const left = art.enemy ? -79 : -95;
+    ctx.drawImage(art.antenna, 26 * sign - 11, -63, 23, 42);
+    ctx.drawImage(art.hull, -124, 32, 247, 76);
+    ctx.drawImage(art.turret, left, -40, 174, 80);
+    if (art.cupola) ctx.drawImage(art.cupola, -56, -52, 112, 23);
+    ctx.drawImage(art.barrel, art.enemy ? -113 : 58, -8, 64, 34);
+    paintFace(ctx, art.faces, face, art.enemy, true, left, -40, 174, 80);
     ctx.restore();
 }

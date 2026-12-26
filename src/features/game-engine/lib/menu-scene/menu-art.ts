@@ -1,5 +1,7 @@
 import { getTankSkinById, DEFAULT_TANK_SKIN_ID, type TTankSkinId } from '@/entities/tank-skins';
 import { Tank } from '../tank';
+import { TankMotion } from '../wow/tank-motion';
+import { lookout } from '../wow/tank-face';
 import { makeTankArt, paintTank, muzzleExtension } from '../wow/tank-art';
 import { WORLD_UNITS } from '../world-scale';
 import { halo } from '../wow/pixel-art';
@@ -18,6 +20,7 @@ export class MenuArt {
     private readonly battle;
     private readonly tanks = new Map<TTankSkinId, ReturnType<typeof makeTankArt>>();
     private readonly enemy;
+    private readonly motion = new TankMotion();
     private readonly eye = halo('#ff4216');
     private landscape!: MenuLandscape;
     private prop!: Tank;
@@ -191,14 +194,20 @@ export class MenuArt {
         ctx.scale(1, 1 + 0.012 * breath + 0.024 * pulse - 0.035 * recoil);
         tank.gunpointAngle = angle - tilt;
         tank.wheelRotation = swap * this.changeSide * 2.7;
-        paintTank(
-            ctx,
-            tank,
-            opponent ? this.enemy : this.skin(this.selection),
-            recoil,
-            hit,
-            Math.min(0.86, hit * 0.87 + recoil * 0.85 + pulse * 0.08),
-        );
+        const motion = this.motion;
+        motion.recoil = recoil;
+        motion.hit = hit;
+        motion.illumination = Math.min(0.86, hit * 0.87 + recoil * 0.85 + pulse * 0.08);
+        motion.face = this.reduced
+            ? 'watch'
+            : hit > 0
+              ? 'hurt'
+              : !this.crossing && attack && after >= 0 && after < 1250
+                ? 'joy'
+                : tension > 0.08 || swap > 0
+                  ? 'aim'
+                  : lookout(time / 1000, opponent, this.reduced);
+        paintTank(ctx, tank, opponent ? this.enemy : this.skin(this.selection), motion);
         const glare = Math.max(
             opponent === this.opponent ? tension : hit,
             opponent ? clamp01(1 - (time - this.selectedAt) / 650) : 0,

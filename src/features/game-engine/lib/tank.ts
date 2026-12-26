@@ -600,6 +600,18 @@ export class Tank {
     draw(ctx: CanvasRenderingContext2D, mousePos: TCoords | null, ground: Ground, paint = true) {
         if (paint) this.drawShadow(ctx, ground);
         this.recalcPosition(ctx, ground);
+        if (!paint && this.pose) {
+            // Сцена получает матрицу и координаты из pose. Ей не нужны
+            // второй Path2D и два синхронных замера DOM на каждом тике.
+            ctx.restore();
+            if (mousePos && this.isActive) {
+                this.gunpointAngle = Math.atan2(
+                    floor(mousePos.y) - this.gunpointY,
+                    floor(mousePos.x) - this.gunpointX,
+                );
+            }
+            return;
+        }
         const body = this.bodyRect();
         if (paint && this.tankBodyImg) {
             ctx.drawImage(this.tankBodyImg, body.x, body.y, body.width, body.height);

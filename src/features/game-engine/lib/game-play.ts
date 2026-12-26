@@ -1498,6 +1498,9 @@ export class GamePlay {
             // Сначала отыгрываем все очаги. Урон и статистика уже учтены,
             // а следующему стрелку не передаётся лишний ход.
             this.stop();
+            // Расчёт уже остановлен: сцена доигрывает вылет башни и корону.
+            if (this.scene?.finish.extend(this, this.lastFrameTs, (at) => this.presentScene(at)))
+                return;
             this.callbacks.onKnockout?.();
             return;
         }
