@@ -23,7 +23,12 @@ import type {
     TLocale,
     TWeapon,
 } from '@/shared/model';
-import { pickBotReply, resolveBotReplyCategory, type TBotReply } from '@/entities/bot-messages';
+import {
+    pickBotReply,
+    resolveBotReplyCategory,
+    type Rival,
+    type TBotReply,
+} from '@/entities/bot-messages';
 import {
     DEFAULT_TANK_SKIN_ID,
     getTankSkinById,
@@ -120,6 +125,7 @@ export type TGamePlayCallbacks = {
     onRisk?: (danger: boolean) => void;
     onBestShot?: (shot: TShotStrip) => void;
     onResult?: (result: TShotResult) => void;
+    rival?: Rival;
     getLocale?: () => TLocale;
     effectsEnabled?: () => boolean;
     /**
@@ -1340,6 +1346,8 @@ export class GamePlay {
         this.leftTank.setWindFlag(this.wind);
         this.callbacks.onWindInit?.(this.wind);
         this.activateMode('idle');
+        const opening = this.callbacks.rival?.greeting(this.callbacks.getLocale?.() ?? 'ru');
+        if (opening && !this.isPaused) this.transmit(opening);
     }
 
     /** Реакции сцены на события расчёта. Никаких записей в состояние модели. */
@@ -1772,6 +1780,15 @@ export class GamePlay {
                       text: teamGrumble(result.shot, this.simulation?.pilot, result.dealt)[locale],
                   }
                 : pickBotReply(category, this.random, locale);
+        // Сначала обычная выборка. Воспоминание не сдвигает случайные числа боя.
+        const answer =
+            result?.dealt && !shooterIsBot
+                ? this.callbacks.rival?.answer(result.weapon, locale)
+                : undefined;
+        this.transmit(answer ?? reply);
+    }
+
+    private transmit(reply: TBotReply) {
         this.callbacks.onBotReply(reply);
         if (this.wow)
             this.callbacks.onBattleEvent?.({

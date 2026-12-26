@@ -7,4 +7,5 @@ export enum EBotReplyCategory {
 export type TBotReply = {
     text: string;
     category: EBotReplyCategory;
+    opening?: true;
 };

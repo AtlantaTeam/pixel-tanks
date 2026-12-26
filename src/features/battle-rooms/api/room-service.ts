@@ -4,16 +4,14 @@ import {
     type TRoomSnapshot,
     type TCreateRoom,
 } from '@/entities/rooms';
-import { RoomChannel, Allowance } from '../model/room-channel';
-import { RoomError } from '../model/room-error';
+import { RoomChannel } from '../model/room-channel';
+import { reportRoomFailure, RoomError } from '../model/room-error';
+import { RoomLimits } from '../model/room-limits';
 import { RoomStore, seatKey } from './room-store';
 
 export class RoomService {
     private readonly channels = new Map<string, RoomChannel>();
-    private readonly creates = new Allowance(12, 3000);
-    private readonly moves = new Allowance(14, 150);
-    private readonly joins = new Allowance(120, 50);
-    private activePolls = 0;
+    private readonly limits = new RoomLimits();
 
     constructor(
         private readonly store: RoomStore,
@@ -25,13 +23,15 @@ export class RoomService {
         for (const [id, room] of this.channels) {
             if (now - room.lastUsed > 90_000) this.channels.delete(id);
         }
+        this.limits.sweep(now);
         this.store.sweep(now);
     }
 
-    create(input: TCreateRoom) {
+    create(input: TCreateRoom, source = '') {
         const now = this.time();
-        this.creates.take(now);
-        return this.store.create(input, now);
+        this.limits.source(source, now).creates.take(now);
+        this.limits.creates.take(now);
+        return this.store.create(input, now, source);
     }
 
     preview(id: string) {
@@ -49,8 +49,12 @@ export class RoomService {
         request: TRoomRequest,
         decide: TRoomDecision,
         signal: AbortSignal,
+        source = '',
     ): Promise<TRoomSnapshot | null | { grant: string }> {
         const now = this.time();
+        const network = this.limits.source(source, now);
+        if (request.type === 'join') network.joins.check(now);
+        if (request.type === 'watch') network.polls.take(now);
         let member = this.store.read(id, key, now);
         const channel = this.channels.get(id) ?? new RoomChannel();
         this.channels.set(id, channel);
@@ -67,19 +71,23 @@ export class RoomService {
             return { ...row, ...transient, cursor };
         };
         if (request.type === 'join') {
-            this.joins.take(now);
+            if (member.joined || member.seat !== null) channel.joins[member.seat ?? 2].take(now);
+            this.limits.joins.check(now);
+            let grant: string | undefined;
             if (!member.joined && member.seat === null) {
                 // Сначала убедимся, что браузер сохранил cookie. Потеря первого
                 // ответа не может навсегда занять место гостя.
                 if (!key || !channel.offered(key, now)) {
-                    const grant = seatKey();
-                    channel.offer(grant, now);
-                    return { grant };
+                    grant = seatKey();
+                    channel.offer(grant, now, source);
+                } else {
+                    member = this.store.join(id, key, now);
+                    channel.wake();
                 }
-                member = this.store.join(id, key, now);
-                channel.wake();
             }
-            return snapshot(member, now);
+            network.joins.take(now);
+            this.limits.joins.take(now);
+            return grant ? { grant } : snapshot(member, now);
         }
         const { seat } = member;
         if (request.type === 'watch') {
@@ -87,13 +95,8 @@ export class RoomService {
             if (seat !== null) channel.touch(seat, request.tab, request.presence, now);
             if (request.presence === 'away') return null;
             if (snapshot(member, now).cursor === request.cursor) {
-                if (this.activePolls >= (seat === null ? 160 : 256)) throw new RoomError(429);
-                this.activePolls++;
-                try {
-                    await channel.wait(signal, seat);
-                } finally {
-                    this.activePolls--;
-                }
+                const pool = seat === null ? 'viewers' : 'pilots';
+                await channel.wait(signal, seat, network[pool], this.limits[pool]);
             }
             if (signal.aborted) return null;
             const at = this.time();
@@ -106,9 +109,18 @@ export class RoomService {
             channel.react(seat, request.kind, now);
         } else {
             channel.turns[seat].take(now);
-            this.moves.take(now);
-            const changed = this.store.apply(id, key, request, decide, now);
-            if (changed) channel.wake(request.type === 'rematch');
+            network.attempts.take(now);
+            // Синхронный apply. До расчёта проверяем запас, только после коммита
+            // списываем ход. Отказы и повтор принятой команды остаются локальными.
+            const changed = this.store.apply(id, key, request, decide, now, () => {
+                network.moves.check(now);
+                this.limits.moves.check(now);
+            });
+            if (changed) {
+                network.moves.take(now);
+                this.limits.moves.take(now);
+                channel.wake(request.type === 'rematch');
+            }
         }
         return snapshot(this.store.read(id, key, this.time(), request.game), this.time());
     }
@@ -123,8 +135,8 @@ export function roomService() {
         const timer = setInterval(() => {
             try {
                 service.sweep();
-            } catch {
-                /* При занятости файла повторим в следующую минуту. */
+            } catch (error) {
+                reportRoomFailure('sweep', error);
             }
         }, 60_000);
         timer.unref();

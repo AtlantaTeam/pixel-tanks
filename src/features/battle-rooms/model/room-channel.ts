@@ -2,26 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { TRoomPresence, TRoomReaction, TRoomSignal } from '@/entities/rooms';
 import type { TPilot } from '@/shared/model';
 import { RoomError } from './room-error';
-
-export class Allowance {
-    private available: number;
-    private time = 0;
-    constructor(
-        private readonly capacity: number,
-        private readonly refillMs: number,
-    ) {
-        this.available = capacity;
-    }
-    take(now: number) {
-        this.available = Math.min(
-            this.capacity,
-            this.available + Math.max(0, now - this.time) / this.refillMs,
-        );
-        this.time = now;
-        if (this.available < 1) throw new RoomError(429);
-        this.available--;
-    }
-}
+import { Allowance, PollQueue } from './room-limits';
 
 type TTab = { at: number; state: TRoomPresence };
 const POLL_MS = 7000;
@@ -32,16 +13,13 @@ const VISIBLE_MS = 4500;
 /** В памяти только временные сигналы. Обрыв запроса и таймер освобождают
  * одно и то же место ожидания. После рестарта первый курсор всегда новый. */
 export class RoomChannel {
+    readonly joins = [new Allowance(10, 500), new Allowance(10, 500), new Allowance(24, 200)];
     readonly poll = [new Allowance(20, 220), new Allowance(20, 220), new Allowance(36, 100)];
     readonly turns = [new Allowance(5, 550), new Allowance(5, 550)];
     readonly reactions = [new Allowance(3, 1200), new Allowance(3, 1200)];
     private readonly tabs = [new Map<string, TTab>(), new Map<string, TTab>()];
-    private readonly waiting = [
-        new Set<() => void>(),
-        new Set<() => void>(),
-        new Set<() => void>(),
-    ];
-    private readonly offers = new Map<string, number>();
+    private readonly waiting = [new PollQueue(6), new PollQueue(6), new PollQueue(12)];
+    private readonly offers = new Map<string, { until: number; source: string }>();
     private readonly epoch = randomBytes(8).toString('hex');
     private revision = 0;
     private gesture?: { pilot: TPilot; at: number };
@@ -51,13 +29,23 @@ export class RoomChannel {
 
     /** Случайная строка клиента или cookie другой комнаты не превращаются
      * в право места. До подтверждения храним только временный отпечаток. */
-    offer(key: string, now: number) {
-        if (this.offers.size >= 16) this.offers.delete(this.offers.keys().next().value!);
-        this.offers.set(createHash('sha256').update(key).digest('hex'), now + 60_000);
+    offer(key: string, now: number, source: string) {
+        let issued = 0;
+        for (const [hash, offer] of this.offers) {
+            if (offer.until <= now) this.offers.delete(hash);
+            else if (offer.source === source) issued++;
+        }
+        // Новый запрос не отбирает билет у гостя, чей ответ ещё в пути.
+        if (issued >= 4 || this.offers.size >= 16) throw new RoomError(429);
+        this.offers.set(createHash('sha256').update(key).digest('hex'), {
+            until: now + 60_000,
+            source,
+        });
     }
 
     offered(key: string, now: number) {
-        return (this.offers.get(createHash('sha256').update(key).digest('hex')) ?? 0) > now;
+        const offer = this.offers.get(createHash('sha256').update(key).digest('hex'));
+        return !!offer && offer.until > now;
     }
 
     private status(index: TPilot, now: number) {
@@ -116,23 +104,25 @@ export class RoomChannel {
             this.five = false;
         }
         this.revision++;
-        for (const group of this.waiting) for (const resolve of group) resolve();
+        for (const group of this.waiting) group.wake();
     }
 
-    wait(signal: AbortSignal, seat: TPilot | null) {
-        // Зрители не могут занять места ожидания пилотов.
-        const group = this.waiting[seat ?? 2];
-        if (group.size >= (seat === null ? 12 : 6)) throw new RoomError(429);
+    wait(signal: AbortSignal, seat: TPilot | null, network: PollQueue, total: PollQueue) {
         if (signal.aborted) return Promise.resolve();
+        const group = this.waiting[seat ?? 2];
         return new Promise<void>((resolve) => {
             const done = () => {
                 clearTimeout(timer);
                 signal.removeEventListener('abort', done);
-                group.delete(done);
+                group.remove(done);
+                network.remove(done);
+                total.remove(done);
                 resolve();
             };
             const timer = setTimeout(done, POLL_MS);
             group.add(done);
+            network.add(done);
+            total.add(done);
             signal.addEventListener('abort', done, { once: true });
         });
     }

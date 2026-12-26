@@ -1,0 +1,22 @@
+/* До первого выстрела рация не привязана к месту взрыва. Оставляем свободными
+   башню на низком экране и конец линии прицеливания на широком. */
+.opening {
+    --radio-x: max(12px, 50% - 146px);
+    --radio-y: calc(var(--hud-height) + clamp(5px, 12dvh - 68px, 32px));
+    width: min(292px, 100% - 24px);
+    height: 66px;
+}
+
+@media (min-width: 760px) {
+    .opening {
+        --radio-x: min(100% - 308px, 50% + 408px);
+        --radio-y: calc(var(--hud-height) + 48px);
+    }
+}
+
+@media (max-height: 536px) and (min-width: 550px) {
+    .opening {
+        --radio-x: calc(100% - 304px);
+        --radio-y: calc(var(--hud-height) + 5px);
+    }
+}

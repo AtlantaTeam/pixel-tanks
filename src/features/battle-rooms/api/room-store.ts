@@ -21,6 +21,7 @@ type TDb = {
     close: () => void;
     prepare: (sql: string) => {
         get: (...values: TValue[]) => unknown;
+        all: (...values: TValue[]) => unknown[];
         run: (...values: TValue[]) => { changes: number };
     };
 };
@@ -34,9 +35,11 @@ type TRow = {
 type TLog = { snapshot: string; receipts: string; seq: number };
 type TMember = { seat: TPilot | null; joined: boolean; game: TRoomGame; previous?: TRoomGame };
 const DAY = 86_400_000;
+const INVITE_TTL = 3_600_000;
 export const ROOM_TTL = 7 * DAY;
 export const ROOM_MAX_AGE = 30 * DAY;
 const MAX_ROOMS = 5000;
+const MAX_PER_SOURCE = MAX_ROOMS / 4;
 const SAVED_GAMES = 8;
 const SCHEMA = readFileSync(
     join(process.cwd(), 'src/features/battle-rooms/api/001-rooms.sql'),
@@ -71,6 +74,10 @@ function databasePath(uri: string) {
 
 export class RoomStore {
     private readonly db: TDb;
+    // Учитываем и пары, чтобы автор не заполнил базу, заходя к себе гостем.
+    // Связь со случайным отпечатком сети живёт только до удаления или рестарта.
+    private readonly creators = new Map<string, string>();
+
     constructor(uri: string) {
         const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as {
             DatabaseSync: new (path: string) => TDb;
@@ -78,13 +85,23 @@ export class RoomStore {
         this.db = new DatabaseSync(databasePath(uri));
         this.db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000;');
         this.db.exec(SCHEMA);
+        // При первом открытии старой базы ограничиваем и прежние приглашения.
+        this.db
+            .prepare(
+                'UPDATE pt_rooms SET expires_ms=created_ms+? WHERE guest_hash IS NULL AND expires_ms>created_ms+?',
+            )
+            .run(INVITE_TTL, INVITE_TTL);
     }
 
     close() {
         this.db.close();
     }
     sweep(now: number) {
-        return this.db.prepare('DELETE FROM pt_rooms WHERE expires_ms<=?').run(now).changes;
+        const expired = this.db
+            .prepare('DELETE FROM pt_rooms WHERE expires_ms<=? RETURNING id')
+            .all(now) as { id: string }[];
+        for (const { id } of expired) this.creators.delete(id);
+        return expired.length;
     }
     private write<T>(fn: () => T): T {
         this.db.exec('BEGIN IMMEDIATE');
@@ -106,7 +123,16 @@ export class RoomStore {
             .run(id, game.no, JSON.stringify(game), '[]');
     }
 
-    create(input: TCreateRoom, now: number) {
+    create(input: TCreateRoom, now: number, source?: string) {
+        this.sweep(now);
+        if (source !== undefined) {
+            let count = 0;
+            for (const creator of this.creators.values()) {
+                if (creator !== source) continue;
+                count++;
+                if (count >= MAX_PER_SOURCE) throw new RoomError(429);
+            }
+        }
         const id = randomBytes(16).toString('base64url');
         const key = seatKey();
         const game = newGame(
@@ -120,20 +146,30 @@ export class RoomStore {
             1,
             now,
         );
-        return this.write(() => {
-            this.sweep(now);
+        const evicted = this.write(() => {
             const { count } = this.db.prepare('SELECT count(*) AS count FROM pt_rooms').get() as {
                 count: number;
             };
-            if (count >= MAX_ROOMS) throw new RoomError(429);
+            let oldest: { id: string } | undefined;
+            if (count >= MAX_ROOMS) {
+                oldest = this.db
+                    .prepare(
+                        'DELETE FROM pt_rooms WHERE id=(SELECT id FROM pt_rooms WHERE guest_hash IS NULL ORDER BY created_ms, rowid LIMIT 1) RETURNING id',
+                    )
+                    .get() as { id: string } | undefined;
+                if (!oldest) throw new RoomError(429);
+            }
             this.db
                 .prepare(
                     'INSERT INTO pt_rooms(id,host_hash,game_no,created_ms,expires_ms) VALUES(?,?,1,?,?)',
                 )
-                .run(id, digest(id + key), now, now + ROOM_TTL);
+                .run(id, digest(id + key), now, now + INVITE_TTL);
             this.insert(id, game);
-            return { id, key };
+            return oldest?.id;
         });
+        if (evicted) this.creators.delete(evicted);
+        if (source !== undefined) this.creators.set(id, source);
+        return { id, key };
     }
 
     private room(id: string, now: number) {
@@ -188,7 +224,14 @@ export class RoomStore {
         });
     }
 
-    apply(id: string, key: string, cmd: TRoomCommand, decide: TRoomDecision, now: number) {
+    apply(
+        id: string,
+        key: string,
+        cmd: TRoomCommand,
+        decide: TRoomDecision,
+        now: number,
+        checkBudget?: () => void,
+    ) {
         return this.write(() => {
             const row = this.room(id, now);
             const seat = owner(row, id, key);
@@ -204,6 +247,7 @@ export class RoomStore {
             const game: TRoomGame = JSON.parse(log.snapshot);
             const isRematch = cmd.type === 'rematch';
             if (isRematch ? !game.replay : game.turn !== seat) throw new RoomError(409);
+            checkBudget?.();
             const next = isRematch
                 ? newGame({ ...game.setup, first: otherPilot(game.setup.first) }, game.no + 1, now)
                 : decide(game, seat, cmd.move, now);

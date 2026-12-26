@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { usePrefersReducedMotion } from '@/shared/lib/animation';
 import { useI18n } from '@/shared/lib/i18n';
 import { BOT_NAME } from '@/shared/config';
 import { Icon } from '@/shared/ui';
 import { EBotReplyCategory, type TBotReply } from '../../t-bot-reply';
+import styles from './chat-bubble.module.css';
 
 const DEFAULT_DURATION_MS = 3000;
 /** Печать реплики (handoff «Чат-бабл бота»): ~35 мс/символ. */
@@ -28,6 +29,7 @@ const CATEGORY_COLOR: Record<EBotReplyCategory, string> = {
 
 type TChatBubbleProps = {
     reply: TBotReply;
+    portrait?: ReactNode;
     x: number;
     y: number;
     durationMs?: number;
@@ -90,7 +92,15 @@ function BubbleText({ text, durationMs }: { text: string; durationMs: number }) 
 
 /** В рации ширина известна. Открываем уже набранные моноширинные строки
  * с шагом голоса. React не перерисовывает сообщение на каждую букву во время взрыва. */
-function Transmission({ text, durationMs }: { text: string; durationMs: number }) {
+function Transmission({
+    text,
+    durationMs,
+    portrait,
+}: {
+    text: string;
+    durationMs: number;
+    portrait?: ReactNode;
+}) {
     const { t } = useI18n();
     const chars = 27;
     const center = text.lastIndexOf(' ', Math.ceil(text.length / 2));
@@ -110,7 +120,11 @@ function Transmission({ text, durationMs }: { text: string; durationMs: number }
     );
     return (
         <>
-            <canvas data-bot-portrait width={168} height={108} />
+            {portrait ? (
+                <span data-bot-portrait>{portrait}</span>
+            ) : (
+                <canvas data-bot-portrait width={168} height={108} />
+            )}
             <div>
                 <Icon name="skull" size={14} />
                 <span>{t({ ru: 'Терминатор', en: BOT_NAME })}</span>
@@ -129,6 +143,7 @@ function Transmission({ text, durationMs }: { text: string; durationMs: number }
  *  текста (высота растёт вверх, точка привязки не двигается). */
 export function ChatBubble({
     reply,
+    portrait,
     x,
     y,
     durationMs = DEFAULT_DURATION_MS,
@@ -159,6 +174,7 @@ export function ChatBubble({
             // Декоративный тизер над танком, не aria-live: скринридеру незачем
             // зачитывать реплику бота на каждый выстрел.
             aria-hidden="true"
+            data-on-air={reply.opening ? 'compact' : undefined}
             className={clsx(
                 'pointer-events-none absolute -translate-x-1/2 -translate-y-full',
                 'animate-bubble-pop motion-reduce:animate-none',
@@ -168,6 +184,7 @@ export function ChatBubble({
                 'sm:max-w-[260px] sm:px-3.5 sm:py-3',
                 'shadow-[var(--glow-enemy),0_0_0_1px_rgba(0,0,0,.9)]',
                 'transition-opacity duration-150 motion-reduce:transition-none',
+                reply.opening && styles.opening,
                 dimmed && 'opacity-0',
                 className,
             )}
@@ -180,7 +197,7 @@ export function ChatBubble({
             }
         >
             {radio ? (
-                <Transmission text={reply.text} durationMs={durationMs} />
+                <Transmission text={reply.text} durationMs={durationMs} portrait={portrait} />
             ) : (
                 <>
                     <div className="mb-1 flex items-center justify-center gap-1.5 text-enemy">

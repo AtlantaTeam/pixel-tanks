@@ -1,0 +1,35 @@
+import type { TDictionary } from '@/shared/lib/i18n';
+
+export const RIVAL = {
+    loose: {
+        ru: 'Третий раз подряд… Ой. Прицел сбился.',
+        en: 'Three in a row… Oops. Loose sight.',
+    },
+    wind: { ru: 'Между нами… Смотри на флаг.', en: 'Just between us… Watch the flag.' },
+    draw: { ru: 'Ничья? Я всю ночь пересчитывал.', en: 'A tie? I counted twice. All night.' },
+    drawAgain: { ru: 'Снова поровну — делим корону.', en: 'Another tie and we split the crown.' },
+    mine: { ru: 'Мне и единицы брони хватило.', en: 'One HP left. All I needed.' },
+    yours: { ru: 'У тебя осталась единица брони! Одна!', en: 'You had ONE hit point left. ONE!' },
+    dent: { ru: 'Опять ты. Башня ещё болит.', en: 'You again. My turret still aches.' },
+    cluster: { ru: 'Твою кассету до сих пор собираю.', en: 'Still picking out your cluster shot.' },
+    digger: { ru: 'Ту яму я назвал в твою честь.', en: 'I named that crater after you.' },
+    hit: { ru: 'Минус {damage}?! Я всё пересчитал.', en: '{damage} damage in one shot? Noted.' },
+    souvenir: {
+        ru: 'Вмятина на {damage}. Оставлю на память.',
+        en: '{damage} in one hit. I kept the dent.',
+    },
+    paint: { ru: 'Опять ты? Я даже краску не сменил.', en: 'Back already? Same paint job, see?' },
+    miss: { ru: 'Те воронки я уже закопал.', en: 'Just finished filling those craters.' },
+    fluke: { ru: 'Та победа — случайность. Повтори.', en: 'That win was a fluke. Do it again.' },
+    annoyed: { ru: 'Я за реваншем. Улыбку убери.', en: 'Wipe that grin off. Rematch.' },
+    close: { ru: 'В прошлый раз я… почти вспотел.', en: 'Last time I almost broke a sweat.' },
+    report: { ru: 'Я твой бой пересмотрел. По работе.', en: 'Watched your replay. For research.' },
+    saved: { ru: 'Твоё место не занимал. Садись.', en: 'Kept your spot warm. Hop in.' },
+    wait: { ru: 'А я и не ждал. Просто стоял тут.', en: 'Waiting for you? I just park here.' },
+    weld: { ru: 'Туда же?! Я только заварил!', en: 'Same shot?! I JUST fixed that!' },
+    repeat: { ru: 'Узнал почерк. Как в прошлый раз.', en: 'Same trick as last time. Classic.' },
+    lucky: { ru: 'Ветер тебе подыграл.', en: 'The wind likes you.' },
+    mad: { ru: 'Да сколько можно по башне?!', en: 'Would you lay off the turret?!' },
+    teach: { ru: 'А угол какой был? Друг спрашивает.', en: 'What angle was that? For a friend.' },
+    good: { ru: 'Красиво… Это я про небо.', en: 'Beautiful… I meant the sky.' },
+} satisfies TDictionary;

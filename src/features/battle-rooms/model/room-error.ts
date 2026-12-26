@@ -17,3 +17,14 @@ export function roomErrorStatus(error: unknown): number {
         ? error.status
         : 503;
 }
+
+/** Никаких текстов ошибок, параметров запроса, путей SQLite и идентификаторов. */
+export function reportRoomFailure(where: 'create' | 'live' | 'preview' | 'sweep', error: unknown) {
+    const status = roomErrorStatus(error);
+    if (status === 503) {
+        const code = error instanceof Error && 'code' in error ? error.code : undefined;
+        const reason = code === 'ERR_SQLITE_ERROR' ? 'SQLite' : 'внутренний сбой';
+        console.error('[rooms]', status, where, reason);
+    }
+    return status;
+}

@@ -2,12 +2,17 @@ import { createRef } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { vi } from 'vitest';
 import { EBotReplyCategory, type TBotReply } from '@/entities/bot-messages';
+import { encodeReplayV6 } from '@/entities/replays';
+import { getPlayerSettings, patchPlayerSettings } from '@/shared/lib/player-settings';
+import type { TGamePlayCallbacks, TGamePlayOptions } from '../../lib/game-play';
+import { BattleSimulation } from '../../model/battle-simulation';
+import { verifyBattle, battleChallenge } from '../../model/verify-battle';
 import { AIM_HINT_STORAGE_KEY } from '../../lib/aim-hint';
 import { useGameStore } from '../../model/game.store';
 import { GameCanvas, type TGameCanvasHandle } from './game-canvas';
 
 type TBotReplyCb = (reply: TBotReply) => void;
-type TCapturedCallbacks = {
+type TCapturedCallbacks = Pick<TGamePlayCallbacks, 'onBattleEvent' | 'rival'> & {
     onBotReply: TBotReplyCb;
     onWindInit?: (wind: number) => void;
     onTurnChange?: (turn: 'player' | 'enemy') => void;
@@ -26,7 +31,10 @@ type TCapturedCallbacks = {
 // Захватываем колбэки, которые GameCanvas передаёт в GamePlay, чтобы дёрнуть
 // onBotReply без полной симуляции боя. Позиция танка бота — фиксированная.
 const { captured, gameInstance, BOT_TANK, LEFT_TANK } = vi.hoisted(() => ({
-    captured: { current: null as TCapturedCallbacks | null },
+    captured: {
+        current: null as TCapturedCallbacks | null,
+        options: null as TGamePlayOptions | null,
+    },
     gameInstance: {
         current: null as {
             setBarrelReadoutVisible: ReturnType<typeof vi.fn>;
@@ -72,6 +80,7 @@ vi.mock('../../lib/game-play', () => ({
         });
         constructor(..._args: unknown[]) {
             captured.current = _args[2] as TCapturedCallbacks;
+            captured.options = _args[5] as TGamePlayOptions;
             gameInstance.current = this;
         }
         loadImages() {}
@@ -86,6 +95,80 @@ describe('GameCanvas', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('фора меняет только уровень обычного боя, реплей и сервер знают настоящий уровень', () => {
+        const preferred = getPlayerSettings().botLevel;
+        try {
+            patchPlayerSettings({ botLevel: 5 });
+            for (let i = 0; i < 3; i++) {
+                const game = render(<GameCanvas wow />);
+                act(() =>
+                    captured.current?.onBattleEvent?.({
+                        type: 'end',
+                        outcome: 'defeat',
+                        hp: { player: 0, enemy: 10 },
+                    }),
+                );
+                game.unmount();
+            }
+            for (const [mode, level] of [
+                [<GameCanvas key="classic" />, undefined],
+                [<GameCanvas key="day" wow seed="daily-2026-12-26" />, 1],
+                [<GameCanvas key="challenge" wow botLevel={5} />, 5],
+                [
+                    <GameCanvas
+                        key="team"
+                        wow
+                        versus={{ mode: 'team', first: 0, assist: [true, false] }}
+                    />,
+                    5,
+                ],
+                [
+                    <GameCanvas
+                        key="duel"
+                        wow
+                        versus={{ mode: 'duel', first: 1, assist: [true, false] }}
+                    />,
+                    1,
+                ],
+            ] as const) {
+                const game = render(mode);
+                expect(captured.current?.rival).toBeUndefined();
+                expect(captured.options?.rules?.botLevel).toBe(level);
+                game.unmount();
+            }
+
+            render(<GameCanvas wow seed="4196" />);
+            const rules = captured.options!.rules!;
+            expect(rules.botLevel).toBe(3);
+            expect(getPlayerSettings().botLevel).toBe(5);
+            const battle = new BattleSimulation(
+                {
+                    mode: 'standard',
+                    botLevel: rules.botLevel,
+                    seed: '4196',
+                    width: 390,
+                    height: 844,
+                    insets: { top: 114, bottom: 228 },
+                },
+                undefined,
+                rules,
+            );
+            for (const slot of battle.replay.arsenal.player.keys()) {
+                if (battle.stage === 'over') break;
+                expect(battle.play({ kind: 'fire', angle: -0.8, power: 7, slot })).toBe(true);
+                for (let tick = 0; tick < 5000 && !battle.ready && !battle.result; tick++)
+                    battle.step();
+            }
+            expect(battle.result).not.toBeNull();
+            const code = encodeReplayV6(battle.replay);
+            expect(verifyBattle(code)).toEqual(battle.result);
+            expect(battleChallenge(code)?.botLevel).toBe(3);
+        } finally {
+            patchPlayerSettings({ botLevel: preferred });
+            window.localStorage.removeItem('pixel-tanks.rival.v1');
+        }
     });
 
     it('не останавливает новую арену при переходе из завершённого реплея', () => {

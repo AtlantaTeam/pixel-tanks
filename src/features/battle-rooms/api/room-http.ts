@@ -1,5 +1,6 @@
 import { isRoomId, type TRoomDecision } from '@/entities/rooms';
-import { RoomError, roomErrorStatus } from '../model/room-error';
+import { reportRoomFailure, RoomError } from '../model/room-error';
+import { roomSource } from '../model/room-limits';
 import { CREATE_ROOM, ROOM_REQUEST } from '../model/room-schema';
 import { roomService, type RoomService } from './room-service';
 import { ROOM_MAX_AGE } from './room-store';
@@ -95,18 +96,18 @@ function readKey(request: Request, secure: boolean) {
     }
 }
 
-function failure(error: unknown) {
-    return response(roomErrorStatus(error));
-}
 export async function createRoom(request: Request, service?: RoomService) {
     try {
         const secure = secureOrigin(request);
         const input = CREATE_ROOM.safeParse(await body(request));
         if (!input.success) throw new RoomError(400);
-        const { id, key } = (service ?? roomService()).create(input.data);
+        const { id, key } = (service ?? roomService()).create(
+            input.data,
+            roomSource(request.headers),
+        );
         return grant(response(201, { id }), id, key, secure);
     } catch (error) {
-        return failure(error);
+        return response(reportRoomFailure('create', error));
     }
 }
 
@@ -127,12 +128,13 @@ export async function roomAction(
             parsed.data,
             decide,
             request.signal,
+            roomSource(request.headers),
         );
         if (snapshot && 'grant' in snapshot)
             return grant(response(202), id, snapshot.grant, secure);
         return snapshot ? response(200, snapshot) : response(204);
     } catch (error) {
-        return failure(error);
+        return response(reportRoomFailure('live', error));
     }
 }
 
@@ -141,7 +143,8 @@ export function roomPreview(id: string) {
     if (!isRoomId(id)) return null;
     try {
         return roomService().preview(id);
-    } catch {
+    } catch (error) {
+        reportRoomFailure('preview', error);
         return null;
     }
 }

@@ -32,8 +32,8 @@ import { useBattleAudio } from '../../lib/use-battle-audio';
 import { clampPower } from '../../lib/power';
 import { battleAtan2, battleSqrt } from '../../lib/battle-math';
 import { arenaProjection } from '../../lib/arena-insets';
-import { ChatBubble, type TBotReply } from '@/entities/bot-messages';
-import { getStoredTankSkinId, selectTankSkinForSeed } from '@/entities/tank-skins';
+import { ChatBubble, Rival, type TBotReply } from '@/entities/bot-messages';
+import { getStoredTankSkinId, selectTankSkinForSeed, TankEmblem } from '@/entities/tank-skins';
 import {
     projectBattleEvent,
     selectIsBotTurn,
@@ -257,15 +257,19 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
         // Размер бэкинг-стора canvas (dpr, resize) полностью на стороне GamePlay.fit().
         setBattleSeed(battleSeed);
         const daily = typeof battleSeed === 'string' && DAILY_SEED_PATTERN.test(battleSeed);
+        // Вызов задаёт уровень явно. У дня, пары, просмотра и классики
+        // собственные правила, они не читают и не пополняют память соперника.
+        const rival =
+            wow && !daily && !versus && !network && botLevel === undefined
+                ? new Rival(getPlayerSettings().botLevel)
+                : undefined;
         const rules = wow
             ? battleRules(
-                  versus
-                      ? versus.mode === 'team'
-                          ? 5
-                          : 1
-                      : daily
+                  versus?.mode === 'team'
+                      ? 5
+                      : versus || daily
                         ? 1
-                        : (botLevel ?? getPlayerSettings().botLevel),
+                        : (botLevel ?? rival?.level ?? 1),
               )
             : undefined;
         const allWeapons = rules ? dealBattleWeapons(rules) : dealWeapons();
@@ -274,13 +278,25 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
 
         const log = network?.read();
         const restore = log ? restoreMoves(log, Date.now()) : undefined;
+        let opening = false;
         const game = new GamePlay(
             canvasRef,
             allWeapons,
             {
+                rival,
                 // Попадание снимает урон оружия с HP того танка, в который попали
                 // (HP-модель, GDD §2.5): левый танк — игрок, правый — бот.
                 onBattleEvent: (event) => {
+                    rival?.remember(event);
+                    if (
+                        opening &&
+                        (event.type === 'shot' ||
+                            event.type === 'move' ||
+                            (event.type === 'aim' && event.active))
+                    ) {
+                        opening = false;
+                        setBotBubble(null);
+                    }
                     if (rules) {
                         projectBattleEvent(event, game.simulation);
                         if (event.type === 'turn' && event.pilot !== undefined)
@@ -335,6 +351,11 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 onBotReply: (reply) => {
                     const bot = game.rightTank;
                     if (!bot) return;
+                    opening = !!reply.opening;
+                    if (opening) {
+                        setBotBubble({ reply, x: 0, y: 0 });
+                        return;
+                    }
                     // Bubble всегда над танком бота (справа). Эмитится не на каждый
                     // выстрел: свой промах/самострел бот молчит (см. game-play.emitBotReply).
                     // Клэмп по зоне жеста (handoff: бабл «не заходит в полосы HUD») —
@@ -793,6 +814,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             )}
             {botBubble && (
                 <ChatBubble
+                    key={botBubble.reply.opening ? 'opening' : 'shot'}
+                    portrait={botBubble.reply.opening ? <TankEmblem enemy /> : undefined}
                     reply={botBubble.reply}
                     className={wow ? 'battle-reply armor-plate' : undefined}
                     x={botBubble.x}
