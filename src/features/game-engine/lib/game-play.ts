@@ -21,7 +21,7 @@ import { loadSandImage } from './game-assets';
 import { Ground } from './ground';
 import { Tank } from './tank';
 import { TANK_SHADOW_COLOR } from './tank-shadow';
-import { scoreImpact, scoreShot } from './battle-music';
+import { scoreImpact, scoreMove, scoreShot, scoreSlopes } from './battle-music';
 import { Bullet } from './bullet';
 import { generateWind } from './wind';
 import { BULLET_GRAVITY, fillTrajectoryPreview, TRAJECTORY_PREVIEW_POINTS } from './bullet-physics';
@@ -449,6 +449,7 @@ export class GamePlay {
         this.activateMode('move');
         const [activeTank] = this.getActiveAndTargetTanks(this.leftTank, this.rightTank);
         activeTank.dx = delta;
+        scoreMove(activeTank, delta, this.callbacks.onBattleEvent);
         this.callbacks.onMovesChange(-1);
     };
 
@@ -1023,6 +1024,7 @@ export class GamePlay {
 
         this.isAngleMode = false;
         if (this.isMoveMode && !this.leftTank.dx) {
+            scoreMove(this.leftTank, 0, this.callbacks.onBattleEvent);
             this.isMoveMode = false;
         }
         if (
@@ -1325,6 +1327,7 @@ export class GamePlay {
             // Смена очага кластера: частицы и тряска нового очага + один
             // принудительный fullRedraw, иначе круг предыдущего очага останется грязью.
             if (this.bullet.consumeFocusAdvanced()) {
+                scoreImpact(this.bullet, this.callbacks.onBattleEvent);
                 this.scene?.shots.impact(this.bullet, this.lastFrameTs);
                 this.emitFocusBurst();
                 this.fullRedraw();
@@ -1347,6 +1350,7 @@ export class GamePlay {
         }
         this.bullet = undefined;
         this.callbacks.onShotEnd?.();
+        scoreSlopes(this);
         // Выстрел завершён — считаем его для таймера смены ветра бури (#547) и, если
         // подошёл момент, меняем ветер. До передачи хода: следующий стрелок целится
         // уже с новым ветром, а HUD показывает смену на своём ходе.
@@ -1402,7 +1406,7 @@ export class GamePlay {
         this.emitBotReply();
 
         if (this.bullet.isTankHit && this.bullet.hittedTank) {
-            void this.audio.playSfx('hit');
+            if (!this.wow) void this.audio.playSfx('hit');
             this.bullet.hittedTank.jumpOnHit(
                 this.bullet.power,
                 this.bullet.gravity,
@@ -1416,7 +1420,7 @@ export class GamePlay {
                 y: this.bullet.explosionCenterY,
             });
         } else {
-            void this.audio.playSfx('miss');
+            if (!this.wow) void this.audio.playSfx('miss');
         }
     }
 
@@ -1555,7 +1559,7 @@ export class GamePlay {
         );
         this.scene?.shots.fire(activeTank, this.bullet, this.lastFrameTs);
         if (!this.fixedLogicalSize) scoreShot(this, activeTank, ground);
-        void this.audio.playSfx('fire');
+        if (!this.wow) void this.audio.playSfx('fire');
         activeTank.fire(weaponType);
     };
 

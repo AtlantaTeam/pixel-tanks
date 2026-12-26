@@ -1,5 +1,6 @@
 import { musicLocale, sharedSound, type TMusicSettingsPort } from './music-settings';
 import { AUDIO_TEXT, type TMusicMessage } from './audio.messages';
+import { WorldSound } from './world-sound';
 import { prepareRise } from './music-fx';
 import { createStore } from 'zustand/vanilla';
 import { beatPhase, nextBeat, type TBeatGrid } from './music-clock';
@@ -71,6 +72,7 @@ function stream(url: string, cue: number, signal: AbortSignal) {
 
 /** Сессия живёт столько же, сколько AudioContext. Никаких ссылок на React или Canvas. */
 export class MusicSet {
+    readonly world = new WorldSound();
     readonly panel = createStore<TPanel>(() => ({
         settings: DEFAULT_SETTINGS,
         locale: 'ru',
@@ -177,6 +179,7 @@ export class MusicSet {
     }
 
     disconnect() {
+        this.world.disconnect();
         clearInterval(this.timer);
         this.loading?.abort();
         this.deck?.stop(this.bus?.context.currentTime ?? 0);
@@ -223,6 +226,7 @@ export class MusicSet {
 
     locate(scene: TScene) {
         const before = this.panel.getState().scene;
+        if (!this.kids) this.world.enter(scene);
         this.panel.setState({ scene, paused: false });
         this.aiming = false;
         // Повторный бой после срыва плёнки начинает фразу в нормальном темпе.
@@ -239,6 +243,7 @@ export class MusicSet {
         if (this.kids === kids) return;
         this.kids = kids;
         if (kids) {
+            this.world.leave();
             this.loading?.abort();
             if (this.deck) {
                 const now = this.deck.channel.context.currentTime;
@@ -248,7 +253,10 @@ export class MusicSet {
                 this.outgoing = undefined;
             }
             this.panel.setState({ playing: undefined });
-        } else void this.sync();
+        } else {
+            this.world.enter(this.panel.getState().scene);
+            void this.sync();
+        }
     }
 
     pause(paused: boolean) {

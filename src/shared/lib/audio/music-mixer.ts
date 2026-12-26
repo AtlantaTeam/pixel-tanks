@@ -30,6 +30,7 @@ export class MusicMixer implements TBeatGrid {
     private readonly parts: GainNode[];
     private readonly sources: AudioBufferSourceNode[];
     private nextBar = 0;
+    private modernBattle = false;
     private previous?: TMix;
     private mode: TMusicEvent['type'] | 'free' = 'free';
     private endRise?: (at: number) => void;
@@ -78,7 +79,9 @@ export class MusicMixer implements TBeatGrid {
         }
     }
 
-    scene({ place, low, outcome }: TScene, now: number) {
+    scene({ place, classic, low, outcome }: TScene, now: number) {
+        this.modernBattle = place === 'battle' && !classic;
+        glide(this.output.gain, 1, now, 0.01);
         const at = nextBeat(this, now);
         this.endRise?.(now);
         this.endRise = undefined;
@@ -107,6 +110,7 @@ export class MusicMixer implements TBeatGrid {
         }
         if (event.type === 'aim' && this.mode === 'aim') return;
         if (event.type === 'land' && this.mode !== 'shot') return;
+        if (this.mode === 'shot' && this.modernBattle) glide(this.output.gain, 1, now, 0.004);
         this.mode = event.type;
         this.nextBar = Infinity;
         this.endRise?.(now);
@@ -121,6 +125,10 @@ export class MusicMixer implements TBeatGrid {
             case 'shot':
                 this.mix(AIR, now, Math.min(0.13, event.seconds / 6));
                 this.endRise = rise(this.output, now, event.seconds);
+                if (this.modernBattle && event.seconds > 0.26) {
+                    glide(this.output.gain, 0, now + event.seconds - 0.106, 0.006);
+                    glide(this.output.gain, 1, now + event.seconds + 3, 0.16);
+                }
                 break;
             case 'impact':
                 this.mix(AIR, now, 0.006);

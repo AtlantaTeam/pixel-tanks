@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { QueryProvider } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
-import { MusicPlayer } from '@/features/music-player';
+import { MusicSession } from '@/features/music-player';
 import { AudioUnlock } from '@/shared/lib/audio';
 import '../globals.css';
 
@@ -67,7 +67,7 @@ export default function FrontendLayout({
                 <QueryProvider>
                     <AudioUnlock />
                     <Suspense fallback={null}>
-                        <MusicPlayer />
+                        <MusicSession />
                     </Suspense>
                     {children}
                     {music}

@@ -93,6 +93,7 @@ export class AudioEngine {
         this.musicGain = musicGain;
         this.sfxGain = sfxGain;
         this.applyLevels();
+        this.site?.world.connect(sfxGain);
         return ctx;
     }
 
@@ -123,6 +124,7 @@ export class AudioEngine {
         const { settings, paused } = site.panel.getState();
         const silent = this.muted || this.hidden || paused;
         site.silence(silent || !settings.musicOn || !settings.volume);
+        site.world.setEnabled(!silent && settings.fxOn && settings.volume > 0);
         if (!this.ctx || !this.masterGain || !this.sfxGain || !this.musicGain) return;
         const now = this.ctx.currentTime;
         glide(this.masterGain.gain, silent ? 0 : settings.volume, now, 0.003);

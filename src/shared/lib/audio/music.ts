@@ -37,6 +37,8 @@ export type TScene = {
     place: TMusicPlace;
     classic: boolean;
     sky: TSky;
+    weather?: 'clear' | 'rain' | 'snow' | 'sandstorm';
+    maxWind?: number;
     low: boolean;
     outcome?: 'victory' | 'defeat' | 'draw';
 };

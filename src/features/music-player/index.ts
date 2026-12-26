@@ -1,1 +1,1 @@
-export { MusicPlayer, MusicScreen, PauseSound } from './ui/music-player/music-player';
+export { MusicSession, MusicPlayer, MusicScreen, PauseSound } from './ui/music-player/music-player';

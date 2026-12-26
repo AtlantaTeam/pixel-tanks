@@ -1,8 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { it, expect, vi } from 'vitest';
+import { it, expect } from 'vitest';
 import { MainPage } from './main-page';
-
-vi.mock('@/shared/lib/audio', () => ({ SceneMusic: () => null, SoundPrompt: () => null }));
 
 it('предлагает отдельный вход для малышей и сохраняет обычный бой', () => {
     render(<MainPage />);

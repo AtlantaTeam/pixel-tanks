@@ -61,7 +61,7 @@ function Volume() {
                 step="1"
                 value={Math.round(settings.volume * 100)}
                 aria-label={t(TEXT.volume)}
-                className="h-11 w-16 cursor-pointer accent-primary lg:w-24"
+                className="h-11 w-16 cursor-pointer accent-primary @min-[320px]:w-24"
                 onChange={(event) =>
                     musicSet.configure({ volume: event.currentTarget.valueAsNumber / 100 })
                 }
@@ -386,13 +386,9 @@ export function PauseSound() {
     );
 }
 
-export function MusicPlayer() {
-    const { t, locale } = useMusicI18n();
+export function MusicSession() {
     const path = usePathname();
     const kids = useSearchParams().get('mode') === 'kids' && path === '/game';
-    const record = useRecord();
-    const { settings, paused, error } = useStore(musicSet.panel);
-    const { isMuted } = useMuteState();
     useEffect(() => {
         const engine = getAudioEngine();
         const visibility = () => engine.setHidden(document.hidden);
@@ -417,45 +413,77 @@ export function MusicPlayer() {
         const place = path.startsWith('/workshop/') ? 'workshop' : (PLACES[path] ?? 'menu');
         if (musicSet.panel.getState().scene.place !== place) musicSet.locate({ ...HOME, place });
     }, [path, kids]);
-    if (kids || path === '/music') return null;
+    if (kids || path === '/music' || path === '/game' || path === '/') return null;
+    return (
+        <div
+            className={clsx(
+                'w-[min(22rem,calc(100vw-2rem))]',
+                path.startsWith('/replay/') ? 'fixed top-3 right-3 z-30' : 'mx-auto my-3',
+            )}
+        >
+            <MusicPlayer />
+        </div>
+    );
+}
+
+/** Ширина зависит от свободного места в конкретном ряду HUD. */
+export function MusicPlayer({ compact = false }: { compact?: boolean }) {
+    const { t, locale } = useMusicI18n();
+    const record = useRecord();
+    const { settings, paused, error } = useStore(musicSet.panel);
+    const { isMuted } = useMuteState();
     return (
         <aside
             lang={locale}
             aria-label={t(TEXT.panel)}
+            title={`${record.author} · ${record.title}`}
             onKeyDown={(event) => event.stopPropagation()}
             className={clsx(
-                'font-ui fixed z-30 flex max-w-[calc(100vw-1.25rem)] items-center border-2 border-border-strong bg-surface/95 pl-3 text-text shadow-[var(--shadow-drop)]',
-                path === '/game'
-                    ? 'right-2.5 top-[calc(176px+env(safe-area-inset-top))] w-72 md:max-lg:w-[232px] md:top-[calc(132px+env(safe-area-inset-top))] xl:top-[calc(104px+env(safe-area-inset-top))]'
-                    : path.startsWith('/replay/')
-                      ? 'top-3 right-3 w-80'
-                      : 'bottom-[calc(12px+env(safe-area-inset-bottom))] left-1/2 w-80 -translate-x-1/2 sm:right-4 sm:left-auto sm:translate-x-0',
+                '@container font-ui flex items-center border-2 border-border-strong bg-surface text-text',
+                compact
+                    ? 'h-11 min-w-11 max-w-[272px] flex-1'
+                    : 'w-[min(22rem,100%,calc(100vw-2rem))]',
             )}
         >
             <span className="sr-only" aria-live="polite">
                 {record.author} · {record.title}
             </span>
             <MusicButton>
-                <span className="block truncate text-[10px] text-primary">
-                    {error
-                        ? t(TEXT.error)
-                        : paused
-                          ? t(TEXT.pause)
-                          : !settings.musicOn || isMuted
-                            ? t(TEXT.muted)
-                            : record.author}
+                <span className="flex items-center justify-center gap-2 px-1 @min-[130px]:justify-start @min-[130px]:px-2">
+                    <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-4 shrink-0 fill-primary @min-[64px]:hidden @min-[130px]:block"
+                    >
+                        <path d="M1 6h2v5H1zM5 2h2v12H5zM9 5h2v7H9zM13 4h2v9h-2z" />
+                    </svg>
+                    <span className="hidden min-w-0 @min-[64px]:block">
+                        <span className="block truncate text-[10px] text-primary">
+                            {error
+                                ? t(TEXT.error)
+                                : paused
+                                  ? t(TEXT.pause)
+                                  : !settings.musicOn || isMuted
+                                    ? t(TEXT.muted)
+                                    : record.author}
+                        </span>
+                        <span className="block truncate text-[11px] font-bold @min-[280px]:text-xs">
+                            {record.title}
+                        </span>
+                    </span>
                 </span>
-                <span className="block truncate text-xs font-bold">{record.title}</span>
             </MusicButton>
             <button
                 type="button"
-                className="grid size-11 shrink-0 cursor-pointer place-items-center hover:text-primary"
+                className="hidden size-11 shrink-0 cursor-pointer place-items-center hover:text-primary @min-[174px]:grid"
                 aria-label={t(TEXT.next)}
                 onClick={() => musicSet.next()}
             >
                 <Icon name="arrow-r" size={16} />
             </button>
-            <Volume />
+            <div className="hidden items-center @min-[252px]:flex">
+                <Volume />
+            </div>
         </aside>
     );
 }

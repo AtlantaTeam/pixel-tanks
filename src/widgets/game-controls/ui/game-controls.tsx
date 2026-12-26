@@ -1,7 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import {
     formatAngle,
     selectShowGestureHint,
@@ -29,6 +29,7 @@ function weaponIcon(kind: EWeaponKind): TIconName {
 }
 
 type TGameControlsProps = {
+    music?: ReactNode;
     /** Манёвр и выстрел живут на инстансе движка внутри `GameCanvas` (см.
      *  `TGameCanvasHandle`), не в сторе — `views/game-page` создаёт общий ref и
      *  прокидывает его canvas'у и палубе. */
@@ -158,7 +159,7 @@ function stepWeapon(weapons: TWeapon[], current: TWeapon, direction: 1 | -1): TW
  * (≥1280) единой полосой с клавиатурной подсказкой. Манёвр/выстрел дёргают
  * движок через `gameApiRef` (см. `TGameCanvasHandle`) — сам стор их не хранит.
  */
-export function GameControls({ gameApiRef }: TGameControlsProps) {
+export function GameControls({ gameApiRef, music }: TGameControlsProps) {
     const weapons = useGameStore((s) => s.weapons);
     const selectedWeapon = useGameStore((s) => s.selectedWeapon);
     const selectWeapon = useGameStore((s) => s.selectWeapon);
@@ -269,6 +270,7 @@ export function GameControls({ gameApiRef }: TGameControlsProps) {
                         onNext={() => cycleWeapon(1)}
                     />
                 </div>
+                {music}
                 <div className="flex w-[340px] shrink-0 items-stretch gap-2">
                     <ManeuverButton direction="left" disabled={!canManeuver} onClick={moveLeft} />
                     <ManeuverButton direction="right" disabled={!canManeuver} onClick={moveRight} />
@@ -287,7 +289,7 @@ export function GameControls({ gameApiRef }: TGameControlsProps) {
                 data-testid="game-deck-desktop"
                 className="pointer-events-auto hidden border-t-[length:var(--border-w)] border-border bg-panel px-[18px] py-3 xl:flex xl:h-[124px] xl:flex-col xl:items-center xl:justify-center xl:gap-2"
             >
-                <div className="flex w-full max-w-[1280px] items-center justify-center gap-[18px]">
+                <div className="relative flex w-full max-w-[1280px] items-center justify-center gap-[18px]">
                     <div className="w-[300px] shrink-0">
                         <WeaponSelector
                             weapons={weaponSlots}
@@ -306,6 +308,7 @@ export function GameControls({ gameApiRef }: TGameControlsProps) {
                         onClick={fire}
                         className="min-w-[200px] flex-none"
                     />
+                    {music && <div className="absolute right-0 flex w-[264px]">{music}</div>}
                 </div>
                 <KeyboardSchemeHint />
             </div>
