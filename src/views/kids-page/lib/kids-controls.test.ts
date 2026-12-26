@@ -79,6 +79,28 @@ describe('Выход для взрослого', () => {
         expect(exit).not.toHaveBeenCalled();
     });
 
+    it('всю видимую кнопку можно удерживать, но короткие касания на ней не складываются', () => {
+        cleanup();
+        const menu = document.createElement('button');
+        menu.getBoundingClientRect = () => new DOMRect(8, 8, 185, 44);
+        cleanup = attachKidsControls(el, tap, exit, undefined, menu);
+        for (let i = 0; i < 5; i++) {
+            menu.dispatchEvent(contact('pointerdown', 1, 144, 36));
+            vi.advanceTimersByTime(810);
+            window.dispatchEvent(contact('pointerup', 1, 144, 36));
+        }
+        expect(exit).not.toHaveBeenCalled();
+        menu.dispatchEvent(contact('pointerdown', 1, 144, 36));
+        el.dispatchEvent(contact('pointerdown', 2, 195, 400));
+        vi.advanceTimersByTime(HOLD_MS);
+        expect(exit).not.toHaveBeenCalled();
+        window.dispatchEvent(contact('pointerup', 1));
+        window.dispatchEvent(contact('pointerup', 2));
+        menu.dispatchEvent(contact('pointerdown', 1, 144, 36));
+        vi.advanceTimersByTime(HOLD_MS);
+        expect(exit).toHaveBeenCalledOnce();
+    });
+
     it.each(['resize', 'blur'])('на событии %s отменяет таймер', (event) => {
         el.dispatchEvent(contact('pointerdown'));
         window.dispatchEvent(new Event(event));

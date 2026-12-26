@@ -27,3 +27,14 @@ export { Skeleton } from './skeleton';
 export { EmptyState } from './empty-state';
 export { ErrorBanner } from './error-banner';
 export { Spinner } from './spinner';
+export {
+    ArmorButton,
+    armorButtonClass,
+    ArmorList,
+    ArmorLoader,
+    ArmorSelect,
+    ArmorSlider,
+    ArmorSwitch,
+    ArmorWindow,
+} from './armor/armor';
+export { ArmorDialog } from './armor/armor-dialog';

@@ -105,3 +105,22 @@ export function useMuteState() {
         toggle,
     };
 }
+
+/** До первого жеста нет звука даже при положительной громкости профиля. */
+export function useSoundButton() {
+    const { isMuted, setMuted } = useMuteState();
+    const connected = useSyncExternalStore(
+        musicSet.panel.subscribe,
+        () => {
+            const { connected, scene } = musicSet.panel.getState();
+            return connected || scene.classic;
+        },
+        () => false,
+    );
+    const enabled = connected && !isMuted;
+    function press() {
+        if (isMuted || enabled) setMuted(enabled);
+        if (!enabled) void getAudioEngine().resume();
+    }
+    return { enabled, press };
+}

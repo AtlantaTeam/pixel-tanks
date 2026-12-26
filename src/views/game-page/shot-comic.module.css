@@ -1,0 +1,137 @@
+.strip {
+    min-width: 0;
+}
+.strip button:global(.shot-comic) {
+    position: relative;
+    margin-bottom: 0;
+    cursor: zoom-in;
+}
+.links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(16px, 4vw, 25px);
+    margin-block: 3px 6px;
+}
+.links button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    font: 750 clamp(11px, 3vw, 13px)/1.16 var(--armor-font);
+    cursor: pointer;
+    color: var(--armor-gold);
+}
+.links button:hover {
+    color: var(--armor-light);
+}
+.reader:global(.armor-dialog) {
+    width: min(1250px, 96vw);
+    text-align: center;
+}
+.reader :global(.armor-body) {
+    display: grid;
+    gap: 18px;
+}
+.sheet {
+    display: grid;
+    place-items: center;
+    background:
+        repeating-linear-gradient(45deg, transparent 0 10px, #0002 10px 20px), var(--armor-well);
+    box-shadow: var(--armor-recess);
+    overflow: hidden;
+}
+.sheet canvas {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: calc(100dvh - 256px);
+    image-rendering: pixelated;
+    touch-action: none;
+}
+.sheet canvas:not([data-panel='-1']) {
+    width: min(100%, (100dvh - 256px) * 1.2);
+    border: 3px solid var(--armor-ink);
+}
+.footer,
+.pages {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.footer .pages button {
+    font-size: 14px;
+}
+.reader.reader .footer :global(.armor-fire) {
+    margin: 0;
+    width: auto;
+    padding: 9px 16px;
+    min-height: 49px;
+    font-size: 18px;
+}
+@media (max-width: 690px) and (min-height: 521px) {
+    .footer {
+        flex-direction: column;
+        gap: 14px;
+    }
+    .reader.reader .footer :global(.armor-fire),
+    .pages {
+        width: 100%;
+    }
+    .pages {
+        gap: 5px;
+    }
+    .footer .pages button {
+        font-size: 12px;
+    }
+    .footer .pages button:first-child {
+        flex: 1;
+    }
+    .reader :global(.armor-body) {
+        padding: 12px 8px 18px;
+    }
+}
+@media (max-height: 520px) {
+    .reader :global(.armor-heading) {
+        padding: 4px 14px;
+    }
+    .reader :global(.armor-heading h2) {
+        font-size: 21px;
+    }
+    .reader :global(.armor-body) {
+        padding: 6px 12px 12px;
+        gap: 6px;
+    }
+    .sheet canvas {
+        max-height: calc(100dvh - 171px);
+    }
+    .sheet canvas:not([data-panel='-1']) {
+        width: min(100%, (100dvh - 171px) * 1.2);
+    }
+    .reader.reader .footer :global(.armor-fire) {
+        font-size: 14px;
+        min-height: 44px;
+    }
+    .pages {
+        gap: 4px;
+    }
+    .footer .pages button {
+        font-size: 12px;
+    }
+    .footer {
+        flex-wrap: wrap;
+    }
+}
+
+.reader.reader :global(.armor-heading h2.armor-title) {
+    margin: 0 auto 0 0;
+    font-size: clamp(18px, 5.6vw, 34px);
+}
+@media (max-height: 520px) {
+    .reader.reader :global(.armor-heading h2.armor-title) {
+        font-size: 20px;
+    }
+}

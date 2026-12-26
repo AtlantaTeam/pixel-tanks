@@ -23,3 +23,4 @@ export {
     type TTankSkinImages,
 } from './lib/tank-skin-image-cache';
 export { TankSkinPreview } from './ui/tank-skin-preview';
+export { TankEmblem } from './ui/tank-emblem/tank-emblem';

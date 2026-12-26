@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useI18n } from '@/shared/lib/i18n';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
-import { PILOTS, PilotTank, useGameStore, type TBattleResult } from '@/features/game-engine';
-import styles from './paired.module.css';
+import { PILOTS, useGameStore, type TBattleResult } from '@/features/game-engine';
 import { otherPilot, type TVersus, type TWorld } from '@/shared/model';
+import { ReplayDesk, type TPlayShot } from './replay-desk';
 import { MusicPlayer } from '@/features/music-player';
 import { BOT_NAME } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
@@ -23,7 +23,13 @@ export function ReplayHud({
     wow,
     versus,
     world,
+    seed,
+    shot,
+    reply,
 }: {
+    seed?: number | string;
+    shot?: TPlayShot;
+    reply?: string;
     versus?: TVersus;
     world?: TWorld;
     verified?: TBattleResult | null;
@@ -36,7 +42,6 @@ export function ReplayHud({
     const playerHp = useGameStore((s) => s.hp.player);
     const enemyHp = useGameStore((s) => s.hp.enemy);
     const isGameOver = useGameStore((s) => s.isGameOver);
-    const pilot = useGameStore((s) => s.pilot);
     const duel = versus?.mode === 'duel';
     const first = versus?.first ?? 0;
     const left = duel ? t(PILOTS[first].name) : versus ? t(TEXT.crew) : t(TEXT.player);
@@ -47,59 +52,30 @@ export function ReplayHud({
     const displayedPlayerHp = Math.round(useAnimatedValue(playerHp));
     const displayedEnemyHp = Math.round(useAnimatedValue(enemyHp));
 
-    if (versus) {
-        const second = otherPilot(first);
-        const target =
-            '/game?mode=' +
-            versus.mode +
-            '&assist=' +
-            versus.assist.map(Number).join('') +
-            worldQuery;
+    const href = versus
+        ? '/game?mode=' + versus.mode + '&assist=' + versus.assist.map(Number).join('') + worldQuery
+        : challenge
+          ? '/game?look=wow&challenge=' + challenge
+          : wow
+            ? '/game?look=wow' + worldQuery
+            : '/game?look=classic';
+    if (wow)
         return (
-            <div className={'armor-plate ' + styles.bar}>
-                <i className="armor-studs" aria-hidden />
-                <div className={styles.label} role="status">
-                    {t(isGameOver ? TEXT.over : TEXT.replay)}
-                    {!isGameOver && pilot !== undefined && (
-                        <b style={{ color: PILOTS[pilot].color }}>{t(PILOTS[pilot].name)}</b>
-                    )}
-                </div>
-                <div className={styles.score}>
-                    <PilotTank pilot={duel ? first : (pilot ?? first)} />
-                    <b>{left}</b>
-                    <strong className="text-hud" style={{ color: PILOTS[first].color }}>
-                        {displayedPlayerHp}
-                    </strong>
-                    <i>·</i>
-                    <strong
-                        className="text-hud"
-                        style={{ color: duel ? PILOTS[second].color : 'var(--armor-purple)' }}
-                    >
-                        {displayedEnemyHp}
-                    </strong>
-                    <b>{right}</b>
-                    {duel ? <PilotTank pilot={second} mirror /> : <Icon name="skull" size={24} />}
-                </div>
-                {onToggle && (
-                    <>
-                        <div className={styles.audio}>
-                            <MusicPlayer compact />
-                        </div>
-                        <button className="armor-key" type="button" onClick={onToggle}>
-                            <Icon
-                                name={isGameOver ? 'replay' : paused ? 'play' : 'pause'}
-                                size={16}
-                            />
-                            {t(isGameOver ? TEXT.restart : paused ? TEXT.resume : TEXT.pause)}
-                        </button>
-                    </>
-                )}
-                <Link href={target} prefetch={false} className="armor-fire">
-                    {t(TEXT.pair)}
-                </Link>
-            </div>
+            <ReplayDesk
+                left={displayedPlayerHp}
+                right={displayedEnemyHp}
+                paused={!!paused}
+                onToggle={onToggle}
+                over={isGameOver}
+                verified={verified}
+                versus={versus}
+                challenge={challenge}
+                href={href}
+                shot={shot}
+                seed={seed}
+                reply={reply}
+            />
         );
-    }
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-2 p-2 sm:gap-4 sm:p-4">
@@ -146,13 +122,7 @@ export function ReplayHud({
                 </Button>
             )}
             <Link
-                href={
-                    challenge
-                        ? '/game?look=wow&challenge=' + challenge
-                        : wow
-                          ? '/game?look=wow' + worldQuery
-                          : '/game?look=classic'
-                }
+                href={href}
                 prefetch={false}
                 className={buttonClasses(challenge ? 'primary' : 'ghost', 'sm', 'm-0')}
             >

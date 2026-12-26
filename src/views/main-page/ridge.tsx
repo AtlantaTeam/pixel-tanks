@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import Link from 'next/link';
 import { mountMenuScene, type MenuScene } from '@/features/game-engine';
 import { MusicPlayer } from '@/features/music-player';
 import { TANK_SKINS, useTankSkinPreference } from '@/entities/tank-skins';
 import { APP_NAME } from '@/shared/config';
 import { markSoundHintSeen } from '@/shared/lib/audio';
-import { Icon } from '@/shared/ui';
+import { ArmorButton, ArmorDialog, ArmorSelect, Icon } from '@/shared/ui';
 import { TEXT } from './menu.messages';
 import { DEFAULT_WORLD, type TLocale, type TWorld } from '@/shared/model';
 import { VersusMenu } from './versus-menu';
@@ -18,7 +18,6 @@ import {
     patchPlayerSettings,
 } from '@/shared/lib/player-settings';
 import { MAIN_TEXT } from './main.messages';
-import { SegmentedControl } from '@/shared/ui';
 import styles from './ridge.module.css';
 import fallback from './first-frame.module.css';
 
@@ -53,7 +52,7 @@ export function Ridge({
     );
     const skin = TANK_SKINS[index];
     const host = useRef<HTMLDivElement>(null);
-    const dialog = useRef<HTMLDialogElement>(null);
+    const [menu, setMenu] = useState(false);
     const scene = useRef<MenuScene | null>(null);
     const aim = useRef<[number, number]>([0.5, 0.63]);
     const drag = useRef<number | null>(null);
@@ -133,7 +132,7 @@ export function Ridge({
                     className={`${styles.plate} ${styles.menu}`}
                     aria-label={TEXT.menu[lang]}
                     aria-haspopup="dialog"
-                    onClick={() => dialog.current?.showModal()}
+                    onClick={() => setMenu(true)}
                 >
                     <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
                         <path d="M1 3h18v3H1zM1 9h18v3H1zM1 15h18v3H1z" />
@@ -247,86 +246,75 @@ export function Ridge({
                     {TEXT.kids[lang]}
                 </a>
             </nav>
-            <dialog
-                ref={dialog}
+            <ArmorDialog
+                open={menu}
+                title={TEXT.menu[lang]}
+                closeLabel={TEXT.close[lang]}
+                onDismiss={() => setMenu(false)}
                 className={styles.drawer}
-                aria-label={TEXT.menu[lang]}
-                onClick={(e) => {
-                    if (e.target === e.currentTarget) dialog.current?.close();
-                }}
+                tools={<Icon name="settings" size={23} />}
             >
-                <div>
-                    <header>
-                        <h2>{TEXT.menu[lang]}</h2>
-                        <button
+                <div className={styles.lang}>
+                    {TEXT.language[lang]}
+                    {(['ru', 'en'] as const).map((item) => (
+                        <ArmorButton
+                            size="icon"
                             type="button"
-                            aria-label={TEXT.close[lang]}
-                            onClick={() => dialog.current?.close()}
+                            key={item}
+                            aria-pressed={lang === item}
+                            onClick={() => changeLanguage(item)}
                         >
-                            <Icon name="close" />
-                        </button>
-                    </header>
-                    <div className={styles.lang}>
-                        {TEXT.language[lang]}
-                        {(['ru', 'en'] as const).map((item) => (
-                            <button
-                                type="button"
-                                key={item}
-                                aria-pressed={lang === item}
-                                onClick={() => changeLanguage(item)}
-                            >
-                                {item.toUpperCase()}
-                            </button>
-                        ))}
-                    </div>
-                    <div className={styles.setting}>
-                        <span>{t(MAIN_TEXT.view)}</span>
-                        <SegmentedControl
-                            label={t(MAIN_TEXT.view)}
-                            value={look}
+                            {item.toUpperCase()}
+                        </ArmorButton>
+                    ))}
+                </div>
+                <div className={styles.setting}>
+                    <span>{t(MAIN_TEXT.view)}</span>
+                    <ArmorSelect
+                        label={t(MAIN_TEXT.view)}
+                        value={look}
+                        options={[
+                            { value: 'auto', label: t(MAIN_TEXT.auto) },
+                            { value: 'wow', label: t(MAIN_TEXT.wow) },
+                            { value: 'classic', label: t(MAIN_TEXT.classic) },
+                        ]}
+                        onChange={(look) => patchPlayerSettings({ look })}
+                    />
+                </div>
+                {view === 'wow' && (
+                    <div className={styles.setting} data-metal="enemy">
+                        <span>{t(MAIN_TEXT.difficulty)}</span>
+                        <ArmorSelect
+                            label={t(MAIN_TEXT.difficulty)}
+                            value={String(level)}
                             options={[
-                                { value: 'auto', label: t(MAIN_TEXT.auto) },
-                                { value: 'wow', label: t(MAIN_TEXT.wow) },
-                                { value: 'classic', label: t(MAIN_TEXT.classic) },
+                                { value: '1', label: t(MAIN_TEXT.rookie) },
+                                { value: '3', label: t(MAIN_TEXT.shooter) },
+                                { value: '5', label: t(MAIN_TEXT.expert) },
                             ]}
-                            onChange={(look) => patchPlayerSettings({ look })}
+                            onChange={(id) =>
+                                patchPlayerSettings({
+                                    botLevel: id === '5' ? 5 : id === '3' ? 3 : 1,
+                                })
+                            }
                         />
                     </div>
-                    {view === 'wow' && (
-                        <div className={styles.setting}>
-                            <span>{t(MAIN_TEXT.difficulty)}</span>
-                            <SegmentedControl
-                                label={t(MAIN_TEXT.difficulty)}
-                                value={String(level)}
-                                options={[
-                                    { value: '1', label: t(MAIN_TEXT.rookie) },
-                                    { value: '3', label: t(MAIN_TEXT.shooter) },
-                                    { value: '5', label: t(MAIN_TEXT.expert) },
-                                ]}
-                                onChange={(id) =>
-                                    patchPlayerSettings({
-                                        botLevel: id === '5' ? 5 : id === '3' ? 3 : 1,
-                                    })
-                                }
-                            />
-                        </div>
-                    )}
-                    <Link href="/game?look=classic">
-                        {TEXT.classicGame[lang]}
-                        <Icon name="arrow-r" size={14} />
-                    </Link>
-                    <Link href="/?look=classic">
-                        {TEXT.classicMenu[lang]}
-                        <Icon name="arrow-r" size={14} />
-                    </Link>
-                    <h3>{TEXT.upcoming[lang]}</h3>
-                    <ul>
-                        {DESTINATIONS.map(([name, url]) => (
-                            <li key={url}>{TEXT[name][lang]}</li>
-                        ))}
-                    </ul>
-                </div>
-            </dialog>
+                )}
+                <Link className="armor-key" href="/game?look=classic">
+                    {TEXT.classicGame[lang]}
+                    <Icon name="arrow-r" size={14} />
+                </Link>
+                <Link className="armor-key" href="/?look=classic">
+                    {TEXT.classicMenu[lang]}
+                    <Icon name="arrow-r" size={14} />
+                </Link>
+                <h3>{TEXT.upcoming[lang]}</h3>
+                <ul>
+                    {DESTINATIONS.map(([name, url]) => (
+                        <li key={url}>{TEXT[name][lang]}</li>
+                    ))}
+                </ul>
+            </ArmorDialog>
         </main>
     );
 }

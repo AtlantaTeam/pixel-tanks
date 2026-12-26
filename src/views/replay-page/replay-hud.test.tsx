@@ -36,4 +36,26 @@ describe('ReplayHud', () => {
         expect(screen.getByText('Бой завершён')).toBeInTheDocument();
         expect(screen.queryByText('Реплей')).not.toBeInTheDocument();
     });
+
+    it('вызов сохраняет ровно код проверенного повтора, даже при другом выбранном мире', () => {
+        render(<ReplayHud wow challenge="Abc-_42" world="city" />);
+        expect(screen.getByRole('link', { name: 'Побей мой бой' })).toHaveAttribute(
+            'href',
+            '/game?look=wow&challenge=Abc-_42',
+        );
+    });
+
+    it.each(['duel', 'team'] as const)(
+        'повтор %s возвращает к двум пилотам с их помощью и картой, без вызова бота',
+        (mode) => {
+            render(
+                <ReplayHud wow world="desert" versus={{ mode, first: 1, assist: [true, false] }} />,
+            );
+            expect(screen.getByRole('link', { name: 'Играть вдвоём' })).toHaveAttribute(
+                'href',
+                '/game?mode=' + mode + '&assist=10&world=desert',
+            );
+            expect(screen.queryByRole('link', { name: 'Побей мой бой' })).toBeNull();
+        },
+    );
 });

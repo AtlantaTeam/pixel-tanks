@@ -365,7 +365,7 @@
     .finalist strong {
         font-size: 12px;
     }
-    .result button:has(canvas) {
+    .result .finish + div:has(canvas) {
         grid-column: 1;
         grid-row: 2/5;
         margin: 0;

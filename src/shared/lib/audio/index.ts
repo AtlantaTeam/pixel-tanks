@@ -1,10 +1,11 @@
 export { AudioEngine, getAudioEngine } from './audio-engine';
+export { musicBus as limitedBus } from './music-mixer';
 export { AudioUnlock } from './audio-unlock';
 export { SceneMusic } from './scene-music';
 export { SoundPrompt } from './sound-prompt';
 export { SOUND_HINT_STORAGE_KEY, markSoundHintSeen, useSoundHintSeen } from './sound-hint';
 export { useAudioUnlock } from './use-audio-unlock';
-export { bindMusicSettings, useMuteState } from './use-mute-state';
+export { bindMusicSettings, useMuteState, useSoundButton } from './use-mute-state';
 export { useSceneMusic } from './use-scene-music';
 export type { TMusicTrack, TSfxName } from './t-audio';
 export { musicSet } from './music-set';

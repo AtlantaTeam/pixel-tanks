@@ -35,6 +35,7 @@ type TDeck = TBeatGrid & {
 };
 
 type TPanel = {
+    connected: boolean;
     settings: TMusicSettings;
     files: File[];
     scene: TScene;
@@ -84,6 +85,7 @@ function stream(url: string, cue: number, signal: AbortSignal) {
 export class MusicSet {
     readonly world = new WorldSound();
     readonly panel = createStore<TPanel>(() => ({
+        connected: false,
         settings: DEFAULT_SETTINGS,
         locale: 'ru',
         files: [],
@@ -208,6 +210,7 @@ export class MusicSet {
         this.analyser.fftSize = this.samples.length;
         this.analyser.connect(output);
         this.bus = musicBus(this.analyser);
+        this.panel.setState({ connected: true });
         prepareRise(ctx);
         this.timer = setInterval(() => this.deck?.mixer?.fill(ctx.currentTime), 8000);
         void this.sync();
@@ -225,7 +228,7 @@ export class MusicSet {
         this.analyser?.disconnect();
         this.analyser = undefined;
         this.bus = undefined;
-        this.panel.setState({ playing: undefined, pending: undefined });
+        this.panel.setState({ connected: false, playing: undefined, pending: undefined });
     }
 
     configure(update: Partial<TMusicSettings>) {

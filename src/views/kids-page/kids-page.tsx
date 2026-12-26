@@ -3,60 +3,46 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SkyBackground } from '@/features/game-engine';
-import { getAudioEngine } from '@/shared/lib/audio';
+import { getAudioEngine, useMuteState } from '@/shared/lib/audio';
 import { useI18n } from '@/shared/lib/i18n';
 import { TEXT } from './kids.messages';
 import { Icon } from '@/shared/ui';
-import { MINUTES, type TMinutes, type TPlayers } from './model/kids-game';
-import { attachKidsControls, HOLD_MS } from './lib/kids-controls';
+import { MINUTES, type TMinutes, type TPlayers, type TKidsWorld } from './model/kids-game';
+import { attachKidsControls } from './lib/kids-controls';
 import { KidsScene } from './lib/kids-scene';
-import styles from './kids-page.module.css';
+import type { TKidsVolume } from './lib/kids-sound';
+import { AdultMenu, MenuButton } from './adult-menu/adult-menu';
+import { TinyFriend, WorldChoice } from './world-choice/world-choice';
 
-function TinyTank({ right = false }: { right?: boolean }) {
-    return (
-        <svg aria-hidden="true" viewBox="0 0 42 30" width="36" height="26">
-            <g transform={right ? 'translate(42) scale(-1 1)' : undefined}>
-                <path d="M25 12 39 5" stroke="#173451" strokeWidth="5" strokeLinecap="round" />
-                <rect x="3" y="16" width="32" height="12" rx="6" fill="#173451" />
-                <path
-                    d="M4 17h30l-5-7-5-4H13l-6 5Z"
-                    fill={right ? '#ff7256' : '#7bda57'}
-                    stroke="#173451"
-                    strokeWidth="2"
-                />
-                <circle cx="10" cy="22" r="3" fill="#c6dfed" />
-                <circle cx="19" cy="22" r="3" fill="#c6dfed" />
-                <circle cx="28" cy="22" r="3" fill="#c6dfed" />
-                <circle cx="17" cy="11" r="1.5" fill="#173451" />
-                <circle cx="24" cy="11" r="1.5" fill="#173451" />
-                <path
-                    d="M18 13.5q2.5 3 5 0"
-                    fill="none"
-                    stroke="#173451"
-                    strokeLinecap="round"
-                    strokeWidth="1.4"
-                />
-            </g>
-        </svg>
-    );
-}
+import styles from './kids-page.module.css';
 
 export function KidsPage() {
     const { t } = useI18n();
     const router = useRouter();
+    const [world, setWorld] = useState<TKidsWorld>('tanks');
+    const [loading, setLoading] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const choice = useRef(0);
+    const space = world === 'rockets';
+    const [menu, setMenu] = useState(false);
+    const menuButton = useRef<HTMLButtonElement>(null);
     const [players, setPlayers] = useState<TPlayers>(1);
     const [minutes, setMinutes] = useState<TMinutes>(5);
-    const sound = useRef<HTMLInputElement>(null);
+    const { isMuted, setMuted } = useMuteState();
+    const [volume, setVolume] = useState<TKidsVolume>('on');
+    const sound = isMuted ? 'off' : volume;
     const [phase, setPhase] = useState<'setup' | 'play' | 'sleep' | 'asleep'>('setup');
     const canvas = useRef<HTMLCanvasElement>(null);
     const scene = useRef<KidsScene | null>(null);
     const active = phase !== 'setup';
+    const arenaName = space ? TEXT.space : TEXT.arena;
+    const teamName = space ? TEXT.spaceTogether : TEXT.arenaTogether;
+    const hint = space ? TEXT.hintSpace : TEXT.hint;
 
     useEffect(() => {
         if (!canvas.current) return;
         // Музыка главной иначе продолжает играть при клиентском переходе.
         getAudioEngine().stopMusic();
-        if (sound.current) sound.current.checked = !getAudioEngine().isMuted();
         const arena = new KidsScene(
             canvas.current,
             () => setPhase('sleep'),
@@ -70,57 +56,117 @@ export function KidsPage() {
     }, []);
 
     useEffect(() => {
-        if (!active || !canvas.current || !scene.current) return;
+        if (menu) return;
+        function key(event: KeyboardEvent) {
+            if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
+            event.preventDefault();
+            if (active) setMenu(true);
+            else router.replace('/');
+        }
+        window.addEventListener('keydown', key);
+        return () => window.removeEventListener('keydown', key);
+    }, [active, menu, router]);
+
+    useEffect(() => {
+        scene.current?.adultMenu(menu);
+        if (menu || !active || !canvas.current || !scene.current) return;
         return attachKidsControls(
             canvas.current,
             scene.current.tap,
-            () => router.replace('/'),
+            () => setMenu(true),
             scene.current.together,
+            menuButton.current,
         );
-    }, [active, router]);
+    }, [active, menu]);
+
+    async function choose(next: TKidsWorld) {
+        const arena = scene.current;
+        if (!arena || active) return;
+        const request = ++choice.current;
+        setWorld(next);
+        setFailed(false);
+        setLoading(next === 'rockets');
+        if (next === 'tanks') {
+            arena.showWorld();
+            return;
+        }
+        try {
+            const { SpaceScene } = await import('./lib/space/space-scene');
+            // Быстрое переключение и выход во время загрузки отменяют выбор.
+            if (request !== choice.current || scene.current !== arena) return;
+            arena.showWorld(new SpaceScene());
+        } catch {
+            if (request !== choice.current || scene.current !== arena) return;
+            arena.showWorld();
+            setWorld('tanks');
+            setFailed(true);
+        }
+        setLoading(false);
+    }
+
+    function chooseSound(mode: TKidsVolume) {
+        if (mode !== 'off' && isMuted) setMuted(false);
+        setVolume(mode);
+        scene.current?.previewSound(mode);
+    }
 
     function start() {
-        if (!scene.current) return;
-        scene.current.start(minutes, !!sound.current?.checked, players);
+        if (!scene.current || loading) return;
+        scene.current.start(minutes, sound, players);
         setPhase('play');
     }
 
+    function reset(restart: boolean) {
+        const arena = scene.current;
+        if (!arena) return;
+        arena.reset();
+        if (restart) arena.start(minutes, sound, players);
+        setPhase(restart ? 'play' : 'setup');
+        setMenu(false);
+    }
+
     return (
-        <main className={styles.page} data-kids-state={phase}>
+        <main className={styles.page} data-kids-state={phase} data-world={world}>
             <div className={styles.sky}>
-                {phase !== 'asleep' && <SkyBackground seed="1776" preset="day" />}
+                {(!space || loading) && phase !== 'asleep' && (
+                    <SkyBackground seed="1776" preset="day" />
+                )}
             </div>
             <canvas
                 ref={canvas}
                 data-testid="kids-arena"
                 className={styles.arena}
-                aria-label={t(players === 2 ? TEXT.arenaTogether : TEXT.arena)}
+                aria-label={t(players === 2 ? teamName : arenaName)}
             />
-            <svg aria-hidden="true" className={styles.hold} viewBox="0 0 48 48">
-                <circle cx="24" cy="24" r="20" fill="#06284e80" stroke="#fff9" strokeWidth="3" />
-                <circle
-                    cx="24"
-                    cy="24"
-                    r="20"
-                    fill="none"
-                    stroke="#ffdc51"
-                    strokeWidth="4"
-                    strokeDasharray="126"
-                    strokeDashoffset="126"
-                    style={{ animationDuration: HOLD_MS + 'ms' }}
+            {active && <MenuButton button={menuButton} open={() => setMenu(true)} />}
+            {menu && (
+                <AdultMenu
+                    current={
+                        t(TEXT[world]) +
+                        ' · ' +
+                        t(players === 2 ? TEXT.two : TEXT.one) +
+                        ' · ' +
+                        t(TEXT.minutes, { n: minutes })
+                    }
+                    sleeping={phase !== 'play'}
+                    back={() => setMenu(false)}
+                    restart={() => reset(true)}
+                    choose={() => reset(false)}
+                    home={() => router.replace('/')}
                 />
-            </svg>
+            )}
             {phase === 'setup' && (
                 <div className={styles.setup}>
                     <section className={styles.card}>
                         <h1>{t(TEXT.title)}</h1>
+                        <WorldChoice world={world} choose={choose} />
                         <div className={styles.modes} role="group" aria-label={t(TEXT.players)}>
                             <button
                                 type="button"
                                 aria-pressed={players === 1}
                                 onClick={() => setPlayers(1)}
                             >
-                                <TinyTank /> {t(TEXT.one)}
+                                <TinyFriend space={space} /> {t(TEXT.one)}
                             </button>
                             <button
                                 type="button"
@@ -128,13 +174,15 @@ export function KidsPage() {
                                 onClick={() => setPlayers(2)}
                             >
                                 <span>
-                                    <TinyTank />
-                                    <TinyTank right />
+                                    <TinyFriend space={space} />
+                                    <TinyFriend space={space} right />
                                 </span>{' '}
                                 {t(TEXT.two)}
                             </button>
                         </div>
-                        <p>{t(players === 1 ? TEXT.hint : TEXT.hintTogether)}</p>
+                        <p aria-live="polite">
+                            {t(failed ? TEXT.retry : players === 2 ? TEXT.hintTogether : hint)}
+                        </p>
                         <fieldset>
                             <legend>{t(TEXT.duration)}</legend>
                             <div className={styles.options}>
@@ -150,28 +198,54 @@ export function KidsPage() {
                                 ))}
                             </div>
                         </fieldset>
-                        <label className={styles.sound}>
-                            <input type="checkbox" ref={sound} defaultChecked />
-                            {t(TEXT.soft)}
-                        </label>
-                        <button className={styles.start} type="button" onClick={start}>
+                        <div className={styles.sound} role="group" aria-label={t(TEXT.volume)}>
+                            <span aria-live="polite">{t(isMuted ? TEXT.muted : TEXT.sample)}</span>
+                            <div className={styles.options}>
+                                {(['on', 'soft', 'off'] as const).map((mode) => (
+                                    <button
+                                        key={mode}
+                                        type="button"
+                                        aria-pressed={sound === mode}
+                                        onClick={() => chooseSound(mode)}
+                                    >
+                                        <Icon
+                                            name={mode === 'off' ? 'mute' : 'sound'}
+                                            size={mode === 'soft' ? 14 : 19}
+                                        />
+                                        {t(TEXT[mode])}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <button
+                            className={styles.start}
+                            type="button"
+                            disabled={loading}
+                            onClick={start}
+                        >
                             <Icon name="play" size={18} />
-                            {t(TEXT.start)}
+                            {t(loading ? TEXT.loading : TEXT.start)}
                         </button>
-                        <div className={styles.hint}>
+                        <button
+                            className={styles.hint}
+                            type="button"
+                            onClick={() => router.replace('/')}
+                        >
                             <svg
                                 aria-hidden="true"
-                                viewBox="0 0 28 28"
-                                width="28"
-                                height="28"
+                                viewBox="0 0 24 24"
+                                width="21"
+                                height="21"
                                 fill="none"
                                 stroke="currentColor"
                                 strokeWidth="2.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
                             >
-                                <path d="M3 20V3h17M9 17V9h8M9 9l15 15" />
+                                <path d="M10 5 3 12l7 7M3 12h18" />
                             </svg>
-                            <span>{t(TEXT.exit)}</span>
-                        </div>
+                            {t(TEXT.home)}
+                        </button>
                     </section>
                 </div>
             )}

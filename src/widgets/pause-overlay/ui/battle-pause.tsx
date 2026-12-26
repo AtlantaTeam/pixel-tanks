@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
 import { usePlayerSettings, patchPlayerSettings } from '@/shared/lib/player-settings';
 import { BOT_LEVELS, type TVersus } from '@/shared/model';
-import { Dialog, Icon, Toggle } from '@/shared/ui';
+import { Dialog, Icon, ArmorSwitch } from '@/shared/ui';
 import { TEXT } from './battle-pause.messages';
 
 const LEVEL_NAMES = [TEXT.rookie, TEXT.marksman, TEXT.expert];
@@ -67,7 +67,7 @@ export function BattlePause({
             <div className="battle-switches">
                 <strong>{t(TEXT.sound)}</strong>
                 {soundControls}
-                <Toggle
+                <ArmorSwitch
                     label={t(TEXT.calm)}
                     checked={calm}
                     onChange={(v) => patchPlayerSettings({ calmHud: v })}

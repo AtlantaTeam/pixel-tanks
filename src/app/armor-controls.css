@@ -1,0 +1,448 @@
+/* Панели используют ту же сталь, что палуба. Наследуют свет, акцент
+   и шрифты .battle-theme. Классика не включает эти классы. */
+:where(.battle-theme, .battle) {
+    --armor-well: color-mix(in srgb, var(--armor-shadow) 85%, black);
+    --armor-inlay:
+        linear-gradient(110deg, #ffffff08 20%, transparent 20% 75%, #ffffff04 75%),
+        var(--armor-well);
+    --armor-line: color-mix(in srgb, var(--armor-edge) 55%, var(--armor-ink));
+}
+.armor-dialog {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    width: min(94vw, 480px);
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: auto;
+    overflow: visible;
+}
+.armor-dialog::backdrop {
+    background: radial-gradient(ellipse at center, #04060c6b, #040613c9);
+    backdrop-filter: blur(4px);
+}
+.armor-window {
+    --armor-cut: 15px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    width: 100%;
+    padding: 4px;
+    min-width: 0;
+    font: 600 14px/1.45 var(--armor-font);
+    color-scheme: dark;
+}
+.armor-dialog .armor-window {
+    max-height: calc(
+        100dvh - max(28px, env(safe-area-inset-top) + env(safe-area-inset-bottom) + 16px)
+    );
+}
+.armor-window.armor-plate::before {
+    background: linear-gradient(
+        154deg,
+        var(--armor-shine),
+        var(--armor-edge) 23%,
+        var(--armor-steel) 54%,
+        var(--armor-edge) 82%,
+        var(--armor-shadow)
+    );
+}
+.armor-window.armor-plate::after {
+    inset: 3px;
+    background:
+        var(--armor-stud) left 6px top 6px/9px 9px no-repeat,
+        var(--armor-stud) right 6px top 6px/9px 9px no-repeat,
+        var(--armor-stud) left 6px bottom 6px/9px 9px no-repeat,
+        var(--armor-stud) right 6px bottom 6px/9px 9px no-repeat,
+        var(--armor-metal);
+}
+.armor-body {
+    flex: auto;
+    min-height: 0;
+    min-width: 0;
+    padding: clamp(14px, 2.4vw, 22px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--armor-edge) transparent;
+    margin: 0 3px 4px;
+}
+.armor-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px clamp(14px, 2.4vw, 22px) 11px;
+    box-shadow:
+        0 1px var(--armor-shadow),
+        0 2px #ffffff18;
+}
+.armor-heading .armor-title {
+    color: var(--armor-light);
+    font-size: clamp(22px, 6vw, 32px);
+    margin-right: auto;
+    text-wrap: balance;
+}
+.armor-window .armor-button,
+.armor-button {
+    --armor-cut: 8px;
+    touch-action: manipulation;
+    text-align: center;
+}
+.armor-button.armor-sm {
+    padding: 7px 12px;
+    font-size: 13px;
+}
+.armor-button.armor-icon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    flex: none;
+}
+.armor-button.armor-selected {
+    color: var(--armor-accent);
+    --armor-rim: linear-gradient(
+        160deg,
+        var(--armor-light),
+        var(--armor-accent) 24%,
+        var(--armor-edge) 95%
+    );
+}
+.armor-wait {
+    width: 1.15em;
+    height: 1.15em;
+    display: inline-block;
+    border: 0.18em solid currentColor;
+    border-right-color: transparent;
+}
+.armor-list {
+    display: grid;
+    gap: 6px;
+    list-style: none;
+    padding: 0;
+}
+.armor-list > li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 9px 12px;
+    background: var(--armor-inlay);
+    box-shadow: var(--armor-recess);
+    border-inline-start: 3px solid var(--armor-line);
+    color: var(--armor-light);
+    font: 700 14px/1.3 var(--armor-font);
+}
+.armor-list > li:has([aria-pressed='true']),
+.armor-list > li[data-selected='true'] {
+    border-inline-start-color: var(--armor-accent);
+    background:
+        linear-gradient(
+            110deg,
+            color-mix(in srgb, var(--armor-accent) 12%, transparent),
+            transparent
+        ),
+        var(--armor-inlay);
+}
+.armor-list .armor-empty {
+    padding: 18px;
+    justify-content: center;
+    color: var(--armor-muted);
+    font-weight: 550;
+}
+.armor-select {
+    background: var(--armor-well);
+    border: 0;
+    box-shadow: var(--armor-recess);
+    padding: 4px;
+    display: flex;
+    gap: 4px;
+}
+.armor-select > [role='radio'] {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: 0;
+    padding: 6px 4px;
+    font: 750 clamp(11px, 3vw, 14px)/1.2 var(--armor-font);
+    color: var(--armor-muted);
+    background: transparent;
+    text-shadow: 0 2px var(--armor-ink);
+    box-shadow: none;
+    touch-action: manipulation;
+}
+.armor-select > [aria-checked='true'] {
+    --armor-cut: 6px;
+    color: var(--armor-accent);
+    clip-path: var(--armor-shape);
+    background:
+        linear-gradient(
+            to bottom,
+            color-mix(in srgb, var(--armor-accent) 16%, transparent),
+            transparent
+        ),
+        var(--armor-metal);
+    box-shadow:
+        inset 0 2px #fff3,
+        inset 0 -3px var(--armor-accent);
+}
+.armor-select:has(:focus-visible) {
+    outline: 2px solid var(--armor-gold);
+    outline-offset: 2px;
+}
+.armor-switch {
+    color: var(--armor-light);
+    min-height: 44px;
+    text-align: left;
+    font-family: var(--armor-font);
+}
+.armor-switch > div:first-child {
+    min-width: 0;
+}
+.armor-switch > div:first-child > span:first-child {
+    font: 750 14px/1.18 var(--armor-font);
+}
+.armor-switch > div:first-child > span + span {
+    font: 500 12px/1.36 var(--armor-mono);
+    color: var(--armor-muted);
+    overflow-wrap: anywhere;
+}
+.armor-switch > div[aria-hidden] {
+    background: var(--armor-well);
+    border: 2px solid var(--armor-edge);
+    box-shadow: var(--armor-recess);
+    width: 54px;
+    height: 30px;
+}
+.armor-switch > div[aria-hidden] span {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 3px, #0003 3px 4px),
+        linear-gradient(var(--armor-muted), var(--armor-edge));
+    border-top: 2px solid #fff9;
+    box-shadow: 0 2px #000b;
+    top: 2px;
+    width: 22px;
+    height: 21px;
+}
+.armor-switch[aria-checked='true'] > div[aria-hidden] {
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--armor-accent) 32%, var(--armor-shadow)),
+        var(--armor-well)
+    );
+    border-color: var(--armor-accent);
+}
+.armor-switch[aria-checked='true'] > div[aria-hidden] span {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 3px, #0003 3px 4px),
+        linear-gradient(var(--armor-light), var(--armor-accent) 37% 80%, #0007);
+}
+.armor-switch[aria-checked='true'] > div[aria-hidden]::after {
+    position: absolute;
+    content: '';
+    left: 10px;
+    top: 8px;
+    width: 5px;
+    height: 10px;
+    background: var(--armor-accent);
+    box-shadow: 0 0 6px var(--armor-accent);
+}
+.armor-range {
+    appearance: none;
+    display: block;
+    min-width: 0;
+    height: 44px;
+    cursor: pointer;
+    margin: 0;
+    border: none;
+    --fader-track: linear-gradient(
+        90deg,
+        var(--armor-gold) 0 var(--armor-value),
+        var(--armor-ink) var(--armor-value) 100%
+    );
+    --fader-knob:
+        linear-gradient(90deg, transparent 40%, #71330c 40% 56%, transparent 56%),
+        linear-gradient(#fffac4, #ffc343 32% 78%, #d7620c);
+    background:
+        var(--fader-track) center/100% 6px no-repeat,
+        linear-gradient(var(--armor-ink) 70%, var(--armor-edge)) center/100% 10px no-repeat;
+    accent-color: var(--armor-gold);
+}
+.armor-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 17px;
+    height: 24px;
+    border: 2px solid var(--armor-ink);
+    box-shadow: 0 2px var(--armor-shadow);
+    background: var(--fader-knob);
+}
+.armor-range::-moz-range-thumb {
+    width: 14px;
+    height: 20px;
+    border: 2px solid var(--armor-ink);
+    background: var(--fader-knob);
+}
+.armor-range:disabled {
+    opacity: 0.48;
+    cursor: default;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .armor-wait {
+        animation: armor-spin 1.4s steps(8) infinite;
+    }
+    @keyframes armor-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    .armor-dialog[open] .armor-window {
+        animation: armor-open 180ms ease-out;
+    }
+    @keyframes armor-open {
+        from {
+            translate: 0 12px;
+            opacity: 0.6;
+        }
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .armor-switch > div,
+    .armor-switch span,
+    .armor-select > button {
+        transition: none;
+    }
+}
+.armor-window.armor-plate {
+    --armor-shape: polygon(
+        15px 0,
+        calc(100% - 15px) 0,
+        100% 15px,
+        100% calc(100% - 15px),
+        calc(100% - 15px) 100%,
+        15px 100%,
+        0 calc(100% - 15px),
+        0 15px
+    );
+}
+.armor-window .armor-button {
+    --armor-shape: polygon(
+        7px 0,
+        calc(100% - 7px) 0,
+        100% 7px,
+        100% calc(100% - 7px),
+        calc(100% - 7px) 100%,
+        7px 100%,
+        0 calc(100% - 7px),
+        0 7px
+    );
+}
+.battle .battle-switches a[href='/music'] {
+    background: var(--armor-metal);
+    border: 2px solid var(--armor-edge);
+    box-shadow:
+        inset 0 2px #fff2,
+        inset 0 -4px #0006;
+    color: var(--armor-gold);
+    font: 850 13px/1.18 var(--armor-font);
+    letter-spacing: 0.025em;
+    text-transform: none;
+    clip-path: var(--armor-shape);
+}
+.site-radio aside {
+    color: var(--armor-light);
+    background: var(--armor-metal);
+    border-color: var(--armor-edge);
+    box-shadow:
+        inset 0 2px #fff2,
+        inset 0 -4px #0006;
+    clip-path: var(--armor-shape);
+}
+.site-radio aside a svg {
+    fill: var(--armor-gold);
+}
+.site-radio aside .text-primary {
+    color: var(--armor-gold);
+}
+.armor-loader {
+    display: inline-flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--armor-light);
+    font: 850 italic 16px/1.2 var(--armor-font);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-shadow: 0 2px var(--armor-shadow);
+}
+.armor-loader > span {
+    display: flex;
+    gap: 4px;
+    padding: 6px 10px;
+    background: var(--armor-well);
+    box-shadow: var(--armor-recess);
+    transform: skewX(-11deg);
+}
+.armor-loader i {
+    width: 15px;
+    height: 13px;
+    background: linear-gradient(
+        180deg,
+        var(--armor-light),
+        var(--armor-gold) 40%,
+        var(--armor-hot)
+    );
+}
+@media (prefers-reduced-motion: no-preference) {
+    .armor-loader i {
+        animation: armor-fill 1.15s ease-in infinite alternate;
+    }
+    .armor-loader i:nth-child(2) {
+        animation-delay: 0.11s;
+    }
+    .armor-loader i:nth-child(3) {
+        animation-delay: 0.22s;
+    }
+    .armor-loader i:nth-child(4) {
+        animation-delay: 0.33s;
+    }
+    .armor-loader i:nth-child(5) {
+        animation-delay: 0.44s;
+    }
+    .armor-loader i:nth-child(6) {
+        animation-delay: 0.55s;
+    }
+    .armor-loader i:nth-child(7) {
+        animation-delay: 0.66s;
+    }
+    @keyframes armor-fill {
+        0%,
+        15% {
+            opacity: 0.15;
+        }
+        55%,
+        100% {
+            opacity: 1;
+        }
+    }
+}
+body:has(.battle-fault) .site-radio {
+    display: none;
+}
+body:has(#armor-kit) {
+    background: var(--armor-ink, #080911);
+}
+@media (max-width: 390px) {
+    /* У классического инвентаря есть образцы с фиксированной шириной.
+       Горизонтальная прокрутка остаётся внутри конкретного образца. */
+    #inventory > div > :is(section, header) {
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+}

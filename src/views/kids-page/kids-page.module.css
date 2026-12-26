@@ -8,6 +8,9 @@
     -webkit-touch-callout: none;
     background: #79b9ef;
 }
+.page[data-world='rockets'] {
+    background: #130f49;
+}
 .sky {
     position: absolute;
     inset: 0 0 -23%;
@@ -18,37 +21,6 @@
     width: 100%;
     height: 100%;
     touch-action: none;
-}
-.hold {
-    display: none;
-    pointer-events: none;
-    position: absolute;
-    left: max(14px, env(safe-area-inset-left));
-    top: max(14px, env(safe-area-inset-top));
-    width: 48px;
-    transform: rotate(-90deg);
-}
-.arena[data-holding] + .hold {
-    display: block;
-    animation: show 0.25s 0.4s both;
-}
-.arena[data-holding] + .hold circle:last-child {
-    animation-name: count;
-    animation-timing-function: linear;
-    animation-fill-mode: both;
-}
-@keyframes show {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-@keyframes count {
-    to {
-        stroke-dashoffset: 0;
-    }
 }
 .setup {
     position: absolute;
@@ -88,6 +60,7 @@
     min-height: 3lh;
     text-align: center;
     text-wrap: balance;
+    align-content: center;
 }
 .card legend {
     margin-bottom: 8px;
@@ -116,17 +89,42 @@
     outline-offset: 3px;
 }
 .sound {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    min-height: 49px;
+    display: grid;
+    gap: 6px;
+    margin: 12px 0 16px;
+    font-weight: 750;
+    font-size: 13px;
+    color: #173451;
+}
+.sound button {
+    display: grid;
+    grid-template-rows: 21px auto;
+    place-items: center;
+    padding: 4px 1px;
+    font-size: clamp(11px, 3.2vw, 13px);
     cursor: pointer;
 }
-.sound input {
-    width: 20px;
-    height: 20px;
-    accent-color: #225998;
+.sound .options {
+    grid-template-columns: 1.16fr 0.74fr 1.1fr;
+}
+@media (orientation: portrait) and (max-height: 635px) {
+    .sound {
+        margin: 6px 0 9px;
+    }
+    .sound button {
+        min-height: 44px;
+        grid-template-rows: auto;
+    }
+    .sound button svg {
+        display: none;
+    }
+    .card h1 {
+        font-size: 19px;
+    }
+    .card p {
+        margin: 6px 0;
+        font-size: 13px;
+    }
 }
 .start {
     display: flex;
@@ -148,22 +146,19 @@
     box-shadow: none;
 }
 .hint {
-    margin-top: 16px;
+    margin-top: 9px;
+    min-height: 44px;
     display: flex;
     align-items: center;
-    gap: 11px;
-    font-size: 13px;
-    color: #425c77;
-    font-weight: 600;
-    text-wrap: balance;
+    justify-content: center;
+    width: 100%;
+    border-radius: 12px;
+    color: #225998;
+    font-weight: 750;
+    gap: 7px;
 }
-.hint svg {
-    flex: none;
-}
-@media (min-height: 730px) {
-    .setup {
-        padding-bottom: min(43dvh, 100dvh - 490px);
-    }
+.hint:hover {
+    background: #e8f4ff;
 }
 @media (max-height: 729px) {
     .setup {
@@ -213,31 +208,163 @@
         gap: 3px;
     }
 }
-@media (max-height: 550px) and (min-width: 580px) {
+.worlds {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+    margin-top: 9px;
+}
+.worlds button {
+    position: relative;
+    border-radius: 16px;
+    border: 3px solid #bdd3e7;
+    background: #eef6ff;
+    overflow: hidden;
+    line-height: 1.8;
+    font-weight: 850;
+    font-size: 16px;
+}
+.worlds svg {
+    display: block;
+    width: 100%;
+    max-height: 94px;
+    background: #65c8ff;
+}
+.worlds button:last-child svg {
+    background: #292071;
+}
+.worlds button[aria-pressed='true'] {
+    background: #225998;
+    border-color: #16365a;
+    color: #fff;
+}
+.worlds button[aria-pressed='true']::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    background: #ffda51;
+    border: 2px solid #16365a;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+}
+.worlds button[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    top: 12px;
+    right: 11px;
+    transform: rotate(-45deg);
+    width: 12px;
+    height: 8px;
+    border: solid #16365a;
+    border-width: 0 0 3px 3px;
+}
+.card button {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.start:disabled {
+    cursor: wait;
+}
+@media (orientation: portrait) {
     .setup {
-        padding: max(8px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+        padding-bottom: max(16px, min(43dvh, 100dvh - 622px));
+        padding-top: max(12px, env(safe-area-inset-top));
+    }
+    /* До старта под карточкой видны обе машины. Физические координаты
+       касаний после старта не меняются. */
+    .page[data-kids-state='setup'] {
+        --shelf: clamp(85px, 655px + min(25vw, 180px) - 60dvh, 36dvh);
+    }
+    .page[data-kids-state='setup'] .arena {
+        translate: 0 var(--shelf);
+    }
+    .page[data-kids-state='setup'][data-world='rockets'] .arena {
+        mask-image: linear-gradient(transparent, black 14%);
+    }
+    .page[data-kids-state='setup'] .sky {
+        bottom: calc(-23% - 1.65 * var(--shelf));
+    }
+}
+@media (orientation: portrait) and (max-height: 760px) {
+    .setup {
+        padding-bottom: max(16px, min(43dvh, 100dvh - 535px));
+    }
+    .page[data-kids-state='setup'] {
+        --shelf: clamp(80px, 551px + min(25vw, 174px) - 60dvh, 36dvh);
+    }
+}
+@media (orientation: portrait) and (max-height: 617px) {
+    .page[data-kids-state='setup'] {
+        --shelf: 19dvh;
+    }
+}
+@media (max-height: 760px) {
+    .card {
+        padding: 12px;
+    }
+    .card h1 {
+        font-size: 21px;
+        line-height: 1.17;
+    }
+    .card p {
+        font-size: 13px;
+        margin: 6px 0;
+    }
+    .modes,
+    .worlds {
+        margin-top: 7px;
+    }
+    .card legend {
+        margin-bottom: 4px;
+    }
+    .modes button,
+    .options button,
+    .sound {
+        min-height: 44px;
+    }
+    .start {
+        min-height: 48px;
+    }
+    .hint {
+        margin-top: 12px;
+        font-size: 12px;
+    }
+}
+@media (max-height: 585px) and (min-width: 560px) {
+    .setup {
+        padding: max(6px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
     }
     .card {
-        width: min(96%, clamp(470px, 59vw, 554px));
+        width: min(96%, clamp(478px, 61vw, 564px));
         display: grid;
         column-gap: 16px;
-        row-gap: 12px;
-        grid-template-columns: 1.12fr 1fr;
-        grid-template-areas: 'title title' 'modes time' 'copy sound' 'hint start';
+        row-gap: 9px;
+        grid-template-columns: 1.14fr 1fr;
+        grid-template-areas: 'title time' 'worlds time' 'worlds sound' 'modes start' 'copy hint';
         align-items: center;
-        padding: 16px;
+        position: relative;
+        padding: 14px;
     }
     .card h1 {
         grid-area: title;
-        font-size: 23px;
+    }
+    .worlds {
+        grid-area: worlds;
+        margin-top: 0;
+    }
+    .worlds button {
+        font-size: 14px;
     }
     .modes {
         grid-area: modes;
-        align-self: end;
+        gap: 5px;
         margin: 0;
     }
     .modes button {
-        font-size: 14px;
+        font-size: 13px;
+        gap: 2px;
     }
     .modes svg {
         width: 27px;
@@ -250,9 +377,10 @@
     }
     .card fieldset {
         grid-area: time;
+        align-self: end;
     }
     .card legend {
-        margin-bottom: 4px;
+        font-size: 13px;
     }
     .options {
         gap: 5px;
@@ -260,44 +388,52 @@
     }
     .sound {
         grid-area: sound;
+        margin: 0;
+        font-size: 12px;
+    }
+    .sound button {
+        font-size: 11px;
         min-height: 44px;
+        grid-template-rows: auto;
+    }
+    .sound button svg {
+        display: none;
     }
     .start {
         grid-area: start;
-        min-height: 49px;
     }
     .hint {
         grid-area: hint;
         margin-top: 0;
-        font-size: 12px;
+        font-size: 13px;
     }
 }
 
-/* До запуска оставляем под карточкой место для двух лиц. Сдвиг
-   не меняет ни размеры холста, ни игровые координаты пальца. */
-@media (orientation: portrait) {
+@media (orientation: portrait) and (max-height: 635px) {
     .setup {
-        padding-bottom: max(16px, min(43dvh, 100dvh - 490px));
+        padding: 6px 10px 10px;
     }
-    .page[data-kids-state='setup'] {
-        --shelf: clamp(58px, calc(540px - 52dvh), 26dvh);
+    .card {
+        padding: 9px 11px;
     }
-    .page[data-kids-state='setup'] .arena {
-        translate: 0 var(--shelf);
+    .card h1 {
+        font-size: 18px;
     }
-    .page[data-kids-state='setup'] .sky {
-        bottom: calc(-23% - 1.65 * var(--shelf));
+    .worlds svg {
+        max-height: 63px;
     }
-}
-@media (max-height: 550px) and (min-width: 580px) {
-    .modes {
-        gap: 5px;
+    .worlds button {
+        font-size: 14px;
     }
-    .modes button {
-        gap: 2px;
-        font-size: 13px;
+    .card p {
+        font-size: 12px;
+        margin: 4px 0;
     }
-    .card legend {
-        font-size: 13px;
+    .sound {
+        font-size: 12px;
+        gap: 3px;
+    }
+    .hint {
+        margin-top: 6px;
     }
 }

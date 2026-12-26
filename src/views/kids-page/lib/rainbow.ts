@@ -1,6 +1,6 @@
 import { clamp, PLAYER_X } from '../model/kids-game';
 import { MAGIC_MS, type TogetherGame } from '../model/together-game';
-import { heart, oval, star } from './surprises';
+import { heart, oval, star } from './drawing';
 
 type TContext = CanvasRenderingContext2D;
 const BANDS = ['#ff7789', '#ffa459', '#ffdf61', '#8be07c', '#58daec', '#a794ff'];
@@ -40,7 +40,7 @@ function ears(ctx: TContext, kind: number, turn: number) {
     }
 }
 
-function passenger(
+export function passenger(
     ctx: TContext,
     kind: number,
     t: number,
@@ -143,10 +143,11 @@ export function paintRainbow(
     const show = clamp(age / 480) * clamp((MAGIC_MS - age) / 900);
     const open = calm ? 1 : 1 - (1 - clamp(age / 990)) ** 2;
     const emerge = calm ? 1 : clamp((age - 230) / 420) * clamp((MAGIC_MS - age - 150) / 680);
-    const unit = Math.min(w * 0.121, h * 0.111, 97);
+    const low = w > h && h < 590;
+    const unit = Math.min(w * 0.121, h * (low ? 0.084 : 0.107), 97);
     const radius = w * (0.5 - PLAYER_X);
-    const edge = h * (w > h ? 0.251 : 0.287);
-    const top = h * 0.099;
+    const edge = h * (low ? 0.294 : w > h ? 0.251 : 0.287);
+    const top = h * (low ? 0.125 : 0.099);
     const breadth = unit * 0.82;
     ctx.save();
     ctx.globalAlpha *= show;
@@ -175,6 +176,7 @@ export function paintRainbow(
         const bob = calm ? 0 : Math.sin(t * 2.35 + i) * unit * 0.062;
         const x = w / 2 + radius * i;
         const y = edge + bob;
+        team.game.room.place(team.game.room.animals[i === 1 ? 1 : 0], x, y - unit * 0.54, unit);
         cloud(
             ctx,
             x,
