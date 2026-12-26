@@ -8,14 +8,17 @@ import type { TTankSkinId } from '../t-tank-skin';
 // фазы 7 (auth+профиль) ещё нет, поэтому «сохранение в профиле» из issue #481
 // реализовано локальным предпочтением устройства, тем же паттерном, что и звук.
 const SKIN_STORAGE_KEY = 'tank-skin';
+let sessionSkin: TTankSkinId | undefined;
 const listeners = new Set<() => void>();
 
 function readSkinId(): TTankSkinId {
-    if (typeof localStorage === 'undefined') return DEFAULT_TANK_SKIN_ID;
-    const stored = localStorage.getItem(SKIN_STORAGE_KEY);
-    // Битое/устаревшее значение (старая версия реестра) — тихий фолбэк на дефолт,
-    // а не падение экрана: выбор скина не должен ронять игру.
-    return stored && isTankSkinId(stored) ? stored : DEFAULT_TANK_SKIN_ID;
+    if (sessionSkin) return sessionSkin;
+    try {
+        const stored = localStorage.getItem(SKIN_STORAGE_KEY);
+        return stored && isTankSkinId(stored) ? stored : DEFAULT_TANK_SKIN_ID;
+    } catch {
+        return DEFAULT_TANK_SKIN_ID;
+    }
 }
 
 // Сервер не знает выбор клиента — до гидратации отдаём дефолт (как readServerMuted).
@@ -38,7 +41,14 @@ function subscribe(onStoreChange: () => void): () => void {
 }
 
 function writeSkinId(id: TTankSkinId): void {
-    localStorage.setItem(SKIN_STORAGE_KEY, id);
+    try {
+        localStorage.setItem(SKIN_STORAGE_KEY, id);
+        sessionSkin = undefined;
+    } catch {
+        // Во встроенном браузере мессенджера хранилище может быть закрыто.
+        // Для перехода с гребня в бой достаточно запомнить скин в текущей вкладке.
+        sessionSkin = id;
+    }
     for (const listener of listeners) listener();
 }
 

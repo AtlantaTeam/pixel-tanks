@@ -7,7 +7,7 @@ import {
     useGameStore,
     type TGameCanvasHandle,
 } from '@/features/game-engine';
-import { PauseSound } from '@/features/music-player';
+import { MusicPlayer, PauseSound } from '@/features/music-player';
 import { battleMusic } from '@/shared/lib/audio';
 import { themeAttrs } from '@/shared/lib/theme';
 import {
@@ -67,13 +67,13 @@ function ClassicGame({ seed }: TGamePageProps) {
             {...themeAttrs({ faction: isBotTurn ? 'enemy' : undefined })}
         >
             <GameCanvas key={match} ref={gameApiRef} seed={seed} onBattleEvent={battleMusic} />
-            <TopHud onPauseClick={() => setIsPaused(true)} />
+            <TopHud music={<MusicPlayer compact />} onPauseClick={() => setIsPaused(true)} />
             <AmmoEmptyToast />
             {/* Плашка смены ветра бурей (#547): свой слой поверх арены, как
                 `AmmoEmptyToast` — показывается в момент смены и сама гаснет. */}
             <WindShiftBanner />
             <SoundHintToast />
-            <GameControls gameApiRef={gameApiRef} />
+            <GameControls gameApiRef={gameApiRef} music={<MusicPlayer compact />} />
             <GameOverDialog seed={seed} onRestart={restart} />
             <PauseOverlay
                 open={isPaused}

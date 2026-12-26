@@ -41,3 +41,4 @@ export type { TShotResult } from './lib/battle-round';
 export { pickSkyPreset } from './lib/sky-preset';
 export { WeaponGlyph } from './ui/weapon-glyph/weapon-glyph';
 export type { TShotStrip } from './lib/wow/shot-strip';
+export { mountMenuScene, type MenuScene } from './lib/menu-scene';

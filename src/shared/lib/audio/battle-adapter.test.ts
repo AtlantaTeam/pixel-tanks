@@ -44,3 +44,20 @@ it('смотрит на hpAfter только своего танка, знает
     battleMusic({ type: 'end', outcome: 'draw' }, set);
     expect(set.panel.getState().scene.outcome).toBe('draw');
 });
+
+it('отправляет выстрел с длительностью и панорамой в канал эффектов даже без музыкального трека', () => {
+    const session = new MusicSet();
+    session.panel.setState({ settings: { ...session.panel.getState().settings, musicOn: false } });
+    const shot = vi.spyOn(session.world, 'shot');
+    const impact = vi.spyOn(session.world, 'impact');
+    battleMusic(
+        { type: 'shot', weapon: EWeaponKind.Cluster, x: 180, width: 720, flightMs: 940 },
+        session,
+    );
+    battleMusic(
+        { type: 'explosion', weapon: EWeaponKind.Cluster, x: 540, width: 720, focus: 1 },
+        session,
+    );
+    expect(shot).toHaveBeenCalledWith(EWeaponKind.Cluster, 0.94, -0.5);
+    expect(impact).toHaveBeenCalledWith(EWeaponKind.Cluster, 0.5, 1);
+});

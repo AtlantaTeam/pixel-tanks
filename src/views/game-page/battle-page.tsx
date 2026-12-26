@@ -12,7 +12,7 @@ import {
     type TShotResult,
     type TShotStrip,
 } from '@/features/game-engine';
-import { PauseSound } from '@/features/music-player';
+import { MusicPlayer, PauseSound } from '@/features/music-player';
 import { battleMusic } from '@/shared/lib/audio';
 import { getPlayerSettings, usePlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
@@ -208,7 +208,7 @@ export function BattlePage({ initialSeed }: { initialSeed?: string }) {
                     onRisk={setRisk}
                     onBattleEvent={battleMusic}
                 />
-                <BattleHud onPause={() => setPaused(true)} />
+                <BattleHud music={<MusicPlayer compact />} onPause={() => setPaused(true)} />
                 <BattleDeck gameApiRef={ref} risk={risk} />
                 {result && <ImpactNote key={`impact-${result.shot}`} result={result} />}
             </div>

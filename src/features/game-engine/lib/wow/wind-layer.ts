@@ -208,7 +208,11 @@ export class WindLayer {
         ctx.restore();
     }
 
-    drawClouds(ctx: CanvasRenderingContext2D, shots: ShotEffects, now: number, view: ArenaView) {
+    /** Без `glow` облака не ловят отблеск взрывов: на главной боевых выстрелов нет. */
+    drawClouds(
+        ctx: CanvasRenderingContext2D,
+        glow?: { shots: ShotEffects; now: number; view: ArenaView },
+    ) {
         if (this.panel === undefined) {
             this.panel = ctx.canvas.closest<HTMLElement>('.battle');
             this.lamp = this.panel?.querySelector<HTMLElement>('.turn-label strong')?.style;
@@ -227,12 +231,14 @@ export class WindLayer {
             }
             ctx.drawImage(mask, 0, 0, cloud.size, cloud.height);
             const facing = 1 - Math.min(1, Math.abs(cloud.x / this.width - this.lightX) * 3);
-            const reflected = shots.lightAt(
-                (cloud.x - view.x) / view.scale,
-                (cloud.y - view.y) / view.scale,
-                now,
-                7,
-            );
+            const reflected = glow
+                ? glow.shots.lightAt(
+                      (cloud.x - glow.view.x) / glow.view.scale,
+                      (cloud.y - glow.view.y) / glow.view.scale,
+                      glow.now,
+                      7,
+                  )
+                : 0;
             ctx.save();
             if (facing > 0) {
                 ctx.globalAlpha = facing * (0.29 + this.pulse * 0.08);

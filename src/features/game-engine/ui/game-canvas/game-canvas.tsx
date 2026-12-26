@@ -345,6 +345,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                                   BUBBLE_HEIGHT_ESTIMATE,
                               )
                             : rawY;
+                    onBattleEvent?.({ type: 'reply', mood: reply.category, text: reply.text });
                     setBotBubble({
                         reply,
                         x: wow

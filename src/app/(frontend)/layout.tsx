@@ -1,15 +1,33 @@
+import { headers, cookies } from 'next/headers';
+import { menuLocale, MENU_TEXT } from '@/views/main-page';
 import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { QueryProvider } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
-import { MusicPlayer } from '@/features/music-player';
+import { MusicSession } from '@/features/music-player';
 import { AudioUnlock } from '@/shared/lib/audio';
 import '../globals.css';
 
-export const metadata: Metadata = {
-    title: `${APP_NAME} — танковая дуэль на Canvas`,
-    description: `Учебная игра ${APP_NAME}. Стреляй, считай угол, ветер и силу — побеждай.`,
-};
+async function requestLanguage() {
+    const [jar, request] = await Promise.all([cookies(), headers()]);
+    return menuLocale(jar.get('pt-locale')?.value, request.get('accept-language'));
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+    const lang = await requestLanguage();
+    return {
+        metadataBase: new URL('https://pixeltanks.ru'),
+        title: `${APP_NAME} — ${MENU_TEXT.title[lang]}`,
+        description: MENU_TEXT.description[lang],
+        icons: {
+            icon: [
+                { url: '/favicon.ico', sizes: '16x16 32x32 48x48 64x64' },
+                { url: '/home/icon.png', type: 'image/png', sizes: '192x192' },
+            ],
+            apple: '/home/icon.png',
+        },
+    };
+}
 
 export const viewport: Viewport = {
     width: 'device-width',
@@ -17,7 +35,7 @@ export const viewport: Viewport = {
     viewportFit: 'cover',
 };
 
-export default function FrontendLayout({
+export default async function FrontendLayout({
     children,
     music,
 }: Readonly<{
@@ -25,7 +43,7 @@ export default function FrontendLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="ru" suppressHydrationWarning>
+        <html lang={await requestLanguage()} suppressHydrationWarning>
             {/* Preload основных woff2 — вернули автоматику next/font, потерянную при
                 самостоятельном хостинге шрифтов: без него браузер узнаёт о шрифтах только
                 после загрузки и парса CSS, старт загрузки позже и дольше FOUT при
@@ -67,7 +85,7 @@ export default function FrontendLayout({
                 <QueryProvider>
                     <AudioUnlock />
                     <Suspense fallback={null}>
-                        <MusicPlayer />
+                        <MusicSession />
                     </Suspense>
                     {children}
                     {music}

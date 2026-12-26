@@ -31,6 +31,7 @@ type TTopHudProps = {
     /** Открыть паузу — сам стейт паузы и `PauseOverlay` держит `views/game-page`
      *  (widgets не может импортировать widgets, см. FSD). */
     onPauseClick?: () => void;
+    music?: ReactNode;
 };
 
 function turnPillLabel(turn: TSide, phase: TPhase): string {
@@ -946,7 +947,7 @@ function FreezeAnnouncer({ frozen }: { frozen: boolean }) {
  * HP-барами. Три разных состава, поэтому — два блока с CSS-видимостью
  * (`md:hidden` / `hidden md:flex`), а не один узел с одним и тем же деревом.
  */
-export function TopHud({ onPauseClick }: TTopHudProps = {}) {
+export function TopHud({ onPauseClick, music }: TTopHudProps = {}) {
     const playerHp = useGameStore((s) => s.hp.player);
     const enemyHp = useGameStore((s) => s.hp.enemy);
     const lastHit = useGameStore((s) => s.lastHit);
@@ -1044,10 +1045,11 @@ export function TopHud({ onPauseClick }: TTopHudProps = {}) {
                     кнопки-иконки уже 44×44, пилюля хода растягивается
                     (items-stretch) до той же высоты вместо собственных 40px. */}
                 <div
-                    className="flex h-11 min-w-0 items-stretch gap-1"
+                    className="flex h-11 min-w-0 items-stretch gap-1 max-[359px]:[&_.font-display]:text-[9px]"
                     data-testid="top-hud-mobile-status-row"
                 >
                     <TurnPillOrNothing turn={turn} phase={phase} stretch={false} />
+                    {music}
                     <HudIconButtons onPauseClick={onPauseClick} />
                 </div>
                 {/* Вся телеметрия — один ряд (#450): угол / сила / ветер / пипы.

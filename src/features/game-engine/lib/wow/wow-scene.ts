@@ -128,7 +128,7 @@ export class WowScene {
         ctx.translate(-shakeX * 0.86, -shakeY * 0.86);
         ctx.drawImage(this.background, -16, -16);
         this.sky.atmosphere(ctx, width, zone, this.wind);
-        this.wind.drawClouds(ctx, this.shots, now, this.view);
+        this.wind.drawClouds(ctx, { shots: this.shots, now, view: this.view });
         ctx.restore();
         if (this.planes.near && this.planes.trees) {
             ctx.drawImage(

@@ -1,6 +1,7 @@
 import { MUSIC_SOURCES, MUSIC_VOLUME, SFX_SOURCES, SFX_VOLUME } from './audio-assets';
 import { musicSet, type MusicSet } from './music-set';
 import { glide, musicBus } from './music-mixer';
+import { WorldSound } from './world-sound';
 import { HOME } from './music';
 import type { TMusicTrack, TSfxName } from './t-audio';
 
@@ -39,6 +40,9 @@ function readMutedFromStorage(): boolean {
  * меняют только состояние, без запросов за звуком.
  */
 export class AudioEngine {
+    // Короткое перекрытие двух сцен при наезде камеры. Выстрел по
+    // вывеске не занимает каналы оружия и реплик настоящего матча.
+    readonly menu = new WorldSound();
     private ctx: AudioContext | null = null;
     private masterGain: GainNode | null = null;
     private musicGain: GainNode | null = null;
@@ -93,6 +97,13 @@ export class AudioEngine {
         this.musicGain = musicGain;
         this.sfxGain = sfxGain;
         this.applyLevels();
+        this.site?.world.connect(sfxGain);
+        if (this.site) {
+            const ambience = ctx.createGain();
+            ambience.gain.value = 0.5;
+            ambience.connect(sfxGain);
+            this.menu.connect(ambience);
+        }
         return ctx;
     }
 
@@ -123,6 +134,9 @@ export class AudioEngine {
         const { settings, paused } = site.panel.getState();
         const silent = this.muted || this.hidden || paused;
         site.silence(silent || !settings.musicOn || !settings.volume);
+        const effects = !silent && settings.fxOn && settings.volume > 0;
+        site.world.setEnabled(effects);
+        this.menu.setEnabled(effects);
         if (!this.ctx || !this.masterGain || !this.sfxGain || !this.musicGain) return;
         const now = this.ctx.currentTime;
         glide(this.masterGain.gain, silent ? 0 : settings.volume, now, 0.003);

@@ -50,3 +50,20 @@ describe('useTankSkinPreference', () => {
         expect(getStoredTankSkinId()).toBe('heavy-amber');
     });
 });
+
+it('при запрете записи в браузере передаёт выбранную машину из меню в бой', () => {
+    let api: ReturnType<typeof useTankSkinPreference> | undefined;
+    const view = render(<Probe onRender={(value) => (api = value)} />);
+    const deny = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('закрыто');
+    });
+    try {
+        act(() => api?.setSkinId('heavy-crimson'));
+        expect(getStoredTankSkinId()).toBe('heavy-crimson');
+    } finally {
+        deny.mockRestore();
+        act(() => api?.setSkinId(DEFAULT_TANK_SKIN_ID));
+        view.unmount();
+        localStorage.clear();
+    }
+});
