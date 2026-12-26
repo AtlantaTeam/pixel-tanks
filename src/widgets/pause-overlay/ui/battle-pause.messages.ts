@@ -7,6 +7,10 @@ export const TEXT = {
     menu: { ru: 'В меню', en: 'Main menu' },
     sound: { ru: 'Звук', en: 'Audio' },
     controls: { ru: 'Наведение', en: 'Controls' },
+    linked: {
+        ru: 'Пауза только на этом экране. Бой дождётся тебя по той же ссылке.',
+        en: 'Only this screen is paused. Come back using the same link.',
+    },
     duel: {
         ru: 'Тяни от цели. После выстрела передай ход другому пилоту.',
         en: 'Pull away from your target. Pass the turn after firing.',

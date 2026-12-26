@@ -53,3 +53,5 @@ export type { TShotStrip } from './lib/wow/shot-strip';
 export { mountMenuScene, type MenuScene } from './lib/menu-scene';
 export type { TShotResult } from './lib/battle-round';
 export { PilotTank, PixelHeart } from './ui/pilot-tank/pilot-tank';
+export { adjudicateRoomMove } from './model/room-match';
+export type { TRoomPort } from './model/room-driver';

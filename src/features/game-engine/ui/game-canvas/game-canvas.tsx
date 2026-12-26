@@ -25,6 +25,7 @@ import type {
     TWorld,
 } from '@/shared/model';
 import { BattleInput, KEY_ACTIONS } from '../../model/battle-input';
+import { followRoom, restoreMoves, type TRoomPort } from '../../model/room-driver';
 import type { TShotStrip } from '../../lib/wow/shot-strip';
 import type { TReplayV6 } from '@/entities/replays';
 import { useBattleAudio } from '../../lib/use-battle-audio';
@@ -118,6 +119,7 @@ const GESTURE_ZONE_INSET =
     'top-[242px] right-[10px] bottom-[196px] left-[10px] md:top-[128px] md:bottom-[168px] lg:bottom-[124px] xl:top-[98px]';
 
 type TGameCanvasProps = {
+    network?: TRoomPort;
     world?: TWorld;
     versus?: TVersus;
     onBattleEvent?: TBattleEventSink;
@@ -145,6 +147,7 @@ export type TGameCanvasHandle = {
 export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(function GameCanvas(
     {
         seed,
+        network,
         world,
         versus,
         field,
@@ -182,6 +185,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // положение облаков совпадают с боем. Без seed-пропа — случайный бой (Date.now).
     const [classicSky, setClassicSky] = useState(!wow);
     const [battleSeed] = useState<number | string>(() => seed ?? Date.now());
+    const linked = !!network;
     useBattleAudio(battleSeed, wow, true, world);
     // Скины танков (issue #481): свой — из сохранённого предпочтения (читается
     // один раз на старте боя, как и battleSeed — смена скина в настройках
@@ -268,6 +272,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
         setWeapons(allWeapons.leftTankWeapons);
         selectWeapon(allWeapons.leftTankWeapons[0]);
 
+        const log = network?.read();
+        const restore = log ? restoreMoves(log, Date.now()) : undefined;
         const game = new GamePlay(
             canvasRef,
             allWeapons,
@@ -374,6 +380,15 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 // воспроизведение получит другой рельеф (#454).
                 onFieldInit: ({ width, height, insets }) => {
                     setBattleField(width, height, insets);
+                    if (restore?.length && game.simulation) {
+                        const { hp, shots, hits } = game.simulation.events;
+                        useGameStore.setState({
+                            hp: { ...hp },
+                            shotsFired: shots,
+                            hits,
+                            windRevealed: shots > 0,
+                        });
+                    }
                     if (versus) inputRef.current?.prepareTurn();
                     else if (rules && game.leftTank) {
                         const angle = -Math.PI / 4;
@@ -416,11 +431,22 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 fixedLogicalSize: field,
                 world,
                 versus,
+                restore,
+                controllers: network
+                    ? [
+                          network.seat === 0 ? 'local' : 'remote',
+                          network.seat === 1 ? 'local' : 'remote',
+                      ]
+                    : undefined,
             },
         );
         if (field) game.setArenaInsets(field.insets);
         gameRef.current = game;
         inputRef.current = new BattleInput(game, {
+            network: network && {
+                canPlay: (seq) => network.canPlay(network.no, seq),
+                submit: (seq, move) => network.submit(network.no, seq, move),
+            },
             clearGesture: () => {
                 const drag = dragRef.current;
                 dragRef.current = null;
@@ -430,6 +456,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             },
             rematch: (map) => rematch(map),
         });
+        const advance = network && followRoom(game, inputRef.current, network);
+        const timer = advance && window.setInterval(() => advance(performance.now()), 80);
         game.loadImages();
         // Стартовый прицел для уже загруженных изображений и синхронных адаптеров.
         if (game.leftTank) {
@@ -443,6 +471,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
         installGameDebugHook(() => gameRef.current);
 
         return () => {
+            if (timer !== undefined) window.clearInterval(timer);
             game.destroy();
             gameRef.current = null;
             inputRef.current = null;
@@ -534,7 +563,9 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             if (input.dispatch(KEY_ACTIONS[intent])) e.preventDefault();
         }
         function onVisibilityChange() {
-            if (document.hidden) inputRef.current?.dispatch({ type: 'pause' });
+            if (!document.hidden) return;
+            if (linked) cancelDrag();
+            else inputRef.current?.dispatch({ type: 'pause' });
         }
         function cancelDrag() {
             if (dragRef.current) inputRef.current?.dispatch({ type: 'cancel' });
@@ -547,7 +578,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             window.removeEventListener('blur', cancelDrag);
             document.removeEventListener('visibilitychange', onVisibilityChange);
         };
-    }, []);
+    }, [linked]);
 
     const dispatch: TBattleDispatch = (action) => inputRef.current?.dispatch(action) ?? false;
     useImperativeHandle(ref, () => ({
@@ -559,7 +590,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     }));
 
     return (
-        <div className="relative h-full w-full">
+        <div className={linked ? 'room-field' : 'relative h-full w-full'}>
             {/* Слоистое небо под рельефом (#479): отдельный канвас за игровым.
                 Игровой канвас прозрачен (`clearRect` открывает это небо вместо
                 чёрного фона), поэтому `bg-bg` с него снят. */}

@@ -26,6 +26,8 @@ import { BattlePause } from '@/widgets/pause-overlay';
 import { ShotComic } from './shot-comic';
 import { PassTurn } from './pass-turn';
 import { VersusEnd } from './versus-end';
+import { RoomControls, type TRoomView } from './room-controls';
+import online from './room.module.css';
 import { BATTLE_TEXT as TEXT } from './battle.messages';
 
 function ImpactNote({ result, duel }: { result: TShotResult; duel?: boolean }) {
@@ -190,7 +192,13 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
     );
 }
 
-export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof GameCanvas> }) {
+export function BattlePage({
+    game,
+    room,
+}: {
+    game: ComponentPropsWithoutRef<typeof GameCanvas>;
+    room?: TRoomView;
+}) {
     const paused = game.paused ?? false;
     const [risk, setRisk] = useState(false);
     const [best, setBest] = useState<TShotStrip>();
@@ -204,6 +212,15 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
     const ref = useRef<TGameCanvasHandle>(null);
     const current = useGameStore((s) => s.battleSeed);
     const turn = useGameStore((s) => s.turn);
+    const networkLock = !room
+        ? undefined
+        : room.snapshot.seat === null
+          ? 'watching'
+          : !room.connection.connected || room.connection.sending
+            ? 'syncing'
+            : room.snapshot.seat !== pilot || room.snapshot.game.turn !== pilot
+              ? 'partner'
+              : undefined;
     // У просмотра нет собственной записи. Его итог не должен открывать финал новой арены.
     const over = useGameStore((s) => s.isGameOver && s.replayV6?.rulesVersion === 2);
     const sky = pickSkyPreset(current ?? game.seed ?? '42').id;
@@ -212,12 +229,18 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
 
     return (
         <main
-            className="battle safe-area-inset relative h-dvh overflow-hidden"
+            className={
+                'battle safe-area-inset relative h-dvh overflow-hidden' +
+                (room ? ' ' + online.board : '')
+            }
             data-sky={sky}
             data-turn={turn}
             data-mode={versus?.mode}
             data-world={game.world}
             data-pilot={pilot}
+            data-seat={room ? (room.snapshot.seat ?? 'spectator') : undefined}
+            data-match={room?.snapshot.game.no}
+            data-seq={room?.snapshot.game.moves.length}
             data-intensity={calm ? 'calm' : undefined}
         >
             <div className="relative h-full" inert={paused || over || handoff}>
@@ -238,7 +261,12 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                     music={<MusicPlayer compact />}
                     onPause={() => ref.current?.dispatch({ type: 'pause' })}
                 />
-                <BattleDeck gameApiRef={ref} risk={risk} versus={versus} />
+                <BattleDeck
+                    gameApiRef={ref}
+                    risk={risk}
+                    versus={versus}
+                    networkLock={networkLock}
+                />
                 {result && (
                     <ImpactNote
                         key={`impact-${result.shot}`}
@@ -246,6 +274,7 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                         duel={versus?.mode === 'duel'}
                     />
                 )}
+                {room && !over && <RoomControls {...room} />}
             </div>
             {handoff && !paused && versus && pilot !== undefined && (
                 <PassTurn
@@ -259,7 +288,7 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                 open={paused}
                 versus={versus}
                 onResume={() => ref.current?.dispatch({ type: 'resume' })}
-                onRestart={() => restart(true)}
+                onRestart={room ? undefined : () => restart(true)}
                 soundControls={<PauseSound />}
             />
             {over &&
@@ -268,8 +297,9 @@ export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof Gam
                         versus={versus}
                         best={best}
                         rightBest={rightBest}
+                        room={room}
                         restart={restart}
-                        highFive={highFive}
+                        highFive={highFive || !!room?.snapshot.highFive}
                     />
                 ) : (
                     <RoundEnd restart={restart} best={best} />

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { createInvitation, type TCreateRoom } from '@/entities/rooms';
 import { PILOTS, PilotTank, PixelHeart } from '@/features/game-engine';
 import { DEFAULT_WORLD, type TLocale, type TVersusMode, type TWorld } from '@/shared/model';
 import { ArmorButton, Icon } from '@/shared/ui';
@@ -8,6 +10,52 @@ import ridge from './ridge.module.css';
 import styles from './versus-menu.module.css';
 
 type TProps = { language: TLocale; world: TWorld; onDepart: () => void };
+
+function InviteButton({ lang, options }: { lang: TLocale; options: TCreateRoom }) {
+    const router = useRouter();
+    const [opening, setOpening] = useState(false);
+    const [problem, setProblem] = useState<'busy' | 'createFailed'>();
+    async function invite() {
+        if (opening) return;
+        setOpening(true);
+        setProblem(undefined);
+        try {
+            const path = await createInvitation(options);
+            if (typeof path === 'number') {
+                setProblem(path === 429 ? 'busy' : 'createFailed');
+                setOpening(false);
+                return;
+            }
+            const url = new URL(path, window.location.origin).href;
+            // Системный выбор получателя остаётся за игроком. Если браузер
+            // после запроса уже потерял активацию, ссылка доступна в комнате.
+            if (navigator.share && navigator.userActivation?.isActive)
+                void navigator.share({ url, title: TEXT.together[lang] }).catch(() => {});
+            router.push(path);
+        } catch {
+            setProblem('createFailed');
+            setOpening(false);
+        }
+    }
+    return (
+        <>
+            <button
+                type="button"
+                className={'armor-fire ' + styles.launch}
+                onClick={invite}
+                disabled={opening}
+            >
+                <Icon name="share" size={20} />
+                {TEXT[opening ? 'opening' : 'inviteLink'][lang]}
+            </button>
+            {problem && (
+                <span role="alert" className={styles.error}>
+                    {TEXT[problem][lang]}
+                </span>
+            )}
+        </>
+    );
+}
 
 export function VersusMenu({ language: lang, world, onDepart }: TProps) {
     const chooser = useRef<HTMLDialogElement>(null);
@@ -50,7 +98,7 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                 {opened && (
                     <div className={ridge.plate + ' ' + styles.plate}>
                         <header className={styles.header}>
-                            <h2>{TEXT.oneScreen[lang]}</h2>
+                            <h2>{TEXT.together[lang]}</h2>
                             <ArmorButton
                                 size="icon"
                                 type="button"
@@ -110,17 +158,23 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                             </div>
                         </div>
                         <p className={styles.tip}>{TEXT.assisted[lang]}</p>
-                        <Link
-                            className={ridge.plate + ' ' + ridge.play + ' ' + styles.launch}
-                            href={href}
-                            prefetch={false}
-                            onNavigate={() => {
-                                chooser.current?.close();
-                                onDepart();
-                            }}
-                        >
-                            {TEXT.togetherPlay[lang]}
-                        </Link>
+                        <div className={styles.launches}>
+                            <Link
+                                className={'armor-key ' + styles.launch}
+                                href={href}
+                                prefetch={false}
+                                onNavigate={() => {
+                                    chooser.current?.close();
+                                    onDepart();
+                                }}
+                            >
+                                {TEXT.playLocal[lang]}
+                            </Link>
+                            <InviteButton
+                                lang={lang}
+                                options={{ mode, world, assist: [assist[0], assist[1]] }}
+                            />
+                        </div>
                     </div>
                 )}
             </dialog>

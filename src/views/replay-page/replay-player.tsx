@@ -186,7 +186,11 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
         <main
             data-mode={versus?.mode}
             data-world={replay.version === 6 ? (replay.world ?? 'mountains') : undefined}
-            className="safe-area-inset flex h-dvh flex-col justify-center overflow-hidden bg-bg"
+            className={
+                'safe-area-inset flex h-dvh flex-col justify-center overflow-hidden ' +
+                (versus ? 'battle-theme ' + styles.view : 'bg-bg')
+            }
+            data-sky={versus ? pickSkyPreset(versus.seed).id : undefined}
         >
             <div
                 className="relative min-h-0 w-full overflow-hidden"

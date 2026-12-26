@@ -4,7 +4,9 @@ import type { TShotStrip } from './wow/shot-strip';
 import { DEFAULT_WORLD, EWeaponKind, otherPilot, type TVersus, type TWorld } from '@/shared/model';
 import { PILOTS, teamGrumble } from './pilots.messages';
 import { BattleEvents, deriveOutcome } from '../model/battle-events';
-import { BattleSimulation } from '../model/battle-simulation';
+import { BattleSimulation, type TBattleConfig } from '../model/battle-simulation';
+import { catchUp } from '../model/room-match';
+import type { TRoomMove } from '@/entities/rooms';
 import type { TShotResult } from './battle-round';
 import type { TReplayV6, TReplayInsets } from '@/entities/replays';
 import { launchDirection } from './battle-shot';
@@ -184,6 +186,8 @@ export type TGamePlayCallbacks = {
 
 /** Опции движка. `fixedLogicalSize` включает режим воспроизведения реплея. */
 export type TGamePlayOptions = {
+    controllers?: TBattleConfig['controllers'];
+    restore?: readonly TRoomMove[];
     world?: TWorld;
     versus?: TVersus;
     playback?: boolean;
@@ -286,10 +290,14 @@ export class GamePlay {
     readonly world: TWorld;
     private readonly versus?: TVersus;
     private readonly playback: boolean;
+    private readonly controllers?: TBattleConfig['controllers'];
+    private readonly restore?: readonly TRoomMove[];
+    private restoring = false;
     private readonly rules?: TBattleRules;
     private classicField?: { width: number; height: number; insets: TReplayInsets };
     private elapsed = 0;
     private readonly events = new BattleEvents((event) => {
+        if (this.restoring) return;
         if (this.simulation) this.presentBattleEvent(event);
         if (this.wow && event.type === 'move') {
             const tank = event.side === 'player' ? this.leftTank : this.rightTank;
@@ -455,6 +463,8 @@ export class GamePlay {
         this.world = options?.world ?? DEFAULT_WORLD;
         this.versus = options?.versus;
         this.playback = !!options?.playback;
+        this.controllers = options?.controllers;
+        this.restore = options?.restore;
         if (this.versus?.mode === 'team') this.botTrail = new GhostTrail();
         this.fixedLogicalSize = options?.fixedLogicalSize;
         this.leftSkinId = this.versus
@@ -1270,6 +1280,7 @@ export class GamePlay {
         this.fit();
         const mode =
             typeof seed === 'string' && DAILY_SEED_PATTERN.test(seed) ? 'daily' : 'standard';
+        this.restoring = !!this.restore?.length;
         const battle = new BattleSimulation(
             {
                 seed,
@@ -1279,17 +1290,23 @@ export class GamePlay {
                 world: this.world,
                 ...(this.versus ?? { mode }),
                 botLevel: rules.botLevel,
-                controllers: this.playback ? ['replay', 'replay'] : undefined,
+                controllers: this.playback ? ['replay', 'replay'] : this.controllers,
             },
             this.events,
             rules,
         );
+        if (this.restore?.length) {
+            if (!catchUp(battle, this.restore) || !battle.ready)
+                throw new Error('Несовместимый журнал комнаты');
+            this.restoring = false;
+        }
         this.simulation = battle;
         if (this.isPaused) battle.setPaused(true);
         this.ground = battle.ground;
         this.leftTank = battle.player;
         this.rightTank = battle.enemy;
         if (this.versus?.mode !== 'duel') this.rightTank.gunpointAngle = Math.PI + 0.19;
+        if (this.restore?.length) this.events.turn(battle.side, battle.wind, battle.pilot);
         this.callbacks.onFieldInit?.({ width, height, insets: this.arenaInsets });
         this.ground.attachAppearance(
             GamePlay.images.sand,
@@ -1489,7 +1506,11 @@ export class GamePlay {
         scene.shots.behindTanks(ctx, now, scene.wind, this.innerHeight, ground.heights);
         // Начало направляющей скрывается внутри ствола, не перекрывая лицо.
         const active = this.simulation?.activeTank ?? leftTank;
-        if (this.simulation?.ready && active.weapons.length) {
+        if (
+            this.simulation?.ready &&
+            active.weapons.length &&
+            this.simulation.driver !== 'remote'
+        ) {
             const target = this.simulation.targetTank;
             if (this.simulation.pilot !== undefined)
                 scene.marker(ctx, active, this.simulation.pilot);
