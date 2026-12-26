@@ -21,7 +21,7 @@ export function oval(
     ctx.fill();
 }
 
-function star(ctx: TContext, x: number, y: number, r: number, angle: number) {
+export function star(ctx: TContext, x: number, y: number, r: number, angle: number) {
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
         const a = (i * Math.PI) / 5 + angle;
@@ -38,7 +38,7 @@ function star(ctx: TContext, x: number, y: number, r: number, angle: number) {
     oval(ctx, x - r * 0.22, y - r * 0.21, r * 0.105, r * 0.14, '#fffada', 0.55);
 }
 
-function smile(ctx: TContext, x: number, y: number, size: number) {
+export function smile(ctx: TContext, x: number, y: number, size: number) {
     oval(ctx, x - size * 0.43, y, size * 0.115, size * 0.166, INK);
     oval(ctx, x + size * 0.43, y, size * 0.115, size * 0.166, INK);
     ctx.beginPath();
