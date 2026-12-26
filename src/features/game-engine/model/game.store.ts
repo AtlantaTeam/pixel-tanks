@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { TReplayMove } from '@/entities/replays';
-import type { TWeapon } from '@/shared/model';
+import type { TBattleOutcome, TSide, TWeapon } from '@/shared/model';
 import { MAX_HP, MOVE_BUDGET } from '@/shared/config';
 import { EMPTY_ARENA_INSETS, type TArenaInsets } from '../lib/arena-insets';
 import { clampPower } from '../lib/power';
@@ -10,8 +10,7 @@ import { clampPower } from '../lib/power';
 // Реэкспортим, чтобы не менять существующие импорты внутри `game-engine`.
 export { MAX_HP, MOVE_BUDGET };
 
-/** Сторона боя, по которой адресуются HP и урон. Левый танк — игрок, правый — бот. */
-export type TSide = 'player' | 'enemy';
+export type { TBattleOutcome, TSide };
 
 /**
  * Фаза хода — по ней экран блокирует ввод и подписывает лок (handoff «Состояние»):
@@ -25,9 +24,6 @@ export type TSide = 'player' | 'enemy';
  * `true` после первого выстрела — на это и опираются e2e-барьеры геометрии HUD.
  */
 export type TPhase = 'idle' | 'aiming' | 'flight' | 'resolving' | 'over';
-
-/** Исход законченного боя. Выводится из HP (не из очков) — см. `deriveOutcome`. */
-export type TBattleOutcome = 'victory' | 'defeat' | 'draw';
 
 /** Держит HP в границах боя: не ниже 0 и не выше максимума. */
 const clampHp = (hp: number) => Math.min(MAX_HP, Math.max(0, hp));

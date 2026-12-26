@@ -1,15 +1,6 @@
-/**
- * Идентификатор геометрии (силуэта) корпуса+ствола. `classic` — форма дефолтного
- * танка (старые `left-tank.svg`/`gunpoint.svg`, перенесённая в шаблон), `heavy` —
- * силуэт из прототипа `docs/game-visuals/svg-proto/hull-heavy.svg`.
- */
-export type TTankGeometryId = 'classic' | 'heavy';
+import type { TTankGeometryId, TTankPaletteId, TTankSkinId } from '@/shared/model';
 
-/** Идентификатор цветовой палитры скина. */
-export type TTankPaletteId = 'verdant' | 'crimson' | 'amber';
-
-/** Идентификатор скина — пара геометрия+палитра, ключ реестра и кэша отрисовки. */
-export type TTankSkinId = `${TTankGeometryId}-${TTankPaletteId}`;
+export type { TTankGeometryId, TTankPaletteId, TTankSkinId };
 
 /**
  * Цвета скина. Ровно эти четыре роли используют геометрии (см. `lib/geometry-*`):

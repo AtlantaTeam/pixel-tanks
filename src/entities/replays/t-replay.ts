@@ -68,6 +68,8 @@ export type TReplayInsets = {
  * версии. Пока — принято как есть, и написано здесь, а не подразумевается.
  */
 export type TReplay = {
+    /** Не даём передать запись v6 в старый кодек, который потерял бы правила и слоты. */
+    version?: never;
     seed: number | string;
     width: number;
     height: number;

@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { floor, getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
 import { getAudioEngine } from '@/shared/lib/audio';
 import type { TSeededRandom } from '@/shared/lib/random';
-import type { TCoords, TWeapon } from '@/shared/model';
+import type { TBattleEventSink, TCoords, TWeapon } from '@/shared/model';
 import { pickBotReply, resolveBotReplyCategory, type TBotReply } from '@/entities/bot-messages';
 import {
     DEFAULT_TANK_SKIN_ID,
@@ -93,6 +93,8 @@ export type TTanksWeapons = {
 export type TGameMode = 'idle' | 'fire' | 'angle' | 'move';
 
 export type TGamePlayCallbacks = {
+    /** Общий выход событий нового боя для сцены, музыки, HUD и статистики. */
+    onBattleEvent?: TBattleEventSink;
     /**
      * Попадание снаряда в танк: снимает урон с HP задетой стороны (HP-модель, §2.5).
      * `x`/`y` — центр очага взрыва (`bullet.explosionCenterX/Y`, CSS-пиксели
