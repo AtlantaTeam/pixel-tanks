@@ -27,6 +27,7 @@ import { BULLET_GRAVITY, fillTrajectoryPreview, TRAJECTORY_PREVIEW_POINTS } from
 import { formatAngle } from './format-angle';
 import { ParticlePool, damageFlashBurst, groundBurst, groundColumnBurst } from './particle-pool';
 import { weaponSpecFor } from './weapon-specs';
+import type { WowScene } from './wow/wow-scene';
 import { CameraShake } from './camera-shake';
 import { SlowMotion } from './slow-motion';
 import { BulletTrail } from './bullet-trail';
@@ -151,10 +152,12 @@ export type TGamePlayCallbacks = {
      * а не мигает обратно в «аим».
      */
     onShotEnd?: () => void;
+    onSceneFallback?: () => void;
 };
 
 /** Опции движка. `fixedLogicalSize` включает режим воспроизведения реплея. */
 export type TGamePlayOptions = {
+    wow?: boolean;
     /**
      * Фиксированный логический размер поля. Задан → движок ведёт всю физику в
      * этих пикселях независимо от размера canvas на экране (canvas вписывается
@@ -253,7 +256,10 @@ export class GamePlay {
      * одну подпись; оба сразу не включаются (разные типы ввода).
      */
     showBarrelReadout = false;
-    private isImagesLoaded = false;
+    private readonly wow: boolean;
+    private scene?: WowScene;
+    private inStep = false;
+    private destroyed = false;
     allWeapons: TTanksWeapons;
     callbacks: TGamePlayCallbacks;
     private readonly audio = getAudioEngine();
@@ -386,6 +392,7 @@ export class GamePlay {
                 : undefined;
         this.weatherModifier = weatherModifierFor(this.precipPreset?.id);
         this.seed = options?.seed;
+        this.wow = options?.wow === true;
         // Косметика (частицы, тряска) — на ОТДЕЛЬНОМ потоке random: CameraShake
         // берёт значения каждый кадр тряски, а число кадров зависит от FPS.
         // На общем потоке это недетерминированно сдвигало бы выборки бота
@@ -579,9 +586,10 @@ export class GamePlay {
         ctx.lineJoin = 'round';
         ctx.lineWidth = 4;
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-        ctx.strokeText(label, x, y);
+        const labelY = this.scene ? Math.min(y - 9, activeTank.gunpointY - 15) : y;
+        ctx.strokeText(label, x, labelY);
         ctx.fillStyle = color;
-        ctx.fillText(label, x, y);
+        ctx.fillText(label, x, labelY);
         ctx.restore();
     }
 
@@ -601,6 +609,28 @@ export class GamePlay {
             this.animate();
             return;
         }
+        if (this.wow) {
+            void this.loadScene();
+            return;
+        }
+        this.loadClassicImages();
+    };
+
+    private async loadScene() {
+        const sceneModule = await import('./wow/wow-scene').catch(() => undefined);
+        if (this.destroyed) return;
+        const parts = await sceneModule?.loadHeroParts();
+        if (this.destroyed) return;
+        if (!sceneModule || !parts) {
+            this.callbacks.onSceneFallback?.();
+            this.loadClassicImages();
+            return;
+        }
+        this.scene = new sceneModule.WowScene(this.seed ?? 0, this.reducedMotion, parts);
+        this.initPaint();
+    }
+
+    private loadClassicImages() {
         // Песок берём общим загрузчиком `loadSandImage` (`game-assets.ts`), а не
         // своим `new Image()` (ревью #585): там уже и ожидание `decode` (`load` —
         // это «байты пришли», а террейн рисуется по этому промису ровно один раз,
@@ -620,12 +650,12 @@ export class GamePlay {
             loadTankSkinImages(this.leftSkinId),
             loadTankSkinImages(this.rightSkinId),
         ]).then(([, leftSkinImages, rightSkinImages]) => {
+            if (this.destroyed) return;
             this.leftSkinImages = leftSkinImages;
             this.rightSkinImages = rightSkinImages;
-            this.isImagesLoaded = true;
             this.initPaint();
         });
-    };
+    }
 
     // Подгоняет бэкинг-стор canvas под CSS-размер и devicePixelRatio.
     // innerWidth/innerHeight — ЛОГИЧЕСКИЕ (CSS) пиксели: вся физика и рисование
@@ -857,7 +887,7 @@ export class GamePlay {
             this.leftTank.shadow = shadow;
             this.rightTank.shadow = shadow;
         }
-        if (this.ctx) {
+        if (this.ctx && !this.scene) {
             this.ground.draw(this.ctx);
         }
         this.animate();
@@ -938,6 +968,8 @@ export class GamePlay {
             if (this.wasShaking && !shakeActive && this.ctx) {
                 this.fullRedraw();
                 this.wasShaking = false;
+            } else if (this.scene?.shots.active(now)) {
+                this.presentScene(now);
             }
             return;
         }
@@ -946,6 +978,7 @@ export class GamePlay {
         this.prevTimestamp = now;
         // Дрожание — по реальному времени шага, чтобы длительность не зависела
         // от FPS/slow-mo (смещение пересчитывается и применяется в fullRedraw).
+        this.inStep = true;
         this.camera.update(stepDt);
         this.wasShaking = this.camera.isActive();
         if (particlesAlive || shakeActive) {
@@ -1014,7 +1047,7 @@ export class GamePlay {
         // Частицы и след — поверх всего (сцена, взрыв, снаряд уже нарисованы этим кадром).
         // Каждая точка следа сама очищает свой прошлый прямоугольник (bullet-trail.ts),
         // поэтому trail.draw безопасен и без fullRedraw этого кадра.
-        if (particlesAlive) {
+        if (particlesAlive && !this.scene) {
             this.particles.draw(this.ctx);
         }
         if (trailActive) {
@@ -1029,13 +1062,43 @@ export class GamePlay {
             const dpr = getDevicePixelRatio();
             this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
+        this.inStep = false;
+        this.presentScene(now);
     };
+
+    // Движение танков и осыпание кратера привязаны к старым вызовам draw.
+    // Оформление читает итог тика и не вызывает их повторно.
+    private presentScene(now: number) {
+        const { ctx, scene, ground, leftTank, rightTank } = this;
+        if (!scene || !ctx || !ground || !leftTank || !rightTank) return;
+        const dpr = getDevicePixelRatio();
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, this.camera.offsetX * dpr, this.camera.offsetY * dpr);
+        scene.landscape(
+            ctx,
+            this.innerWidth,
+            this.innerHeight,
+            ground,
+            this.arenaZone,
+            this.bullet,
+            now,
+        );
+        this.drawGhostTrails(ctx);
+        scene.shots.behindTanks(ctx, now, this.wind, this.innerHeight, ground.heights);
+        // Начало направляющей скрывается внутри ствола, не перекрывая лицо.
+        if (this.showAimPreview) this.drawAimPreview(ctx);
+        else if (this.showBarrelReadout) this.drawBarrelReadoutOnly(ctx);
+        scene.tank(ctx, leftTank, false, now, ground.heights);
+        scene.tank(ctx, rightTank, true, now, ground.heights);
+        scene.shots.draw(ctx, now);
+        ctx.restore();
+    }
 
     private tankAreaRedraw(tanks: Tank[]) {
         // Линия прицела и подпись у ствола могут выходить далеко за паддинг вокруг
         // танка — точечная перерисовка их не очистит, поэтому при активном
         // предпросмотре (жест) ИЛИ подписи у ствола (hover мышью, #565) берём fullRedraw.
-        if (this.showAimPreview || this.showBarrelReadout) {
+        if (this.scene || this.showAimPreview || this.showBarrelReadout) {
             this.fullRedraw();
             return;
         }
@@ -1087,6 +1150,8 @@ export class GamePlay {
      * структурно, а не «поправлено на 5 пикселей».
      */
     private groundBandRedraw(from: number, to: number) {
+        // Сменная сцена соберёт кадр целиком после обновления обоих танков.
+        if (this.scene) return;
         if (this.ctx && this.ground) {
             this.ctx.clearRect(from, 0, to - from, this.innerHeight);
             this.ground.draw(this.ctx, from, to);
@@ -1102,6 +1167,14 @@ export class GamePlay {
 
     fullRedraw() {
         if (!this.ctx || !this.leftTank || !this.rightTank || !this.ground) return;
+        if (this.scene) {
+            this.ground.syncHeights();
+            this.leftTank.draw(this.ctx, this.mousePos, this.ground, false);
+            this.rightTank.draw(this.ctx, this.mousePos, this.ground, false);
+            this.lastRedraw = 'full';
+            if (!this.inStep) this.presentScene(this.lastFrameTs);
+            return;
+        }
         // Screen shake: сдвигаем всю сцену на смещение камеры (0 вне тряски).
         // Трансформ включает dpr, сдвиг задаём в CSS-пикселях (× dpr).
         const ox = this.camera.offsetX;
@@ -1213,12 +1286,13 @@ export class GamePlay {
         // поверх растущего взрыва. Гейт по `detonated`, а не `explosionRadius === 0`:
         // у кластера радиус сбрасывается в ноль на каждой смене очага (ловушка #483).
         if (!this.bullet.detonated) {
-            this.trail.emit(
-                this.bullet.x,
-                this.bullet.y,
-                this.bullet.spec.trail.life,
-                this.bullet.spec.trail.size,
-            );
+            if (!this.scene)
+                this.trail.emit(
+                    this.bullet.x,
+                    this.bullet.y,
+                    this.bullet.spec.trail.life,
+                    this.bullet.spec.trail.size,
+                );
             // Призрачная трасса (issue #543): те же живые точки полёта, что и у
             // затухающего следа выше — реально пройденный путь, не пересчитанная
             // дуга (детерминизм реплея не тронут).
@@ -1241,19 +1315,21 @@ export class GamePlay {
             // и звук трижды (ловушка #483).
             if (!this.bullet.detonated) {
                 this.bullet.detonated = true;
+                this.scene?.shots.impact(this.bullet, this.lastFrameTs);
                 this.resolveDetonation();
             }
-            this.bullet.drawExplosion(ctx);
+            this.bullet.drawExplosion(this.scene ? null : ctx);
             // Смена очага кластера: частицы и тряска нового очага + один
             // принудительный fullRedraw, иначе круг предыдущего очага останется грязью.
             if (this.bullet.consumeFocusAdvanced()) {
+                this.scene?.shots.impact(this.bullet, this.lastFrameTs);
                 this.emitFocusBurst();
                 this.fullRedraw();
             }
         }
 
         if (!this.bullet.isFinished) {
-            this.bullet?.draw(ctx);
+            if (!this.scene) this.bullet.draw(ctx);
             return;
         }
         // Владение призрачной трассой (issue #543): своя трасса заменяется здесь на
@@ -1474,6 +1550,7 @@ export class GamePlay {
             this.wind,
             spec,
         );
+        this.scene?.shots.fire(activeTank, this.bullet, this.lastFrameTs);
         void this.audio.playSfx('fire');
         activeTank.fire(weaponType);
     };
@@ -1543,6 +1620,7 @@ export class GamePlay {
     }
 
     destroy() {
+        this.destroyed = true;
         if (this.rafTimerId !== undefined) {
             cancelAnimationFrame(this.rafTimerId);
             this.rafTimerId = undefined;

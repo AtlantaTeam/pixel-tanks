@@ -281,7 +281,7 @@ export class Bullet {
      * и ореолов впереди. Радиус кратера (`craterRadiusFactor`) и его глубина
      * (`craterYOffsetFactor`) идут через `floor` — дробный радиус ломает `ground.fall`.
      */
-    drawExplosion = (ctx: CanvasRenderingContext2D) => {
+    drawExplosion = (ctx: CanvasRenderingContext2D | null) => {
         this.dx = 0;
         this.dy = 0;
         this.radius = 0;
@@ -292,7 +292,9 @@ export class Bullet {
 
         // Единый примитив кадра взрыва (общий с витриной): градиент до фронта плюс
         // обод ударной волны РОВНО по фронту, ничего впереди него (ловушка #483).
-        paintExplosionFocus(ctx, cx, cy, this.explosionRadius, colors, this.spec.silhouette);
+        // При внешнем рендере нужен только шаг очага, без стандартного спрайта.
+        if (ctx)
+            paintExplosionFocus(ctx, cx, cy, this.explosionRadius, colors, this.spec.silhouette);
 
         this.explosionRadius += growthPerFrame;
         if (this.explosionRadius >= this.focusMaxRadius) {

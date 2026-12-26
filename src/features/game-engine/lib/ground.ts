@@ -314,14 +314,33 @@ export class Ground {
     private renderLayer() {
         const ctx = this.ensureLayerCtx();
         if (!ctx) return;
-        this.isFalling = false;
-        this.fallingFrom = -1;
-        this.fallingTo = -1;
         ctx.clearRect(0, 0, this.innerWidth, this.innerHeight);
         ctx.strokeStyle = this.color;
         ctx.lineWidth = 2;
         ctx.translate(0, this.innerHeight);
         ctx.beginPath();
+        this.updateColumns(ctx);
+        ctx.stroke();
+        ctx.translate(0, -this.innerHeight);
+        this.decorateWithSand(ctx, 0, this.innerWidth);
+        this.applyTint(ctx);
+        this.darkenCraters(ctx);
+        this.highlightCrest(ctx);
+        this.layerDirty = false;
+    }
+
+    /** Другой рендерер строит свою поверхность по heights. Ему нужен ровно
+     * тот же проход осыпания, без создания и заливки слоя песка. */
+    syncHeights() {
+        if (!this.layerDirty) return;
+        this.updateColumns();
+        this.layerDirty = false;
+    }
+
+    private updateColumns(ctx?: CanvasRenderingContext2D) {
+        this.isFalling = false;
+        this.fallingFrom = -1;
+        this.fallingTo = -1;
         for (let x = 0; x < this.innerWidth; x += 1) {
             if (typeof this.explosionHeights[x] === 'object') {
                 this.isFalling = true;
@@ -331,8 +350,8 @@ export class Ground {
                 const bottomY = this.innerHeight - bulletY - delta / 2;
                 if (delta) {
                     const h = -this.heights[x] + delta / 2;
-                    ctx.moveTo(x, -this.heights[x]);
-                    ctx.lineTo(x, h < 0 ? h : 0);
+                    ctx?.moveTo(x, -this.heights[x]);
+                    ctx?.lineTo(x, h < 0 ? h : 0);
                     if (this.heights[x] > bottomY && bottomY > 0) {
                         this.heights[x] -= 1;
                     }
@@ -341,20 +360,13 @@ export class Ground {
                     this.explosionHeights[x] = 0;
                 }
                 const h = -this.heights[x] + delta / 2;
-                ctx.moveTo(x, 0);
-                ctx.lineTo(x, h < 0 ? h : 0);
+                ctx?.moveTo(x, 0);
+                ctx?.lineTo(x, h < 0 ? h : 0);
             } else {
-                ctx.moveTo(x, 0);
-                ctx.lineTo(x, -this.heights[x]);
+                ctx?.moveTo(x, 0);
+                ctx?.lineTo(x, -this.heights[x]);
             }
         }
-        ctx.stroke();
-        ctx.translate(0, -this.innerHeight);
-        this.decorateWithSand(ctx, 0, this.innerWidth);
-        this.applyTint(ctx);
-        this.darkenCraters(ctx);
-        this.highlightCrest(ctx);
-        this.layerDirty = false;
     }
 
     /**

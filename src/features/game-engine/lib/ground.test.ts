@@ -245,6 +245,30 @@ describe('Ground: offscreen-кэш террейна (.claude/rules/canvas.md)', 
         vi.restoreAllMocks();
     });
 
+    it('внешний рендер не меняет ни одного шага осыпания, включая перекрытие воронок', () => {
+        const original = new Ground(120, 100, createSeededRandom('42'));
+        const alternate = new Ground(120, 100, createSeededRandom('42'));
+        const ctx = makeDestCtx() as unknown as CanvasRenderingContext2D;
+
+        for (let frame = 0; frame < 70; frame++) {
+            for (const ground of [original, alternate]) {
+                ground.beginFrame();
+                if (frame === 0) ground.fall(52, 70, 20);
+                if (frame === 12) ground.fall(60, 77, 13);
+                if (frame === 23) ground.fall(0, 84, 7);
+            }
+            original.draw(ctx);
+            alternate.syncHeights();
+            alternate.syncHeights();
+
+            expect(alternate.heights).toEqual(original.heights);
+            expect(alternate.fallingFrom).toBe(original.fallingFrom);
+            expect(alternate.fallingTo).toBe(original.fallingTo);
+            expect(alternate.isFalling).toBe(original.isFalling);
+        }
+        expect(alternate.isFalling).toBe(false);
+    });
+
     it('draw() строит path в offscreen-слое один раз, пока рельеф не меняется', () => {
         const ground = new Ground(100, 100, createSeededRandom(1));
         const destCtx = makeDestCtx();

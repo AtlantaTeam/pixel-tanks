@@ -87,6 +87,7 @@ const GESTURE_ZONE_INSET =
     'top-[242px] right-[10px] bottom-[196px] left-[10px] md:top-[128px] md:bottom-[168px] lg:bottom-[124px] xl:top-[98px]';
 
 type TGameCanvasProps = {
+    wow?: boolean;
     seed?: number | string;
 };
 
@@ -126,7 +127,7 @@ function commitPlayerShot(
 }
 
 export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(function GameCanvas(
-    { seed }: TGameCanvasProps,
+    { seed, wow }: TGameCanvasProps,
     ref,
 ) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -140,6 +141,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // Сид боя фиксируем один раз на монтирование: тот же сид получают и движок
     // (рельеф/ветер/бот), и фоновое небо (`SkyBackground`) — пресет и стартовое
     // положение облаков совпадают с боем. Без seed-пропа — случайный бой (Date.now).
+    const [classicSky, setClassicSky] = useState(!wow);
     const [battleSeed] = useState<number | string>(() => seed ?? Date.now());
     // Скины танков (issue #481): свой — из сохранённого предпочтения (читается
     // один раз на старте боя, как и battleSeed — смена скина в настройках
@@ -258,7 +260,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     // Клэмп по зоне жеста (handoff: бабл «не заходит в полосы HUD») —
                     // та же зона, что и у чипа прицела, её верхняя граница совпадает с
                     // низом верхнего оверлея на любом брейкпоинте.
-                    const rawY = bot.y - bot.tankHeight;
+                    // Оставляем место под языки огня и всплывающее число урона.
+                    const rawY = bot.y - bot.tankHeight - (wow ? 38 + 85 * bot.scale : 0);
                     const containerRect = canvasRef.current?.getBoundingClientRect();
                     const zoneRect = zoneRef.current?.getBoundingClientRect();
                     const y =
@@ -300,6 +303,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 // бота: у обоих выстрел — это переход aiming → flight.
                 onShotStart: () => fireStore(),
                 onShotEnd: () => setPhase('aiming'),
+                onSceneFallback: () => setClassicSky(true),
             },
             createSeededRandom(battleSeed),
             // Отдельный поток для косметики (частицы, тряска): их FPS-зависимое
@@ -307,7 +311,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             createFxRandom(battleSeed),
             // Сид боя — модели света сцены (#545): тот же сид, что у неба
             // (`SkyBackground`), поэтому тень/тонировка согласованы с диском светила.
-            { leftSkinId, rightSkinId, seed: battleSeed },
+            { leftSkinId, rightSkinId, seed: battleSeed, wow },
         );
         gameRef.current = game;
         game.loadImages();
@@ -532,7 +536,9 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             {/* Слоистое небо под рельефом (#479): отдельный канвас за игровым.
                 Игровой канвас прозрачен (`clearRect` открывает это небо вместо
                 чёрного фона), поэтому `bg-bg` с него снят. */}
-            <SkyBackground seed={battleSeed} wind={wind} className="absolute inset-0" />
+            {classicSky && (
+                <SkyBackground seed={battleSeed} wind={wind} className="absolute inset-0" />
+            )}
             <canvas
                 ref={canvasRef}
                 // Точка входа e2e к состоянию движка: `GamePlay.activateMode` пишет сюда
@@ -745,6 +751,11 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     // у трека HP и плашки смены ветра.
                     key={`${damageNumber.x}:${damageNumber.y}:${damageNumber.amount}`}
                     hit={damageNumber}
+                    className={
+                        wow
+                            ? 'drop-shadow-[0_1px_2px_black] [-webkit-text-stroke:0.6px_black]'
+                            : undefined
+                    }
                     onExpire={() => setDamageNumber(null)}
                 />
             )}

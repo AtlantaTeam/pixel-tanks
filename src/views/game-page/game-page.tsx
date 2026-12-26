@@ -21,6 +21,7 @@ import { TopHud } from '@/widgets/top-hud';
 
 type TGamePageProps = {
     seed?: string;
+    wow?: boolean;
 };
 
 /**
@@ -32,7 +33,7 @@ type TGamePageProps = {
  * здесь же, не её DOM-потомок (issue #448): свой слой поверх арены, позиция
  * не зависит от состава/высоты деки по брейкпоинту.
  */
-export function GamePage({ seed }: TGamePageProps = {}) {
+export function GamePage({ seed, wow }: TGamePageProps = {}) {
     const [isPaused, setIsPaused] = useState(false);
     const resetGame = useGameStore((s) => s.resetGame);
     const gameApiRef = useRef<TGameCanvasHandle>(null);
@@ -48,7 +49,7 @@ export function GamePage({ seed }: TGamePageProps = {}) {
             {...themeAttrs({ faction: isBotTurn ? 'enemy' : undefined })}
         >
             <SceneMusic track="battle" />
-            <GameCanvas ref={gameApiRef} seed={seed} />
+            <GameCanvas key={wow ? 'wow' : 'classic'} ref={gameApiRef} seed={seed} wow={wow} />
             <TopHud onPauseClick={() => setIsPaused(true)} />
             <AmmoEmptyToast />
             {/* Плашка смены ветра бурей (#547): свой слой поверх арены, как
