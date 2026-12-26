@@ -129,7 +129,7 @@ export class TogetherGame {
                     Math.max(56, pairSize(w, h))
             ) {
                 player.starAt = now;
-                this.game.room.cue('fireflyCatch');
+                this.game.room.cue('fireflyCatch', side);
                 partner.lightAt = now + 920;
             }
             // Один может заранее положить палец и дождаться второго.
@@ -158,7 +158,7 @@ export class TogetherGame {
     }
 
     private send(side: TSide, now: number) {
-        this.game.room.cue('ballToss');
+        this.game.room.cue('ballToss', side);
         this.sender = side;
         this.sentAt = now;
         this.returning = false;
@@ -213,7 +213,8 @@ export class TogetherGame {
         const receiver = this.players[1 - this.sender];
         const arrival = this.sentAt + TOSS_MS;
         if (now < arrival) return;
-        if (receiver.caughtAt !== arrival && now - arrival < 350) this.game.room.cue('ballCatch');
+        if (receiver.caughtAt !== arrival && now - arrival < 350)
+            this.game.room.cue('ballCatch', receiver.side);
         receiver.caughtAt = receiver.gloveAt = arrival;
         if (this.returning && now >= arrival + CATCH_MS)
             this.send(receiver.side, arrival + CATCH_MS);

@@ -28,6 +28,7 @@ export type TKidCue =
     | 'littleHearts'
     | 'starOrbit'
     | 'whaleFountain'
+    | 'comet'
     | 'planetSmile'
     | 'crystalChime'
     | 'rocketWiggle'
@@ -51,7 +52,7 @@ export type TKidCue =
     | TWonder
     | 'sleep';
 
-export type TPlayCue = (name: TKidCue) => void;
+export type TPlayCue = (name: TKidCue, side?: 0 | 1) => void;
 
 const SOUNDS = {
     chick: ['eggCrack', 'chickHatch', 'chickBoards', 'starDelivery'],
@@ -183,11 +184,11 @@ export class Playroom {
         }
     }
 
-    touch(x: number, y: number, now: number) {
+    touch(x: number, y: number, now: number, side?: 0 | 1) {
         const item = this.find(x, y);
         if (item) {
             item.answer(this.random, now);
-            this.cue(item.voice ?? REPLIES[item.reply]);
+            this.cue(item.voice ?? REPLIES[item.reply], side);
         }
         if (
             this.nextAt === Infinity &&

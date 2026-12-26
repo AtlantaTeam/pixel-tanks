@@ -147,8 +147,10 @@ export class KidsGame {
         s.duration = Math.min(MAX_FLIGHT_MS, 245 + distance * 0.5);
         s.start = this.lastShot = now;
         s.landed = false;
-        const item = this.room.touch(x, y, now);
-        if (this.rockets && item && this.room.pilots.includes(item)) this.room.cue('rocketWiggle');
+        const side = x < width / 2 ? 0 : 1;
+        const item = this.room.touch(x, y, now, side);
+        if (this.rockets && item && this.room.pilots.includes(item))
+            this.room.cue('rocketWiggle', side);
         const next = item?.surprise();
         const friend = next ? SURPRISES.indexOf(next) : -1;
         this.previous =
@@ -197,8 +199,9 @@ export class KidsGame {
             if (!s.landed && now >= impact) {
                 s.landed = true;
                 if (now - impact < 350) {
-                    this.room.cue(this.rockets ? 'starBurst' : 'sandPuff');
-                    this.room.cue(TOY_SOUNDS[s.surprise]);
+                    const side = s.toX < 0.5 ? 0 : 1;
+                    this.room.cue(this.rockets ? 'starBurst' : 'sandPuff', side);
+                    this.room.cue(TOY_SOUNDS[s.surprise], side);
                 }
                 // Промах другого пальца не должен обрывать прыжок от попадания.
                 if (this.reaction === 'hop' && !s.hit && impact - this.lastImpact < 870) continue;

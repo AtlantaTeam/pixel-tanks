@@ -23,7 +23,7 @@ import { pillow, blanket } from './bedtime';
 import { TogetherGame } from '../model/together-game';
 import { paintTogether } from './together-scene';
 import { paintFriend } from './friends';
-import { KidsSound } from './kids-sound';
+import { KidsSound, type TKidsVolume } from './kids-sound';
 import { oval } from './drawing';
 import { butterfly, flower, paintShot, paintTap } from './surprises';
 
@@ -115,13 +115,9 @@ function scoop(ctx: CanvasRenderingContext2D, x: number, r: number, w: number, h
 
 export class KidsScene {
     private space?: SpaceScene;
-    private enabled = false;
-    private sound: KidsSound & { play?: TPlayCue } = new KidsSound();
-    private cue: TPlayCue = (event) => {
-        if (!this.enabled || this.disposed || this.asleep) return;
-        // Пока у звукового модуля нет отдельных голосов, сохраняем штатный тихий пуск.
-        if (this.sound.play) this.sound.play(event);
-        else if (event === 'rocketLaunch' || event === 'tankLaunch') this.sound.pop();
+    private sound = new KidsSound();
+    private readonly cue: TPlayCue = (event, side) => {
+        if (!this.disposed && !this.asleep) this.sound.event(event, side);
     };
     private game = new KidsGame(Date.now(), this.cue);
     together?: TogetherGame;
@@ -166,6 +162,14 @@ export class KidsScene {
         this.loop();
     }
 
+    adultMenu(open: boolean) {
+        this.sound.adultMenu(open);
+    }
+
+    previewSound(mode: TKidsVolume) {
+        if (!this.disposed && !this.game.started) this.sound.preview(mode);
+    }
+
     showWorld(space?: SpaceScene) {
         if (this.disposed || this.game.started) return;
         this.space = space;
@@ -179,7 +183,6 @@ export class KidsScene {
         window.clearTimeout(this.alarm);
         this.together?.cancel();
         this.together = undefined;
-        this.enabled = false;
         this.sound.stop();
         this.sound = new KidsSound();
         this.asleep = false;
@@ -188,14 +191,13 @@ export class KidsScene {
         this.loop();
     }
 
-    start(minutes: TMinutes, sound: boolean, players: TPlayers = 1) {
+    start(minutes: TMinutes, sound: TKidsVolume, players: TPlayers = 1) {
         if (this.game.started || this.disposed) return;
         const now = Date.now();
         this.game.start(minutes, now);
         this.space?.wake(now);
         if (players === 2) this.together = new TogetherGame(this.game);
-        this.enabled = sound;
-        if (sound) this.sound.start();
+        this.sound.start(sound, minutes, now, !!this.space);
         this.alarm = window.setTimeout(this.bedtime, this.game.deadline - now);
         this.draw(now);
     }
@@ -206,7 +208,7 @@ export class KidsScene {
         const shot = this.together
             ? this.together.press(id, x, y, this.w, this.h, now)
             : this.game.fire(x, y, this.w, this.h, now, this.motion.matches);
-        if (shot) this.cue(this.space ? 'rocketLaunch' : 'tankLaunch');
+        if (shot) this.sound.shot(shot, this.together && x >= this.w * 0.5 ? 1 : 0);
     };
 
     private bedtime = () => {
@@ -214,11 +216,11 @@ export class KidsScene {
         this.cue('sleep');
         this.asleep = true;
         this.together?.cancel();
-        this.sound.stop();
         this.onSleep();
     };
 
     private visibility = () => {
+        this.sound.visibility(document.hidden);
         if (Date.now() >= this.game.deadline) this.bedtime();
         if (!document.hidden) this.draw(Date.now());
     };
@@ -262,7 +264,10 @@ export class KidsScene {
             this.draw(now);
         }
         if (!finished) this.frameId = requestAnimationFrame(this.loop);
-        else this.onSettled();
+        else {
+            this.sound.stop();
+            this.onSettled();
+        }
     };
 
     private draw(now: number) {
@@ -274,6 +279,7 @@ export class KidsScene {
         game.room.beginFrame();
         game.update(now);
         this.together?.update(now);
+        this.sound.update(now, this.together);
         ctx.clearRect(0, 0, w, h);
 
         // На низком экране стартовая карточка стоит между танчиками.

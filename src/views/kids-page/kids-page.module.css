@@ -89,17 +89,42 @@
     outline-offset: 3px;
 }
 .sound {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    min-height: 49px;
+    display: grid;
+    gap: 6px;
+    margin: 12px 0 16px;
+    font-weight: 750;
+    font-size: 13px;
+    color: #173451;
+}
+.sound button {
+    display: grid;
+    grid-template-rows: 21px auto;
+    place-items: center;
+    padding: 4px 1px;
+    font-size: clamp(11px, 3.2vw, 13px);
     cursor: pointer;
 }
-.sound input {
-    width: 20px;
-    height: 20px;
-    accent-color: #225998;
+.sound .options {
+    grid-template-columns: 1.16fr 0.74fr 1.1fr;
+}
+@media (orientation: portrait) and (max-height: 635px) {
+    .sound {
+        margin: 6px 0 9px;
+    }
+    .sound button {
+        min-height: 44px;
+        grid-template-rows: auto;
+    }
+    .sound button svg {
+        display: none;
+    }
+    .card h1 {
+        font-size: 19px;
+    }
+    .card p {
+        margin: 6px 0;
+        font-size: 13px;
+    }
 }
 .start {
     display: flex;
@@ -317,7 +342,7 @@
         column-gap: 16px;
         row-gap: 9px;
         grid-template-columns: 1.14fr 1fr;
-        grid-template-areas: 'title time' 'worlds time' 'modes start' 'copy hint';
+        grid-template-areas: 'title time' 'worlds time' 'worlds sound' 'modes start' 'copy hint';
         align-items: center;
         position: relative;
         padding: 14px;
@@ -352,7 +377,7 @@
     }
     .card fieldset {
         grid-area: time;
-        align-self: start;
+        align-self: end;
     }
     .card legend {
         font-size: 13px;
@@ -362,8 +387,17 @@
         font-size: 13px;
     }
     .sound {
-        grid-area: time;
-        align-self: end;
+        grid-area: sound;
+        margin: 0;
+        font-size: 12px;
+    }
+    .sound button {
+        font-size: 11px;
+        min-height: 44px;
+        grid-template-rows: auto;
+    }
+    .sound button svg {
+        display: none;
     }
     .start {
         grid-area: start;
@@ -372,5 +406,34 @@
         grid-area: hint;
         margin-top: 0;
         font-size: 13px;
+    }
+}
+
+@media (orientation: portrait) and (max-height: 635px) {
+    .setup {
+        padding: 6px 10px 10px;
+    }
+    .card {
+        padding: 9px 11px;
+    }
+    .card h1 {
+        font-size: 18px;
+    }
+    .worlds svg {
+        max-height: 63px;
+    }
+    .worlds button {
+        font-size: 14px;
+    }
+    .card p {
+        font-size: 12px;
+        margin: 4px 0;
+    }
+    .sound {
+        font-size: 12px;
+        gap: 3px;
+    }
+    .hint {
+        margin-top: 6px;
     }
 }

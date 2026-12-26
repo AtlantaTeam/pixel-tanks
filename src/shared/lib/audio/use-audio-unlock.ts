@@ -15,7 +15,11 @@ export function useAudioUnlock(): void {
     useEffect(() => {
         const controller = new AbortController();
 
-        const unlock = () => {
+        const unlock = (event: Event) => {
+            // Сама кнопка запускает звук на click. Иначе после pointerdown
+            // она уже покажет «выключить» и этот же жест погасит музыку.
+            if (event.target instanceof Element && event.target.closest('[data-audio-start]'))
+                return;
             void getAudioEngine().resume();
             controller.abort();
         };

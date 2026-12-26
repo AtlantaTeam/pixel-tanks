@@ -17,7 +17,7 @@ describe('Конец сеанса', () => {
         const onSleep = vi.fn(),
             onSettled = vi.fn();
         const scene = new KidsScene(document.createElement('canvas'), onSleep, onSettled);
-        scene.start(5, false);
+        scene.start(5, 'off');
         vi.advanceTimersByTime(5 * 60_000 - 1);
         expect(onSleep).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
@@ -34,20 +34,20 @@ describe('Конец сеанса', () => {
         vi.stubGlobal('requestAnimationFrame', () => 1);
         const sleep = vi.fn();
         const scene = new KidsScene(document.createElement('canvas'), sleep, vi.fn());
-        scene.start(5, false, 2);
+        scene.start(5, 'off', 2);
         const first = scene.together!;
         first.press(2, 20, 110, 390, 844, Date.now());
         vi.advanceTimersByTime(299_990);
         scene.reset();
         expect(first.players[0].finger).toBeUndefined();
         expect(scene.together).toBeUndefined();
-        scene.start(10, false, 1);
+        scene.start(10, 'off', 1);
         vi.advanceTimersByTime(599_999);
         expect(sleep).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
         expect(sleep).toHaveBeenCalledOnce();
         scene.reset();
-        scene.start(5, false, 2);
+        scene.start(5, 'off', 2);
         expect(scene.together).not.toBe(first);
         expect(scene.together?.players[0].firedAt).toBe(-Infinity);
         vi.advanceTimersByTime(300_000);
@@ -58,7 +58,7 @@ describe('Конец сеанса', () => {
         vi.useFakeTimers();
         const sleep = vi.fn();
         const scene = new KidsScene(document.createElement('canvas'), sleep, vi.fn());
-        scene.start(15, false);
+        scene.start(15, 'off');
         scene.destroy();
         vi.advanceTimersByTime(18 * 60_000);
         document.dispatchEvent(new Event('visibilitychange'));

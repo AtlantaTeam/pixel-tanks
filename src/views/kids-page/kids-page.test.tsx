@@ -2,27 +2,35 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { vi, describe, it, expect, afterEach } from 'vitest';
 import { KidsPage } from './kids-page';
 
-const { start, showWorld, reset, stopMusic, replace } = vi.hoisted(() => ({
+const { start, showWorld, reset, stopMusic, replace, previewSound, mute } = vi.hoisted(() => ({
     start: vi.fn(),
     showWorld: vi.fn(),
     reset: vi.fn(),
     stopMusic: vi.fn(),
     replace: vi.fn(),
+    previewSound: vi.fn(),
+    mute: { isMuted: false, setMuted: vi.fn() },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 vi.mock('@/shared/lib/audio', () => ({
     getAudioEngine: () => ({ stopMusic, isMuted: () => false }),
+    useMuteState: () => mute,
 }));
 vi.mock('./lib/kids-scene', () => ({
     KidsScene: class {
         start = start;
+        previewSound = previewSound;
         showWorld = showWorld;
         reset = reset;
+        adultMenu = vi.fn();
         tap = vi.fn();
         destroy = vi.fn();
     },
 }));
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+    mute.isMuted = false;
+    vi.clearAllMocks();
+});
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
@@ -51,21 +59,39 @@ describe('Экран взрослого', () => {
     it('даёт выбрать время и тишину, после старта оставляет только игру и защищённое меню', () => {
         render(<KidsPage />);
         press('10 мин');
-        fireEvent.click(screen.getByRole('checkbox'));
+        press('Без звука');
         press('Начать игру');
-        expect(start).toHaveBeenCalledWith(10, false, 1);
+        expect(start).toHaveBeenCalledWith(10, 'off', 1);
+        expect(mute.setMuted).not.toHaveBeenCalled();
         checkLocked();
     });
 
     it('вход вдвоём сохраняет уже выбранное время и тишину, после старта настроек на поле нет', () => {
         render(<KidsPage />);
-        press('15 мин');
-        fireEvent.click(screen.getByRole('checkbox'));
-        press('Вдвоём');
+        fireEvent.click(screen.getByText('15 мин'));
+        fireEvent.click(screen.getByRole('button', { name: 'Без звука' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Вдвоём' }));
         expect(start).not.toHaveBeenCalled();
-        press('Начать игру');
-        expect(start).toHaveBeenCalledExactlyOnceWith(15, false, 2);
+        fireEvent.click(screen.getByRole('button', { name: 'Начать игру' }));
+        expect(start).toHaveBeenCalledExactlyOnceWith(15, 'off', 2);
         checkLocked();
+    });
+    it('включает общий звук и даёт тихую пробу тем же касанием без старта игры', () => {
+        mute.isMuted = true;
+        const view = render(<KidsPage />);
+        expect(screen.getByRole('button', { name: 'Без звука' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+        expect(screen.getByText(/Звук сайта выключен/)).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: 'Тихо' }));
+        expect(mute.setMuted).toHaveBeenCalledWith(false);
+        expect(previewSound).toHaveBeenCalledWith('soft');
+        expect(start).not.toHaveBeenCalled();
+        mute.isMuted = false;
+        view.rerender(<KidsPage />);
+        fireEvent.click(screen.getByRole('button', { name: 'Начать игру' }));
+        expect(start).toHaveBeenCalledWith(5, 'soft', 1);
     });
 
     it('не применяет отложенную загрузку ракет, если взрослый вернулся к танкам', async () => {
@@ -83,26 +109,29 @@ describe('Экран взрослого', () => {
         render(<KidsPage />);
         press('Вдвоём');
         press('10 мин');
-        fireEvent.click(screen.getByRole('checkbox'));
+        press('Без звука');
         press('Ракеты');
         await waitFor(() => expect(showWorld).toHaveBeenCalledWith(expect.anything()));
         press('Начать игру');
-        expect(start).toHaveBeenCalledExactlyOnceWith(10, false, 2);
+        expect(start).toHaveBeenCalledExactlyOnceWith(10, 'off', 2);
         expect(screen.getByTestId('kids-arena')).toHaveAccessibleName(/Ракеты.*половина/);
         escape();
         press('Начать заново');
         expect(reset).toHaveBeenCalledOnce();
-        expect(start).toHaveBeenNthCalledWith(2, 10, false, 2);
+        expect(start).toHaveBeenNthCalledWith(2, 10, 'off', 2);
         checkLocked();
         escape();
         press('Выбрать игру');
         expect(screen.getByText('Ракеты')).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByText('Вдвоём')).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByRole('checkbox')).not.toBeChecked();
+        expect(screen.getByRole('button', { name: 'Без звука' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
         press('Танчики');
         press('Один');
         press('Начать игру');
-        expect(start).toHaveBeenNthCalledWith(3, 10, false, 1);
+        expect(start).toHaveBeenNthCalledWith(3, 10, 'off', 1);
         checkLocked();
     });
 

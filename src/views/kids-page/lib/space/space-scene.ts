@@ -53,7 +53,7 @@ export class SpaceScene {
     private readonly saturn = new Toy('stars', 'planetSmile');
     private readonly earth = new Toy('bee', 'planetSmile');
     private readonly whale = new Toy('fish', 'whaleFountain');
-    private readonly comet = new Toy('stars');
+    private readonly comet = new Toy('stars', 'comet');
     private readonly stones = [new Toy('jelly', 'crystalChime'), new Toy('jelly', 'crystalChime')];
     private created = Date.now();
 

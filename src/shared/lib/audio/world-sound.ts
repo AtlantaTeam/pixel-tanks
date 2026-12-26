@@ -30,6 +30,7 @@ export class WorldSound {
     private readonly parts = new Map<TLane, WorldVoice>();
     private textures?: WorldTextures;
     private output?: GainNode;
+    private music?: AudioParam;
     private scene?: TScene;
     private wind = 0;
     private water = 0;
@@ -40,8 +41,9 @@ export class WorldSound {
         return this.enabled && !!this.scene && !!this.output;
     }
 
-    connect(destination: AudioNode) {
+    connect(destination: AudioNode, music?: AudioParam) {
         if (this.output) return;
+        this.music = music;
         this.textures = new WorldTextures(destination.context);
         this.output = destination.context.createGain();
         this.output.connect(destination);
@@ -52,6 +54,7 @@ export class WorldSound {
         this.leave();
         this.output?.disconnect();
         this.output = undefined;
+        this.music = undefined;
         this.textures = undefined;
     }
 
@@ -97,6 +100,15 @@ export class WorldSound {
         this.parts.clear();
         this.lastCreak = -Infinity;
         if (this.output) glide(this.output.gain, 1, this.output.context.currentTime, 0.015);
+        if (this.output && this.music) glide(this.music, 1, this.output.context.currentTime, 0.018);
+    }
+
+    // У каждой атаки один и тот же регулятор. Очаги кластера
+    // перепланируют короткий возврат, их ослабление не суммируется.
+    private makeRoom(now: number, level: number, hold: number) {
+        if (!this.music) return;
+        glide(this.music, level, now, 0.003);
+        glide(this.music, 1, now + hold, 0.048);
     }
 
     private stop(lane: TLane) {
@@ -161,6 +173,7 @@ export class WorldSound {
         const bus = this.output;
         const duration = Math.max(0.03, Math.min(20, seconds));
         const start = bus.context.currentTime;
+        this.makeRoom(start, 0.53, weapon === EWeaponKind.Cluster ? 0.13 : 0.082);
         glide(bus.gain, 1, start, 0.004);
         if (weapon === EWeaponKind.Heavy) heavyBreak(bus.gain, start, duration);
         const gun = this.voice('gun', pan);
@@ -169,9 +182,9 @@ export class WorldSound {
         const length = Math.max(0.04, duration - 0.075);
         switch (weapon) {
             case EWeaponKind.Heavy:
-                gun.sound('sine', 0, 0.86, 117, 43, 0.36);
+                gun.sound('sine', 0, 0.86, 117, 43, 0.48, 0.064);
                 // Третья гармоника держит толчок на динамике без саббаса.
-                gun.sound('sine', 0, 0.52, 351, 129, 0.165);
+                gun.sound('sine', 0, 0.52, 351, 129, 0.27, 0.106);
                 gun.sound('triangle', 0.014, 0.51, 265, 87, 0.16);
                 gun.sound('noise', 0, 0.56, 765, 100, 0.46);
                 trail.sound('triangle', 0.045, length, 93, 196, 0.051, 0.77, 0.13);
@@ -181,7 +194,8 @@ export class WorldSound {
                 for (let i = 0; i < 3; i++) {
                     const d = i * 0.048;
                     gun.sound('noise', d, 0.18, 4600 - i * 450, 470, 0.39);
-                    gun.sound('triangle', d, 0.19, 407 - i * 58, 112, 0.15);
+                    gun.sound('triangle', d, 0.19, 407 - i * 58, 112, 0.32, 0.12);
+                    gun.sound('sine', d, 0.18, 185 - 18 * i, 73, 0.39, 0.15);
                     trail.sound(
                         'sine',
                         d,
@@ -195,7 +209,8 @@ export class WorldSound {
                 }
                 break;
             case EWeaponKind.Digger:
-                gun.sound('triangle', 0, 0.28, 290, 74, 0.25);
+                gun.sound('triangle', 0, 0.28, 290, 74, 0.32, 0.22);
+                gun.sound('sine', 0.004, 0.43, 112, 61, 0.41, 0.14);
                 gun.sound('noise', 0.012, 0.47, 3760, 426, 0.31, 0.18);
                 trail.sound('sawtooth', 0.025, length, 119, 53, 0.037, 0.79, 0.08);
                 trail.sound('noise', 0.035, length, 1350, 222, 0.13, 0.71, 0.12);
@@ -203,7 +218,8 @@ export class WorldSound {
             default:
                 gun.sound('noise', 0, 0.064, 6430, 1600, 0.51);
                 gun.sound('sine', 0.003, 0.064, 1540, 716, 0.12);
-                gun.sound('triangle', 0.009, 0.35, 234, 61, 0.29);
+                gun.sound('triangle', 0.006, 0.35, 314, 105, 0.34, 0.15);
+                gun.sound('sine', 0.004, 0.36, 157, 53, 0.43, 0.13);
                 gun.sound('noise', 0.048, 0.45, 1170, 181, 0.25);
                 trail.sound('sine', 0.045, length, 1230, 462, 0.046, 0.68, 0.092);
                 trail.sound('noise', 0.032, length, 660, 2150, 0.125, 0.71, 0.12);
@@ -221,10 +237,11 @@ export class WorldSound {
         this.land();
         this.stop('gun');
         const hit = this.voice('impact', pan);
+        this.makeRoom(hit.start, focus ? 0.74 : 0.62, focus ? 0.055 : 0.094);
         switch (weapon) {
             case EWeaponKind.Heavy:
                 hit.sound('sine', 0, 2.38, 88, 36, 0.46);
-                hit.sound('sine', 0.002, 0.64, 264, 108, 0.19);
+                hit.sound('sine', 0.002, 0.64, 264, 108, 0.28, 0.145);
                 hit.sound('triangle', 0.008, 1.64, 184, 83, 0.155, 0.09);
                 hit.sound('noise', 0, 1.88, 620, 80, 0.55);
                 hit.sound('noise', 0.235, 1.93, 386, 142, 0.17, 0.1, 0.11);
@@ -232,20 +249,21 @@ export class WorldSound {
             case EWeaponKind.Cluster:
                 // Три настоящих очага приходят со своими координатами и временем.
                 hit.sound('noise', 0, 0.38, 3820 - focus * 370, 440, 0.59);
-                hit.sound('triangle', 0, 0.41, 253 + 47 * focus, 66, 0.33);
-                hit.sound('sine', 0.012, 0.47, 126 + 23 * focus, 61, 0.22);
+                hit.sound('triangle', 0, 0.41, 253 + 47 * focus, 66, 0.36, 0.107);
+                hit.sound('sine', 0.009, 0.47, 126 + 23 * focus, 61, 0.37, 0.086);
                 break;
             case EWeaponKind.Digger:
                 hit.sound('noise', 0, 0.64, 2890, 338, 0.42, 0.16);
-                hit.sound('sine', 0.018, 1.84, 107, 48, 0.215, 0.19);
-                hit.sound('triangle', 0.025, 1.02, 321, 144, 0.12, 0.17);
+                hit.sound('sine', 0.012, 1.84, 107, 48, 0.32, 0.14);
+                hit.sound('triangle', 0.016, 1.02, 321, 144, 0.23, 0.14);
                 for (let i = 0; i < 5; i++) {
                     hit.sound('triangle', i * 0.102, 0.235, 260 - i * 24, 79, 0.128 - i * 0.013);
                 }
                 break;
             default:
                 hit.sound('noise', 0, 0.24, 3100, 660, 0.57);
-                hit.sound('sine', 0, 0.92, 155, 48, 0.42);
+                hit.sound('sine', 0, 0.92, 155, 48, 0.45, 0.046);
+                hit.sound('sine', 0.003, 0.45, 310, 96, 0.215, 0.1);
                 hit.sound('noise', 0.018, 1.26, 620, 155, 0.61);
                 hit.sound('triangle', 0.18, 0.79, 132, 62, 0.115);
         }
