@@ -93,7 +93,7 @@ test.describe('Кнопки: className="m-0" гасит базовый отст�
     test.use({ viewport: { width: 390, height: 844 } });
 
     test('кнопки звук/пауза в HUD боя не носят паразитных 4px', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('top-hud')).toBeVisible();
 
         // Точечно — те самые кнопки, замером которых баг и нашли (#528). Подпись

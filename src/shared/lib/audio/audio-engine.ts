@@ -1,4 +1,8 @@
 import { MUSIC_SOURCES, MUSIC_VOLUME, SFX_SOURCES, SFX_VOLUME } from './audio-assets';
+import { musicSet, type MusicSet } from './music-set';
+import { glide, musicBus } from './music-mixer';
+import { WorldSound } from './world-sound';
+import { HOME } from './music';
 import type { TMusicTrack, TSfxName } from './t-audio';
 
 type TAudioContextCtor = typeof AudioContext;
@@ -14,13 +18,10 @@ function resolveAudioContextCtor(): TAudioContextCtor | undefined {
     return window.AudioContext ?? w.webkitAudioContext;
 }
 
-// Единый источник истины mute — localStorage; движок читает его сам, чтобы
-// сохранённое состояние применялось на любой странице (в т.ч. меню, где хук
-// useMuteState не смонтирован), а не только там, где висит кнопка mute.
+// Начальное состояние до подключения общего профиля и для автономного движка.
 const MUTE_STORAGE_KEY = 'audio-mute';
 
 function readMutedFromStorage(): boolean {
-    if (typeof localStorage === 'undefined') return false;
     try {
         return localStorage.getItem(MUTE_STORAGE_KEY) === 'true';
     } catch {
@@ -35,10 +36,13 @@ function readMutedFromStorage(): boolean {
  *
  * Устойчив к SSR и окружениям без WebAudio (тесты, старые браузеры): при
  * отсутствии AudioContext все методы — no-op, ничего не бросают. Контекст
- * создаётся лениво при первом воспроизведении. Autoplay-политику (разблокировку
- * после первого жеста) добавляет отдельная задача.
+ * приложения разблокируется лениво в AudioUnlock. До этого момента события
+ * меняют только состояние, без запросов за звуком.
  */
 export class AudioEngine {
+    // Короткое перекрытие двух сцен при наезде камеры. Выстрел по
+    // вывеске не занимает каналы оружия и реплик настоящего матча.
+    readonly menu = new WorldSound();
     private ctx: AudioContext | null = null;
     private masterGain: GainNode | null = null;
     private musicGain: GainNode | null = null;
@@ -49,11 +53,19 @@ export class AudioEngine {
     private musicSource: AudioBufferSourceNode | null = null;
     private muted: boolean;
 
-    constructor() {
+    private hidden = false;
+    private unlocked = false;
+
+    constructor(private readonly site?: MusicSet) {
         // Инициализируем mute из сохранённого состояния при создании синглтона —
         // так mute применяется на любой странице (в т.ч. меню), а не только там,
         // где смонтирован хук useMuteState с кнопкой.
         this.muted = readMutedFromStorage();
+        site?.panel.subscribe((current, previous) => {
+            if (previous.settings !== current.settings || previous.paused !== current.paused) {
+                this.applyLevels();
+            }
+        });
     }
 
     private ensureContext(): AudioContext | null {
@@ -61,10 +73,16 @@ export class AudioEngine {
         const Ctor = resolveAudioContextCtor();
         if (!Ctor) return null;
 
-        const ctx = new Ctor();
+        let ctx: AudioContext;
+        try {
+            ctx = new Ctor();
+        } catch {
+            return null;
+        }
         const masterGain = ctx.createGain();
         masterGain.gain.value = this.muted ? 0 : 1;
-        masterGain.connect(ctx.destination);
+        // Даже на полной громкости сумма удара и WAV взрыва остаётся ниже 0 dBFS.
+        masterGain.connect(this.site ? musicBus(ctx.destination, 0.82, 0.94) : ctx.destination);
 
         const musicGain = ctx.createGain();
         musicGain.gain.value = MUSIC_VOLUME;
@@ -78,16 +96,56 @@ export class AudioEngine {
         this.masterGain = masterGain;
         this.musicGain = musicGain;
         this.sfxGain = sfxGain;
+        this.applyLevels();
+        this.site?.world.connect(sfxGain);
+        if (this.site) {
+            const ambience = ctx.createGain();
+            ambience.gain.value = 0.5;
+            ambience.connect(sfxGain);
+            this.menu.connect(ambience);
+        }
         return ctx;
     }
 
     /** Возобновить контекст (браузер держит его suspended до жеста пользователя). */
     async resume(): Promise<void> {
+        this.unlocked = true;
         const ctx = this.ensureContext();
+        if (this.site && (this.hidden || this.site.panel.getState().paused)) {
+            if (this.musicGain) this.site.connect(this.musicGain);
+            return;
+        }
         if (ctx && ctx.state === 'suspended') {
             await ctx.resume().catch(() => {
                 // разблокировка не удалась — попробуем на следующем жесте
             });
+        }
+        if (ctx && this.musicGain && this.site) this.site.connect(this.musicGain);
+    }
+
+    setHidden(hidden: boolean) {
+        this.hidden = hidden;
+        this.applyLevels();
+    }
+
+    private applyLevels() {
+        const site = this.site;
+        if (!site) return;
+        const { settings, paused } = site.panel.getState();
+        const silent = this.muted || this.hidden || paused;
+        site.silence(silent || !settings.musicOn || !settings.volume);
+        const effects = !silent && settings.fxOn && settings.volume > 0;
+        site.world.setEnabled(effects);
+        this.menu.setEnabled(effects);
+        if (!this.ctx || !this.masterGain || !this.sfxGain || !this.musicGain) return;
+        const now = this.ctx.currentTime;
+        glide(this.masterGain.gain, silent ? 0 : settings.volume, now, 0.003);
+        glide(this.musicGain.gain, settings.musicOn ? 1 : 0, now, 0.012);
+        glide(this.sfxGain.gain, settings.fxOn ? SFX_VOLUME : 0, now, 0.005);
+        if (this.hidden || paused) {
+            void this.ctx.suspend().catch(() => {});
+        } else if (this.unlocked && this.ctx.state === 'suspended') {
+            void this.ctx.resume().catch(() => {});
         }
     }
 
@@ -122,14 +180,27 @@ export class AudioEngine {
         return promise;
     }
 
-    /** Проиграть одноразовый эффект боя. Вызывается из обработчиков-жестов, */
-    /** поэтому попутно разблокирует контекст. */
+    private silentEffects() {
+        if (!this.site) return false;
+        const { settings, paused } = this.site.panel.getState();
+        return (
+            !this.unlocked ||
+            this.hidden ||
+            this.muted ||
+            paused ||
+            !settings.fxOn ||
+            settings.volume === 0
+        );
+    }
+
+    /** Если во время загрузки уже открылась пауза, не ставим старый звук в очередь. */
     async playSfx(name: TSfxName): Promise<void> {
+        if (this.silentEffects()) return;
         const ctx = this.ensureContext();
         if (!ctx || !this.sfxGain) return;
-        void this.resume();
+        if (!this.site) void this.resume();
         const buffer = await this.loadBuffer(SFX_SOURCES[name]);
-        if (!buffer) return;
+        if (!buffer || this.silentEffects()) return;
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.connect(this.sfxGain);
@@ -138,6 +209,12 @@ export class AudioEngine {
 
     /** Переключить фоновую музыку. Повторный вызов того же трека игнорируется. */
     async playMusic(track: TMusicTrack): Promise<void> {
+        // В приложении это сигнал смены сцены. Самостоятельный экземпляр
+        // оставляет API прямого воспроизведения одной записи без пульта.
+        if (this.site) {
+            this.site.locate({ ...HOME, place: track, classic: track === 'battle' });
+            return;
+        }
         if (this.currentMusic === track) return;
         this.currentMusic = track;
 
@@ -165,6 +242,7 @@ export class AudioEngine {
 
     /** Полностью остановить музыку (напр. при выходе из игры). */
     stopMusic(): void {
+        this.site?.disconnect();
         this.currentMusic = null;
         this.stopMusicSource();
     }
@@ -183,6 +261,7 @@ export class AudioEngine {
     /** Глушит весь звук разом через master-gain (состояние переживает переключения). */
     setMuted(muted: boolean): void {
         this.muted = muted;
+        if (this.site) return this.applyLevels();
         if (this.masterGain && this.ctx) {
             this.masterGain.gain.setValueAtTime(muted ? 0 : 1, this.ctx.currentTime);
         }
@@ -197,6 +276,6 @@ let engine: AudioEngine | null = null;
 
 /** Единый экземпляр движка на всё приложение. */
 export function getAudioEngine(): AudioEngine {
-    if (!engine) engine = new AudioEngine();
+    if (!engine) engine = new AudioEngine(musicSet);
     return engine;
 }

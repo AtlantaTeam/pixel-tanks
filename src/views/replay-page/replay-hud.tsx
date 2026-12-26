@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useI18n } from '@/shared/lib/i18n';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
 import { useGameStore, type TBattleResult } from '@/features/game-engine';
+import { MusicPlayer } from '@/features/music-player';
 import { BOT_NAME } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
 import { Button, buttonClasses, Icon } from '@/shared/ui';
@@ -14,11 +15,13 @@ import { Button, buttonClasses, Icon } from '@/shared/ui';
  */
 export function ReplayHud({
     verified,
+    challenge,
     paused,
     onToggle,
     wow,
 }: {
     verified?: TBattleResult | null;
+    challenge?: string;
     paused?: boolean;
     onToggle?: () => void;
     wow?: boolean;
@@ -69,6 +72,7 @@ export function ReplayHud({
                 </span>
             )}
 
+            {onToggle && <MusicPlayer compact />}
             {onToggle && (
                 <Button variant="ghost" size="sm" onClick={onToggle} className="m-0 gap-2">
                     <Icon name={isGameOver ? 'replay' : paused ? 'play' : 'pause'} size={14} />
@@ -76,10 +80,17 @@ export function ReplayHud({
                 </Button>
             )}
             <Link
-                href={wow ? '/game?look=wow' : '/game'}
-                className={buttonClasses('ghost', 'sm', 'm-0')}
+                href={
+                    challenge
+                        ? '/game?look=wow&challenge=' + challenge
+                        : wow
+                          ? '/game?look=wow'
+                          : '/game?look=classic'
+                }
+                prefetch={false}
+                className={buttonClasses(challenge ? 'primary' : 'ghost', 'sm', 'm-0')}
             >
-                {t(TEXT.start)}
+                {t(challenge ? TEXT.challenge : TEXT.start)}
             </Link>
         </div>
     );

@@ -5,11 +5,14 @@ import {
     GameCanvas,
     selectIsBotTurn,
     useGameStore,
-    useBattleAudio,
+    type TBattleChallenge,
     type TGameCanvasHandle,
 } from '@/features/game-engine';
+import { MusicPlayer, PauseSound } from '@/features/music-player';
+import { battleMusic } from '@/shared/lib/audio';
+import { BattlePage } from './battle-page';
 import { usePlayerSettings } from '@/shared/lib/player-settings';
-import type { TBattleDispatch } from '@/shared/model';
+import type { TBattleDispatch, TBotLevel } from '@/shared/model';
 import type { TReplayInsets } from '@/entities/replays';
 import { themeAttrs } from '@/shared/lib/theme';
 import {
@@ -24,6 +27,7 @@ import { TopHud } from '@/widgets/top-hud';
 
 type TGamePageProps = {
     seed?: string;
+    challenge?: TBattleChallenge;
     wow?: boolean;
 };
 
@@ -36,14 +40,20 @@ type TGamePageProps = {
  * здесь же, не её DOM-потомок (issue #448): свой слой поверх арены, позиция
  * не зависит от состава/высоты деки по брейкпоинту.
  */
-export function GamePage({ seed, wow }: TGamePageProps = {}) {
+export function GamePage({ seed, wow, challenge }: TGamePageProps = {}) {
     const [isPaused, setIsPaused] = useState(false);
     const settings = usePlayerSettings((s) => s);
     const [battle, setBattle] = useState<{
         id: number;
         seed?: string | number;
+        botLevel?: TBotLevel;
         field?: { width: number; height: number; insets: TReplayInsets };
-    }>({ id: 0, seed });
+    }>({
+        id: 0,
+        seed: challenge?.seed ?? seed,
+        field: challenge?.field,
+        botLevel: challenge?.botLevel,
+    });
     const gameApiRef = useRef<TGameCanvasHandle>(null);
 
     // Ход бота (handoff «Ход бота»): весь --accent корня → маджента. Бой
@@ -52,8 +62,6 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
     const isBotTurn = useGameStore(selectIsBotTurn);
 
     const dispatch: TBattleDispatch = (action) => gameApiRef.current?.dispatch(action) ?? false;
-
-    useBattleAudio(isPaused);
 
     function restart(map: 'same' | 'new') {
         const current = useGameStore.getState();
@@ -65,6 +73,7 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
         if (!same) {
             const url = new URL(window.location.href);
             url.searchParams.delete('seed');
+            url.searchParams.delete('challenge');
             window.history.replaceState(null, '', url);
         }
         current.resetGame();
@@ -73,8 +82,20 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
             id: battle.id + 1,
             seed: same ? (current.battleSeed ?? battle.seed) : undefined,
             field,
+            botLevel: same ? battle.botLevel : undefined,
         });
     }
+
+    const canvas = {
+        seed: battle.seed,
+        field: battle.field,
+        botLevel: battle.botLevel,
+        paused: isPaused,
+        onPauseChange: setIsPaused,
+        onRematch: restart,
+        onBattleEvent: battleMusic,
+    };
+    if (wow) return <BattlePage key={battle.id} game={canvas} />;
 
     return (
         <main
@@ -87,20 +108,16 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
             {/* У нового боя свои счётчики и таймеры. Иначе первые кадры показывают
                 восстановление HP от финального счёта предыдущей партии. */}
             <div key={battle.id} className="contents" inert={isPaused}>
-                <GameCanvas
-                    ref={gameApiRef}
-                    seed={battle.seed}
-                    field={battle.field}
-                    wow={wow}
-                    paused={isPaused}
-                    onPauseChange={setIsPaused}
-                    onRematch={restart}
+                <GameCanvas ref={gameApiRef} {...canvas} />
+                <TopHud
+                    music={<MusicPlayer compact />}
+                    onPauseClick={() => dispatch({ type: 'pause' })}
+                    dispatch={dispatch}
                 />
-                <TopHud onPauseClick={() => dispatch({ type: 'pause' })} dispatch={dispatch} />
                 <AmmoEmptyToast />
                 <WindShiftBanner />
-                <SoundHintToast compact={wow} />
-                <GameControls gameApiRef={gameApiRef} wow={wow} />
+                <SoundHintToast />
+                <GameControls gameApiRef={gameApiRef} music={<MusicPlayer compact />} />
                 <GameOverDialog
                     seed={typeof battle.seed === 'string' ? battle.seed : undefined}
                     onRematch={(map) => dispatch({ type: 'rematch', map })}
@@ -111,6 +128,7 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
                 onResume={() => dispatch({ type: 'resume' })}
                 onRestart={() => dispatch({ type: 'rematch', map: 'same' })}
                 settings={settings}
+                soundControls={<PauseSound />}
             />
         </main>
     );

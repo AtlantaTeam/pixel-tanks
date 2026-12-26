@@ -107,7 +107,7 @@ for (const viewport of VIEWPORTS) {
         test(`полный бой жестом от старта до конца`, async ({ page }) => {
             test.setTimeout(120_000);
 
-            await page.goto(`/game?seed=${SEED}`);
+            await page.goto(`/game?look=classic&seed=${SEED}`);
 
             // Ждём, пока игра инициализируется: HUD виден, оружие роздано.
             await expect(page.getByTestId('game-hud')).toBeVisible();

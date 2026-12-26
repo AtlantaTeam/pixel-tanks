@@ -131,7 +131,7 @@ test.describe('Бюджет высоты оверлеев (#452) — mobile-390'
         page,
     }) => {
         test.setTimeout(60_000);
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
         await expect.poll(() => weaponCount(page)).toBeGreaterThan(0);
 
@@ -174,7 +174,7 @@ test.describe('Бюджет высоты оверлеев (#452) — mobile-390'
     });
 
     test('тач-цели HUD: каждая кнопка ≥44×44 с зазором ≥8px до соседней', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
         await expect.poll(() => weaponCount(page)).toBeGreaterThan(0);
 
@@ -182,7 +182,7 @@ test.describe('Бюджет высоты оверлеев (#452) — mobile-390'
     });
 
     test('тач-цели палубы: каждая кнопка ≥44×44 с зазором ≥8px до соседней', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
         await expect.poll(() => weaponCount(page)).toBeGreaterThan(0);
 

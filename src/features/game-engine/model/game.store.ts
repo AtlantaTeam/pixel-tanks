@@ -98,6 +98,7 @@ type TGameState = {
     weapons: TWeapon[];
     ammoTotal: number;
     selectedWeapon: TWeapon | null;
+    firedWeapon: TWeapon['kind'] | null;
     /** Фаза хода — экран лочит ввод по ней (см. `TPhase`). */
     phase: TPhase;
     /**
@@ -263,6 +264,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
     weapons: [],
     ammoTotal: 0,
     selectedWeapon: null,
+    firedWeapon: null,
     phase: 'idle',
     windRevealed: false,
     shotsFired: 0,
@@ -340,6 +342,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
         ),
     startGame: () =>
         set({
+            firedWeapon: null,
             isGameOver: false,
             hp: fullHp(),
             moves: MOVE_BUDGET,
@@ -372,6 +375,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
             weapons: [],
             ammoTotal: 0,
             selectedWeapon: null,
+            firedWeapon: null,
             phase: 'idle',
             windRevealed: false,
             shotsFired: 0,
@@ -425,14 +429,24 @@ export function projectBattleEvent(
     const state = useGameStore.getState();
     switch (event.type) {
         case 'turn':
-            useGameStore.setState({ turn: event.side, phase: 'aiming', wind: event.wind });
+            useGameStore.setState({
+                turn: event.side,
+                phase: 'aiming',
+                firedWeapon: null,
+                wind: event.wind,
+            });
             break;
         case 'move':
             if (event.side === 'player') state.decrementMoves();
             state.setPhase('resolving');
             break;
         case 'shot':
-            useGameStore.setState({ phase: 'flight', windRevealed: true, turn: event.side });
+            useGameStore.setState({
+                phase: 'flight',
+                firedWeapon: event.weapon,
+                windRevealed: true,
+                turn: event.side,
+            });
             if (event.side === 'player' && battle) {
                 if (!playback) state.removeWeaponById(event.slot * 2);
                 useGameStore.setState({ shotsFired: battle.events.shots });
@@ -451,6 +465,7 @@ export function projectBattleEvent(
         case 'end':
             useGameStore.setState({
                 hp: { ...event.hp },
+                firedWeapon: null,
                 replayV6: !playback && battle ? battle.replay : null,
             });
             state.setGameOver();

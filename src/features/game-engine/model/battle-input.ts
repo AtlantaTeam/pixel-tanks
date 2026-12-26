@@ -92,7 +92,7 @@ export class BattleInput {
         tank.gunpointAngle = normalized;
         tank.power = strength;
         useGameStore.setState({ angle: normalized, power: strength, selectedWeapon: weapon });
-        if (this.game.simulation) this.game.setAimPreviewVisible(active);
+        if (this.game.simulation) this.game.setAimPreviewVisible(active && this.dragging);
         this.game.activateMode('angle');
         this.game.announceAim(weapon, active);
         return true;

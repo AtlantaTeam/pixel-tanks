@@ -30,7 +30,7 @@ export function buildDailyShareText({
     seed,
     origin,
     locale = 'ru',
-    wow = false,
+    wow,
 }: TBuildDailyShareTextInput): TDailySharePayload {
     const { t, plural } = getI18n(locale);
     const unit = plural(points, {
@@ -40,6 +40,6 @@ export function buildDailyShareText({
     return {
         title: t(TEXT.title, { name: APP_NAME }),
         text: t(TEXT.invitation, { name: APP_NAME, points, unit }),
-        url: `${origin}/game?seed=${seed}${wow ? '&look=wow' : ''}`,
+        url: `${origin}/game?seed=${seed}${wow === undefined ? '' : wow ? '&look=wow' : '&look=classic'}`,
     };
 }

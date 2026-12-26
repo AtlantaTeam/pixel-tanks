@@ -1,24 +1,27 @@
-import type { Metadata, Viewport } from 'next';
+import { MENU_TEXT } from '@/views/main-page';
+import { LocaleProvider } from '@/shared/lib/i18n';
 import { getRequestLocale } from './request-locale';
-import { getI18n, LocaleProvider, type TDictionary } from '@/shared/lib/i18n';
+import { Suspense } from 'react';
+import type { Metadata, Viewport } from 'next';
 import { QueryProvider } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
+import { MusicSession } from '@/features/music-player';
 import { AudioUnlock } from '@/shared/lib/audio';
 import '../globals.css';
 
-const TEXT = {
-    title: { ru: '{name} — танковая дуэль на Canvas', en: '{name} — tank duel' },
-    description: {
-        ru: 'Учебная игра {name}. Стреляй, считай угол, ветер и силу — побеждай.',
-        en: 'Play {name}. Pick a weapon, read the wind, set your aim and fire.',
-    },
-} satisfies TDictionary;
-
 export async function generateMetadata(): Promise<Metadata> {
-    const { t } = getI18n(await getRequestLocale());
+    const lang = await getRequestLocale();
     return {
-        title: t(TEXT.title, { name: APP_NAME }),
-        description: t(TEXT.description, { name: APP_NAME }),
+        metadataBase: new URL('https://pixeltanks.ru'),
+        title: `${APP_NAME} — ${MENU_TEXT.title[lang]}`,
+        description: MENU_TEXT.description[lang],
+        icons: {
+            icon: [
+                { url: '/favicon.ico', sizes: '16x16 32x32 48x48 64x64' },
+                { url: '/home/icon.png', type: 'image/png', sizes: '192x192' },
+            ],
+            apple: '/home/icon.png',
+        },
     };
 }
 
@@ -30,7 +33,9 @@ export const viewport: Viewport = {
 
 export default async function FrontendLayout({
     children,
+    music,
 }: Readonly<{
+    music: React.ReactNode;
     children: React.ReactNode;
 }>) {
     const locale = await getRequestLocale();
@@ -77,7 +82,11 @@ export default async function FrontendLayout({
                 <LocaleProvider locale={locale}>
                     <QueryProvider>
                         <AudioUnlock />
+                        <Suspense fallback={null}>
+                            <MusicSession />
+                        </Suspense>
                         {children}
+                        {music}
                     </QueryProvider>
                 </LocaleProvider>
             </body>

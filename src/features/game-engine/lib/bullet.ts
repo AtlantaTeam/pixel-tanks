@@ -63,6 +63,7 @@ export class Bullet {
     innerWidth: number;
     innerHeight: number;
     bounces = 0;
+    flightTicks = 0;
     isFinished = false;
     isTankHit = false;
     private ground: Ground;
@@ -204,6 +205,7 @@ export class Bullet {
         // снаряд успел уползти (замер на main: 156 px при ветре −0.02). Для записанных
         // реплеев это ретроактивная правка физики — разбор в докблоке `TReplay`.
         if (this.detonated) return;
+        this.flightTicks++;
         // Единый шаг физики с предпросмотром прицела (`advanceProjectile`, #475).
         // Гейт гравитации у нижней стены сохранён прежним: снаряд не притягивается,
         // когда его низ уже за полом поля.

@@ -12,6 +12,7 @@ import { useI18n } from '@/shared/lib/i18n';
 import { battleRules, dealBattleWeapons } from '../../model/battle-rules';
 import { getStoredTankSkinId, selectTankSkinForSeed } from '@/entities/tank-skins';
 import { projectBattleEvent, useGameStore } from '../../model/game.store';
+import { useBattleAudio } from '../../lib/use-battle-audio';
 import { GamePlay } from '../../lib/game-play';
 import { arenaProjection } from '../../lib/arena-insets';
 import { dealWeapons } from '../../lib/weapons';
@@ -45,6 +46,7 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
     const { locale } = useI18n();
     const getLocale = useEffectEvent(() => locale);
     const weather = replay.version === 6 || replay.weather === true;
+    useBattleAudio(replay.seed, wow, weather);
     const publish = useEffectEvent((event: TBattleEvent) => onBattleEvent?.(event));
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const gameRef = useRef<GamePlay | null>(null);
@@ -116,8 +118,8 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
                     );
                     setBotBubble({
                         reply,
-                        x: fit.x + (bot.x + bot.tankWidth / 2) * fit.scale,
-                        y: fit.y + (bot.y - bot.tankHeight) * fit.scale,
+                        x: fit.x + game.screenX(bot.x + bot.tankWidth / 2) * fit.scale,
+                        y: fit.y + game.screenY(bot.y - bot.tankHeight) * fit.scale,
                     });
                 },
             },
@@ -234,7 +236,7 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
             {/* Осадки — ТОЛЬКО у записей своей эпохи (v5, см. `weather` выше): иначе на
                 старой записи шёл бы снег, которого в том бою не было, а «размокшие»
                 воронки в рельефе оставались бы необъяснёнными. */}
-            {weather && (
+            {classicSky && weather && (
                 <PrecipitationLayer
                     paused={paused}
                     seed={replay.seed}
@@ -245,6 +247,7 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
             {botBubble && (
                 <ChatBubble
                     reply={botBubble.reply}
+                    className={wow ? 'battle-reply armor-plate' : undefined}
                     x={botBubble.x}
                     y={botBubble.y}
                     onExpire={() => setBotBubble(null)}

@@ -70,7 +70,7 @@ for (const viewport of VIEWPORTS) {
         test('оба танка целиком внутри свободной зоны (не под HUD, не под палубой)', async ({
             page,
         }) => {
-            await page.goto(`/game?seed=${SEED}`);
+            await page.goto(`/game?look=classic&seed=${SEED}`);
             const snapshot = await readSnapshot(page);
 
             const canvasBox = await page.locator('canvas.game-canvas').boundingBox();
@@ -106,7 +106,7 @@ for (const viewport of VIEWPORTS) {
         });
 
         test('ширина танка пропорциональна ширине арены', async ({ page }) => {
-            await page.goto(`/game?seed=${SEED}`);
+            await page.goto(`/game?look=classic&seed=${SEED}`);
             const snapshot = await readSnapshot(page);
 
             const canvasBox = await page.locator('canvas.game-canvas').boundingBox();

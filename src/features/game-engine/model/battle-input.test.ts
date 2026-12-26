@@ -57,6 +57,13 @@ describe('единый ввод боя', () => {
         expect(useGameStore.getState().weapons).toHaveLength(
             battle.replay.arsenal.player.length - 1,
         );
+        const fired = battle.replay.arsenal.player[1];
+        expect(useGameStore.getState().selectedWeapon?.kind).not.toBe(fired);
+        for (let i = 0; i < 1200 && battle.stage === 'flight'; i++) battle.step();
+        expect(useGameStore.getState().firedWeapon).toBe(fired);
+        for (let i = 0; i < 1200 && battle.side === 'player'; i++) battle.step();
+        expect(useGameStore.getState().turn).toBe('enemy');
+        expect(useGameStore.getState().firedWeapon).toBeNull();
         game.destroy();
     });
 

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useDailySubmission } from './use-daily-submission';
 import Link from 'next/link';
-import { isDailySeed, ShareDailyResultButton, submitDailyScore } from '@/features/daily-challenge';
+import { isDailySeed, ShareDailyResultButton } from '@/features/daily-challenge';
 import {
     computeBattleStats,
     computeLeaderboardPoints,
@@ -14,8 +14,6 @@ import { useI18n } from '@/shared/lib/i18n';
 import { RESULT_TEXT as TEXT } from './result.messages';
 import { ShareReplayButton } from '@/features/replays';
 import { encodeReplayV6 } from '@/entities/replays';
-import { submitVerifiedDaily } from '../api/submit-verified-daily';
-import { BOT_NAME } from '@/shared/config';
 import { ThemeScope, type TOutcome } from '@/shared/lib/theme';
 import { Button, Dialog, buttonClasses } from '@/shared/ui';
 
@@ -39,32 +37,6 @@ type TGameOverDialogProps = {
      *  витрине несколько диалогов на одной странице — нужен уникальный, иначе id
      *  дублируется в DOM. */
     titleId?: string;
-};
-
-/**
- * Помечает seed «Боя дня» как отправленный на уровне сессии браузера, чтобы
- * «Новая игра» (reload того же daily-URL) не давала переотправить результат
- * повторно. До Auth это не полная защита от накрутки (нужен серверный дедуп
- * `user+dailySeed`), но убирает тривиальный «сыграл → reload → снова отправил».
- */
-const submittedStorageKey = (seed: string) => `daily-submitted:${seed}`;
-
-const wasDailyScoreSubmitted = (seed: string): boolean => {
-    if (typeof window === 'undefined') return false;
-    try {
-        return window.sessionStorage.getItem(submittedStorageKey(seed)) !== null;
-    } catch {
-        return false;
-    }
-};
-
-const markDailyScoreSubmitted = (seed: string): void => {
-    if (typeof window === 'undefined') return;
-    try {
-        window.sessionStorage.setItem(submittedStorageKey(seed), '1');
-    } catch {
-        // sessionStorage недоступен (приватный режим и т.п.) — не критично.
-    }
 };
 
 export function GameOverDialog({
@@ -96,7 +68,6 @@ export function GameOverDialog({
     const battleInsets = useGameStore((s) => s.battleInsets);
     const replayMoves = useGameStore((s) => s.replayMoves);
     const replayV6 = useGameStore((s) => s.replayV6);
-    const submittedRef = useRef(false);
 
     // Статистика боя (handoff «Game over»): урон, точность, выстрелы, манёвры.
     // Совершено манёвров = бюджет − остаток. В preview (витрина) входы приходят
@@ -125,23 +96,7 @@ export function GameOverDialog({
     // точность), а не сырой HP (решение #422). Формула — в `computeLeaderboardPoints`.
     const points = computeLeaderboardPoints(stats);
 
-    useEffect(() => {
-        if (!isGameOver || !seed || !isDailySeed(seed) || submittedRef.current) return;
-        if (wasDailyScoreSubmitted(seed)) return;
-        submittedRef.current = true;
-        const submission =
-            replayV6?.rulesVersion === 2
-                ? submitVerifiedDaily(encodeReplayV6(replayV6))
-                : submitDailyScore({ seed, points, opponent: BOT_NAME });
-        submission
-            .then(() => markDailyScoreSubmitted(seed))
-            .catch((error) => {
-                // Ошибку не глотаем: игрок иначе думает, что результат учтён.
-                // Ref сбрасываем, чтобы повтор был возможен (напр. после reload).
-                console.error('Не удалось записать результат «Боя дня»', error);
-                submittedRef.current = false;
-            });
-    }, [isGameOver, seed, points, replayV6]);
+    useDailySubmission(isGameOver && !preview ? seed : undefined, replayV6, points);
 
     // Исход выводится из HP (не из очков): у кого HP больше — тот победил.
     const battleOutcome = deriveOutcome(playerHp, enemyHp);

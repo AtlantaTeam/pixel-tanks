@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import './battle.css';
+@import './battle-screen.css';
 
 @theme {
     --breakpoint-sm: 576px;

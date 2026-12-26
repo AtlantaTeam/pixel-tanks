@@ -47,7 +47,7 @@ describe('запись настроек игрока', () => {
 
     it('автоматический вид определяется только при запуске, явный выбор сохраняется', () => {
         expect(DEFAULT_PLAYER_SETTINGS.look).toBe('auto');
-        expect(resolveBattleLook('auto')).toBe('classic');
+        expect(resolveBattleLook('auto')).toBe('wow');
         expect(resolveBattleLook('classic')).toBe('classic');
         expect(resolveBattleLook('wow')).toBe('wow');
     });

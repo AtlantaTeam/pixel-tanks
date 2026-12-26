@@ -39,7 +39,7 @@ for (const viewport of VIEWPORTS) {
         test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
         test('низ панели HUD не заходит за верх зоны жеста', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const hudBox = await page.getByTestId('top-hud').boundingBox();
             const zoneBox = await page.getByTestId('gesture-zone').boundingBox();
@@ -58,7 +58,7 @@ for (const viewport of VIEWPORTS) {
         // тише — палец у нижнего края арены упирался бы в деку. Сторожить это было
         // нечем: до этой правки spec сравнивал только низ HUD с верхом зоны.
         test('низ зоны жеста не заходит за верх палубы управления', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const zoneBox = await page.getByTestId('gesture-zone').boundingBox();
             // Составы палубы (мобильный/планшетный/десктопный) смонтированы все —
@@ -86,7 +86,7 @@ test.describe('Высота HUD на планшете (768) в бюджете', 
     test.use({ viewport: { width: 768, height: 1024 } });
 
     test('высота top-hud не превышает 128px', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
 
         const hudBox = await page.getByTestId('top-hud').boundingBox();
         expect(hudBox).not.toBeNull();
@@ -117,7 +117,7 @@ for (const viewport of HINT_VIEWPORTS) {
         test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
         test('верх AimHint на +10px ниже верха зоны жеста', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const hintBox = await page.getByTestId('aim-hint').boundingBox();
             const zoneBox = await page.getByTestId('gesture-zone').boundingBox();
@@ -208,7 +208,7 @@ test.describe('Оттяжка у верха арены на планшете (76
 
     test('точка сразу под зоной жеста запускает жест-рогатку', async ({ page }) => {
         test.setTimeout(60_000);
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
         await expect.poll(() => weaponCount(page)).toBe(5);
         // Движок гасит pointerdown, пока не вышел из стартового fire-режима в

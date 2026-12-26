@@ -38,5 +38,13 @@ export function ReplayPage({ code, wow, locale = 'ru' }: TReplayPageProps) {
         );
     }
 
-    return <ReplayPlayer key={code} replay={replay} wow={wow} verified={verified} />;
+    return (
+        <ReplayPlayer
+            key={code}
+            replay={replay}
+            wow={wow ?? needsVerification}
+            verified={verified}
+            challenge={verified ? code : undefined}
+        />
+    );
 }

@@ -1,0 +1,229 @@
+/* Общий материал нового вида. Контекст — .battle-theme или .battle.
+   Время суток задаётся на том же элементе через data-sky. */
+:where(.battle-theme, .battle) {
+    --armor-ink: #080911;
+    --armor-shadow: #0a1115;
+    --armor-deep: #10191c;
+    --armor-steel: #233238;
+    --armor-face: #34494a;
+    --armor-edge: #657f7b;
+    --armor-shine: #bed4bd;
+    --armor-light: #fbffed;
+    --armor-muted: #bdcfc9;
+    --armor-green: #b6fc46;
+    --armor-olive: #60a725;
+    --armor-purple: #dc8aff;
+    --armor-violet: #9132dc;
+    --armor-gold: #ffd365;
+    --armor-hot: #ff8030;
+    --armor-danger: #ff6757;
+    --armor-flame: #f95612;
+    --armor-accent: var(--armor-green);
+    --armor-font: 'Montserrat', system-ui, sans-serif;
+    --armor-mono: 'JetBrains Mono', monospace;
+    --armor-cut: 8px;
+    --armor-shape: polygon(
+        var(--armor-cut) 0,
+        calc(100% - var(--armor-cut)) 0,
+        100% var(--armor-cut),
+        100% calc(100% - var(--armor-cut)),
+        calc(100% - var(--armor-cut)) 100%,
+        var(--armor-cut) 100%,
+        0 calc(100% - var(--armor-cut)),
+        0 var(--armor-cut)
+    );
+    --armor-grain: repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 4px);
+    --armor-rim: linear-gradient(
+        172deg,
+        var(--armor-shine),
+        var(--armor-edge) 23%,
+        var(--armor-face) 50%,
+        var(--armor-edge) 76%,
+        var(--armor-shadow) 80%
+    );
+    --armor-metal:
+        var(--armor-grain),
+        linear-gradient(
+            126deg,
+            transparent 20%,
+            #ffffff09 20% 27%,
+            transparent 27% 62%,
+            #0001 62% 74%,
+            transparent 74%
+        ),
+        linear-gradient(
+            var(--armor-face),
+            var(--armor-steel) 12%,
+            var(--armor-deep) 82%,
+            var(--armor-shadow)
+        );
+    --armor-recess: inset 0 3px 4px #000b, 0 1px #ffffff25;
+    --armor-cast: 0 2px var(--armor-shadow), 0 4px var(--armor-ink), 0 5px 7px #0009;
+    --armor-drop: drop-shadow(0 3px 0 var(--armor-ink)) drop-shadow(0 7px 8px #0008);
+    --armor-stud: radial-gradient(
+        circle at center,
+        var(--armor-shine) 0 1px,
+        var(--armor-edge) 1px 2px,
+        var(--armor-ink) 2px 3px,
+        transparent 3px
+    );
+    --battle-pulse: 0;
+    color: var(--armor-light);
+    font-family: var(--armor-mono);
+}
+
+:where(.battle-theme, .battle)[data-sky='sunset'] {
+    --armor-shadow: #180e1b;
+    --armor-deep: #231a25;
+    --armor-steel: #3a2932;
+    --armor-face: #58404a;
+    --armor-edge: #926b68;
+    --armor-shine: #f5c091;
+    --armor-muted: #e2c6bb;
+}
+
+:where(.battle-theme, .battle)[data-sky='night'] {
+    --armor-shadow: #090b19;
+    --armor-deep: #10152a;
+    --armor-steel: #222945;
+    --armor-face: #363f60;
+    --armor-edge: #6677a0;
+    --armor-shine: #b7cafa;
+    --armor-muted: #b8c5e0;
+}
+
+:where(.battle-theme, .battle) [data-metal='enemy'] {
+    --armor-accent: var(--armor-purple);
+}
+:where(.battle-theme, .battle) [data-metal='gold'] {
+    --armor-accent: var(--armor-gold);
+}
+
+/* Обводка лежит под содержимым. Контур не перекрывает фокус и выпадающие элементы. */
+:where(.battle-theme, .battle) :is(.armor-plate, .armor-key, .armor-fire) {
+    isolation: isolate;
+    position: relative;
+    color: var(--armor-light);
+    filter: var(--armor-drop);
+}
+
+:where(.battle-theme, .battle) :is(.armor-plate, .armor-key, .armor-fire)::before,
+:where(.battle-theme, .battle) :is(.armor-plate, .armor-key, .armor-fire)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    clip-path: var(--armor-shape);
+    background: var(--armor-rim);
+    pointer-events: none;
+}
+
+:where(.battle-theme, .battle) :is(.armor-plate, .armor-key, .armor-fire)::after {
+    inset: 2px;
+    z-index: -1;
+    background: var(--armor-metal);
+    box-shadow:
+        inset 0 2px #ffffff1f,
+        inset 0 -4px #0007;
+}
+
+:where(.battle-theme, .battle) .armor-studs {
+    position: absolute;
+    inset: 5px;
+    pointer-events: none;
+    background:
+        var(--armor-stud) left top,
+        var(--armor-stud) right top,
+        var(--armor-stud) left bottom,
+        var(--armor-stud) right bottom;
+    background-size: 8px 8px;
+    background-repeat: no-repeat;
+}
+
+:where(.battle-theme, .battle) :is(.armor-key, .armor-fire) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 16px;
+    gap: 8px;
+    font: 800 14px/1.1 var(--armor-font);
+    text-shadow: 0 2px #000a;
+    transition:
+        filter 120ms,
+        transform 100ms;
+    cursor: pointer;
+}
+
+:where(.battle-theme, .battle) .armor-key[aria-pressed='true'] {
+    --armor-rim: linear-gradient(var(--armor-light), var(--armor-accent) 20% 85%, var(--armor-ink));
+    color: var(--armor-accent);
+}
+
+:where(.battle-theme, .battle) .armor-fire {
+    --armor-rim: linear-gradient(#fff9be, #ffae32 35%, #c53403 72%, #731605);
+    --armor-metal:
+        linear-gradient(
+            125deg,
+            transparent 16%,
+            #fff2 16% 21%,
+            transparent 21% 65%,
+            #fff1 65% 72%,
+            transparent 72%
+        ),
+        var(--armor-grain),
+        linear-gradient(#ffbd31 2%, #ff8316 14%, var(--armor-flame) 67%, #d32807 90%, #ff5913 96%);
+    color: #fffbd9;
+    min-height: 60px;
+    padding: 10px 24px;
+    font: italic 950 24px/1 var(--armor-font);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-shadow:
+        0 2px #af2704,
+        0 4px #801700,
+        2px 0 #ad2604,
+        -2px 0 #ad2604;
+    filter: drop-shadow(0 4px #641907) drop-shadow(0 6px 0 var(--armor-ink))
+        drop-shadow(0 0 calc(11px + 8px * var(--battle-pulse)) #ff68055c);
+}
+
+:where(.battle-theme, .battle) .armor-fire::after {
+    inset: 3px;
+    box-shadow:
+        inset 0 3px #fff99790,
+        inset 0 -5px #b51c006b;
+}
+
+:where(.battle-theme, .battle) .armor-title {
+    font-family: var(--armor-font);
+    font-style: italic;
+    font-weight: 950;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
+    text-shadow: var(--armor-cast);
+}
+
+:where(.battle-theme, .battle) :is(.armor-key, .armor-fire):disabled {
+    filter: grayscale(0.82) brightness(0.68);
+    cursor: default;
+}
+
+:where(.battle-theme, .battle) :is(button, a, input):focus-visible {
+    outline: 3px solid var(--armor-gold);
+    outline-offset: 3px;
+}
+
+@media (hover: hover) {
+    :where(.battle-theme, .battle) :is(.armor-key, .armor-fire):not(:disabled):hover {
+        filter: var(--armor-drop) brightness(1.17);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :where(.battle-theme, .battle) :is(.armor-key, .armor-fire):not(:disabled):active {
+        transform: translateY(3px);
+    }
+}

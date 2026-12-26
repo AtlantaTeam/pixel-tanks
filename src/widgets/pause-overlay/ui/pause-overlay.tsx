@@ -28,6 +28,7 @@ type TPauseOverlayProps = {
     onRestart: () => void;
     onExitToMenu?: () => void;
     settings?: TPlayerSettings;
+    soundControls?: ReactNode;
     /** Проброс `Dialog.variant` (по умолчанию `'modal'`) — витрина показывает оверлей
      *  статичным срезом `'static'`, не перехватывая страницу под собой. */
     dialogVariant?: 'modal' | 'static';
@@ -54,6 +55,7 @@ export function PauseOverlay({
     onResume,
     onRestart,
     onExitToMenu,
+    soundControls,
     settings,
     dialogVariant = 'modal',
 }: TPauseOverlayProps) {
@@ -112,27 +114,31 @@ export function PauseOverlay({
                 <div className="flex flex-col gap-3 px-4 py-4">
                     <div className="flex flex-col gap-2.5">
                         <SectionLabel>{t(TEXT.sound)}</SectionLabel>
-                        <Toggle
-                            label={t(TEXT.master)}
-                            checked={soundOn}
-                            onChange={(soundOn) => patch({ soundOn })}
-                        />
-                        <div className="flex flex-col gap-2.5 border-l-[length:var(--border-w)] border-border pl-3.5">
-                            <Toggle
-                                label={t(TEXT.music)}
-                                sublabel={t(TEXT.background)}
-                                checked={musicOn}
-                                disabled={!soundOn}
-                                onChange={(musicOn) => patch({ musicOn })}
-                            />
-                            <Toggle
-                                label={t(TEXT.fx)}
-                                sublabel={t(TEXT.shots)}
-                                checked={fxOn}
-                                disabled={!soundOn}
-                                onChange={(fxOn) => patch({ fxOn })}
-                            />
-                        </div>
+                        {soundControls ?? (
+                            <>
+                                <Toggle
+                                    label={t(TEXT.master)}
+                                    checked={soundOn}
+                                    onChange={(soundOn) => patch({ soundOn })}
+                                />
+                                <div className="flex flex-col gap-2.5 border-l-[length:var(--border-w)] border-border pl-3.5">
+                                    <Toggle
+                                        label={t(TEXT.music)}
+                                        sublabel={t(TEXT.background)}
+                                        checked={musicOn}
+                                        disabled={!soundOn}
+                                        onChange={(musicOn) => patch({ musicOn })}
+                                    />
+                                    <Toggle
+                                        label={t(TEXT.fx)}
+                                        sublabel={t(TEXT.shots)}
+                                        checked={fxOn}
+                                        disabled={!soundOn}
+                                        onChange={(fxOn) => patch({ fxOn })}
+                                    />
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     <Divider />

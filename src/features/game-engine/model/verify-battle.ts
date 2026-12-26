@@ -24,8 +24,7 @@ export function hasStandardRules(replay: TReplayV6): boolean {
 }
 
 /** Вход сервера — только код. Поддельный, недоигранный или продолженный после конца бой не даёт результата. */
-export function verifyBattle(code: string): TBattleResult | null {
-    const replay = decodeReplayV6(code);
+function recalculate(replay: TReplayV6 | null): TBattleResult | null {
     if (!replay || replay.mode === 'workshop' || !hasStandardRules(replay)) return null;
     const battle = new BattleSimulation(replay);
     let remainingSteps = 20_000;
@@ -38,3 +37,17 @@ export function verifyBattle(code: string): TBattleResult | null {
     }
     return battle.result;
 }
+
+export function verifyBattle(code: string): TBattleResult | null {
+    return recalculate(decodeReplayV6(code));
+}
+
+/** Для вызова передаём только стартовые условия проверенного боя. Тип сида
+ * и геометрия сохраняются, даже если друг открыл запись на другом экране. */
+export function battleChallenge(code: string) {
+    const replay = decodeReplayV6(code);
+    if (!replay || !recalculate(replay)) return null;
+    const { seed, width, height, insets, botLevel } = replay;
+    return { seed, field: { width, height, insets }, botLevel };
+}
+export type TBattleChallenge = NonNullable<ReturnType<typeof battleChallenge>>;

@@ -28,6 +28,16 @@ describe('buildDailyShareText', () => {
         expect(url).toBe('https://example.com/game?seed=daily-2026-07-19');
     });
 
+    it('приглашение из классики сохраняет старые правила даже после смены вида по умолчанию', () => {
+        const { url } = buildDailyShareText({
+            points: 90,
+            seed: 'daily-2026-07-19',
+            origin: 'https://example.com',
+            wow: false,
+        });
+        expect(new URL(url).searchParams.get('look')).toBe('classic');
+    });
+
     it('returns a non-empty title', () => {
         const { title } = buildDailyShareText({
             points: 10,

@@ -2,6 +2,7 @@ import type { TReplayInsets, TReplayMoveV6, TReplayV6 } from '@/entities/replays
 import { MOVE_BUDGET, POWER_MAX, POWER_MIN } from '@/shared/config';
 import { createSeededRandom } from '@/shared/lib/random';
 import type { TBattleRules, TBotLevel, TSide, TWeapon } from '@/shared/model';
+import { battleRecord } from '../lib/battle-record';
 import { BattleRound, battleField, battleWeaponSpec, type TShotResult } from '../lib/battle-round';
 import { emptyLanding, traceShot, launchDirection } from '../lib/battle-shot';
 import { computeBattleStats, computeLeaderboardPoints } from '../lib/battle-stats';
@@ -19,7 +20,6 @@ import { generateWind } from '../lib/wind';
 import { computeWorldScale } from '../lib/world-scale';
 import { BattleEvents, deriveOutcome } from './battle-events';
 import {
-    battleArsenal,
     battleRules,
     BATTLE_STEP_MS,
     dealBattleWeapons,
@@ -54,6 +54,7 @@ export class BattleSimulation {
     stage: TStage = 'ready';
     private readonly shiftedWind?: number;
     private botDelay = 0;
+    private botWeapon?: TWeapon;
     private completedShots = 0;
     private readonly round: BattleRound;
     private readonly prediction = emptyLanding();
@@ -114,19 +115,7 @@ export class BattleSimulation {
     }
 
     get replay(): TReplayV6 {
-        const { seed, width, height, insets, mode, botLevel } = this.config;
-        const data = {
-            version: 6 as const,
-            rulesVersion: this.rules.version,
-            width,
-            height,
-            insets: { ...insets },
-            arsenal: { player: battleArsenal(this.rules), enemy: battleArsenal(this.rules) },
-            moves: this.events.moves,
-        };
-        return mode === 'daily'
-            ? { ...data, mode, seed: String(seed), botLevel: 1 }
-            : { ...data, mode, seed, botLevel };
+        return battleRecord(this.config, this.rules, this.events.moves);
     }
 
     get result() {
@@ -300,28 +289,38 @@ export class BattleSimulation {
             return;
         }
         if (this.stage === 'bot') {
-            if (--this.botDelay > 0) return;
-            const weapon = this.round.plan(this.enemy, this.player, this.ground, this.wind);
-            if (!weapon) {
-                if (!this.enemy.dx) throw new RangeError('Бот не выбрал доступное оружие');
-                this.stage = 'moving';
-                this.events.move('enemy', this.enemy.dx);
-                return;
+            // Сначала показываем направление и муфту выбранного заряда.
+            // Решение принимается один раз, общий срок наведения остаётся прежним.
+            if (!this.botWeapon) {
+                const weapon = this.round.plan(this.enemy, this.player, this.ground, this.wind);
+                if (!weapon) {
+                    if (!this.enemy.dx) throw new RangeError('Бот не выбрал доступное оружие');
+                    this.stage = 'moving';
+                    this.events.move('enemy', this.enemy.dx);
+                    return;
+                }
+                this.botWeapon = weapon;
+                this.events.aim({
+                    side: 'enemy',
+                    angle: this.enemy.gunpointAngle,
+                    power: this.enemy.power,
+                    weapon: weapon.kind,
+                    slot: weaponSlot(weapon),
+                    active: true,
+                });
             }
-            const shot = {
-                angle: this.enemy.gunpointAngle,
-                power: this.enemy.power,
-                slot: weaponSlot(weapon),
-            };
-            this.events.aim({
-                side: 'enemy',
-                angle: shot.angle,
-                power: shot.power,
-                weapon: weapon.kind,
-                slot: shot.slot,
-                active: true,
-            });
-            this.fire({ kind: 'fire', ...shot }, weapon);
+            if (--this.botDelay > 0) return;
+            const weapon = this.botWeapon;
+            this.botWeapon = undefined;
+            this.fire(
+                {
+                    kind: 'fire',
+                    angle: this.enemy.gunpointAngle,
+                    power: this.enemy.power,
+                    slot: weaponSlot(weapon),
+                },
+                weapon,
+            );
             return;
         }
         if (this.bullet) this.advanceShot();

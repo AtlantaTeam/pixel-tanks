@@ -1,13 +1,40 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { musicSet } from './music-set';
+import type { TMusicSettingsPort } from './music-settings';
 import { getAudioEngine } from './audio-engine';
 
 const MUTE_STORAGE_KEY = 'audio-mute';
 const listeners = new Set<() => void>();
 
+let port: TMusicSettingsPort | undefined;
+
+export function bindMusicSettings(settings: TMusicSettingsPort) {
+    port = settings;
+    const sync = () => {
+        getAudioEngine().setMuted(!settings.getPlayerSettings().soundOn);
+        for (const listener of listeners) listener();
+    };
+    const stop = musicSet.bindSettings(settings);
+    const off = settings.subscribePlayerSettings(sync);
+    sync();
+    return () => {
+        stop();
+        off();
+        port = undefined;
+    };
+}
+
+let fallback: boolean | undefined;
 function readMuted(): boolean {
-    return localStorage.getItem(MUTE_STORAGE_KEY) === 'true';
+    if (port) return !port.getPlayerSettings().soundOn;
+    if (fallback !== undefined) return fallback;
+    try {
+        return localStorage.getItem(MUTE_STORAGE_KEY) === 'true';
+    } catch {
+        return false;
+    }
 }
 
 // Сервер не знает mute-состояние клиента — до гидратации считаем звук включённым.
@@ -30,7 +57,13 @@ function subscribe(onStoreChange: () => void): () => void {
 }
 
 function writeMuted(muted: boolean): void {
-    localStorage.setItem(MUTE_STORAGE_KEY, String(muted));
+    if (port) return port.patchPlayerSettings({ soundOn: !muted });
+    try {
+        localStorage.setItem(MUTE_STORAGE_KEY, String(muted));
+        fallback = undefined;
+    } catch {
+        fallback = muted;
+    }
     for (const listener of listeners) listener();
 }
 

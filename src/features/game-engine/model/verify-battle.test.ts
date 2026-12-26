@@ -2,9 +2,9 @@
 import { expect, it } from 'vitest';
 import { encodeReplayV6, type TReplayV6 } from '@/entities/replays';
 import { BattleSimulation } from './battle-simulation';
-import { verifyBattle } from './verify-battle';
+import { battleChallenge, verifyBattle } from './verify-battle';
 
-function play(seed: string, botLevel: 1 | 3 | 5 = 3) {
+function play(seed: string | number, botLevel: 1 | 3 | 5 = 3) {
     const battle = new BattleSimulation({
         seed,
         width: 390,
@@ -27,6 +27,21 @@ it.each([1, 3, 5] as const)(
     (level) => {
         const battle = play('42', level);
         expect(verifyBattle(encodeReplayV6(battle.replay))).toEqual(battle.result);
+    },
+);
+
+it.each([42, '42'])(
+    'вызов друга сохраняет тип сида %j, геометрию и уровень без чужих ходов',
+    (seed) => {
+        const battle = play(seed, 5);
+        const challenge = battleChallenge(encodeReplayV6(battle.replay));
+        expect(challenge).toEqual({
+            seed,
+            botLevel: 5,
+            field: { width: 390, height: 844, insets: { top: 144, bottom: 175 } },
+        });
+        const incomplete = { ...battle.replay, moves: battle.replay.moves.slice(0, -1) };
+        expect(battleChallenge(encodeReplayV6(incomplete))).toBeNull();
     },
 );
 

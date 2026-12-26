@@ -30,6 +30,7 @@ const { captured, gameInstance, BOT_TANK, LEFT_TANK } = vi.hoisted(() => ({
     gameInstance: {
         current: null as {
             setBarrelReadoutVisible: ReturnType<typeof vi.fn>;
+            stop: ReturnType<typeof vi.fn>;
             isFireMode: boolean;
         } | null,
     },
@@ -55,6 +56,7 @@ vi.mock('../../lib/game-play', () => ({
         ctx = {} as CanvasRenderingContext2D;
         onFire = vi.fn();
         stop = vi.fn();
+        selectCharge = vi.fn();
         announceAim = vi.fn();
         setPaused = vi.fn();
         activateMode = vi.fn();
@@ -84,6 +86,15 @@ describe('GameCanvas', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('не останавливает новую арену при переходе из завершённого реплея', () => {
+        useGameStore.getState().setGameOver();
+        render(<GameCanvas seed="4196" wow />);
+        expect(useGameStore.getState().isGameOver).toBe(false);
+        expect(gameInstance.current?.stop).not.toHaveBeenCalled();
+        act(() => useGameStore.getState().setGameOver());
+        expect(gameInstance.current?.stop).toHaveBeenCalledOnce();
     });
 
     it('disables native touch gestures (scroll/zoom) on the canvas element', () => {

@@ -2,13 +2,6 @@ import type { TDictionary } from '@/shared/lib/i18n';
 import { EWeaponKind, WEAPON_LABELS } from '@/shared/model';
 
 export const CONTROL_TEXT = {
-    pause: { ru: 'Открыть паузу', en: 'Open pause menu' },
-    heavy: { ru: 'Мощный', en: 'Heavy' },
-    sound: { ru: 'нажми — играет музыка', en: 'Tap to turn on music' },
-    silent: {
-        ru: 'на iPhone проверь бесшумный переключатель сбоку',
-        en: 'On iPhone, check Silent Mode',
-    },
     left: { ru: 'Сдвинуть влево', en: 'Move left' },
     right: { ru: 'Сдвинуть вправо', en: 'Move right' },
     empty: { ru: 'нет снарядов', en: 'out of ammo' },
@@ -20,11 +13,6 @@ export const CONTROL_TEXT = {
         ru: 'Тяни по арене — отпусти, чтобы выстрелить',
         en: 'Drag anywhere on the field. Release to fire.',
     },
-    lower: { ru: 'Уменьшить угол', en: 'Aim lower' },
-    raise: { ru: 'Увеличить угол', en: 'Aim higher' },
-    less: { ru: 'Уменьшить силу', en: 'Reduce power' },
-    more: { ru: 'Увеличить силу', en: 'Increase power' },
-    cancel: { ru: 'Отменить прицеливание', en: 'Cancel aim' },
     angleKeys: { ru: '← → угол', en: '← → aim' },
     powerKeys: { ru: '↑ ↓ сила', en: '↑ ↓ power' },
     moveKeys: { ru: 'Ctrl + ← → манёвр', en: 'Ctrl + ← → move' },

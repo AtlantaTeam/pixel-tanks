@@ -47,7 +47,7 @@ export const PLAYER_SETTINGS_KEY = 'pixel-tanks.settings.v1';
 
 /** При выпуске меняется только здесь. Сохранённое auto остаётся auto. */
 export function resolveBattleLook(look: TPlayerSettings['look']): 'classic' | 'wow' {
-    return look === 'auto' ? 'classic' : look;
+    return look === 'auto' ? 'wow' : look;
 }
 
 /** Мягкое чтение старых и более новых записей. Запись по-прежнему проверяется строго. */

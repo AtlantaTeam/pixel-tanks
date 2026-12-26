@@ -37,5 +37,11 @@ export async function generateMetadata({ params }: TPageProps): Promise<Metadata
 export default async function Page({ params, searchParams }: TPageProps) {
     const { code } = await params;
     const { look } = await searchParams;
-    return <ReplayPage code={code} wow={look === 'wow'} locale={await getRequestLocale()} />;
+    return (
+        <ReplayPage
+            code={code}
+            wow={look === 'wow' ? true : look === 'classic' ? false : undefined}
+            locale={await getRequestLocale()}
+        />
+    );
 }

@@ -3,6 +3,7 @@ import type { TDictionary } from '@/shared/lib/i18n';
 export const REPLAY_TEXT = {
     pause: { ru: 'Пауза', en: 'Pause' },
     resume: { ru: 'Продолжить', en: 'Resume' },
+    challenge: { ru: 'Побей мой бой', en: 'Beat my score' },
     restart: { ru: 'Смотреть снова', en: 'Replay again' },
     missing: { ru: 'Реплей не найден', en: 'Replay not found' },
     invalid: {

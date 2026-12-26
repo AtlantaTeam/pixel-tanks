@@ -1,3 +1,4 @@
+import { makeCharges } from './weapon-art';
 import { createSeededRandom, type TSeededRandom } from '@/shared/lib/random';
 import { halo, stamp, surface } from './pixel-art';
 
@@ -72,10 +73,12 @@ const SMOKE = ['#181423', '#2b2430', '#423844', '#625360', '#81757f', '#a3999c',
 
 /** Клубы дыма собираются из перекрывающихся сфер на пиксельной
  * сетке. Растр и освещение считаются только при создании атласа. */
-function cloud(random: TSeededRandom) {
+function cloud(random: TSeededRandom, hot = false) {
     const n = 32;
     const ctx = surface(n, n);
-    const colors = SMOKE;
+    const colors = hot
+        ? ['#5b201e', '#852519', '#b73413', '#eb680c', '#ffc646', '#ffe597', '#fff8d4']
+        : SMOKE;
     const lobes = Array.from({ length: 9 }, (_, i) => {
         const angle = ((i + random() * 0.7) * Math.PI * 2) / 9;
         const d = 0.32 + 0.34 * random();
@@ -146,8 +149,12 @@ export function makeBlastArt(sheet: HTMLImageElement) {
     ]);
     return {
         sheet,
+        charges: makeCharges(),
         fire: Array.from({ length: 10 }, (_, i) => flare(random, i / 10)),
-        smoke: Array.from({ length: 3 }, () => cloud(random)),
+        smoke: Array.from({ length: 3 }, (_, i) => cloud(createSeededRandom('wow::smoke' + i))),
+        ember: Array.from({ length: 3 }, (_, i) =>
+            cloud(createSeededRandom('wow::smoke' + i), true),
+        ),
         flame: flash.canvas,
         heat: halo('#ff5400'),
         soot: halo('#230e09'),

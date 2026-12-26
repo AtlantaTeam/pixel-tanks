@@ -2,25 +2,21 @@
 
 import { useEffect, useState } from 'react';
 import type { TReplay, TReplayV6 } from '@/entities/replays';
-import {
-    ReplayCanvas,
-    useBattleAudio,
-    useGameStore,
-    type TBattleResult,
-} from '@/features/game-engine';
+import { ReplayCanvas, useGameStore, type TBattleResult } from '@/features/game-engine';
+import { battleMusic } from '@/shared/lib/audio';
 import { ReplayHud } from './replay-hud';
 
 type TReplayPlayerProps = {
     replay: TReplay | TReplayV6;
     wow?: boolean;
+    challenge?: string;
     verified: TBattleResult | null;
 };
 
-export function ReplayPlayer({ replay, wow, verified }: TReplayPlayerProps) {
+export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayerProps) {
     const [paused, setPaused] = useState(false);
     const [run, setRun] = useState(0);
     const over = useGameStore((state) => state.isGameOver);
-    useBattleAudio(paused);
 
     useEffect(() => {
         function visibilityChanged() {
@@ -65,10 +61,17 @@ export function ReplayPlayer({ replay, wow, verified }: TReplayPlayerProps) {
                         : { flex: 1 }
                 }
             >
-                <ReplayCanvas key={run} replay={replay} wow={wow} paused={paused} />
+                <ReplayCanvas
+                    onBattleEvent={battleMusic}
+                    key={run}
+                    replay={replay}
+                    wow={wow}
+                    paused={paused}
+                />
             </div>
             <div data-testid="replay-hud" className="shrink-0 border-y border-border bg-panel">
                 <ReplayHud
+                    challenge={challenge}
                     key={run}
                     verified={verified}
                     paused={paused}

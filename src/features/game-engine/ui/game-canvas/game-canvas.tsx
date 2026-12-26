@@ -16,9 +16,13 @@ import { createSeededRandom } from '@/shared/lib/random';
 import { getPlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
 import { DAILY_SEED_PATTERN } from '@/shared/config';
-import type { TBattleDispatch, TBattleEvent, TBattleEventSink } from '@/shared/model';
+import type { TBotLevel, TBattleDispatch, TBattleEvent, TBattleEventSink } from '@/shared/model';
 import { BattleInput, KEY_ACTIONS } from '../../model/battle-input';
-import { battleAtan2 } from '../../lib/battle-math';
+import type { TShotStrip } from '../../lib/wow/shot-strip';
+import type { TReplayV6 } from '@/entities/replays';
+import { useBattleAudio } from '../../lib/use-battle-audio';
+import { clampPower } from '../../lib/power';
+import { battleAtan2, battleSqrt } from '../../lib/battle-math';
 import { arenaProjection } from '../../lib/arena-insets';
 import { ChatBubble, type TBotReply } from '@/entities/bot-messages';
 import { getStoredTankSkinId, selectTankSkinForSeed } from '@/entities/tank-skins';
@@ -110,6 +114,9 @@ type TGameCanvasProps = {
     onBattleEvent?: TBattleEventSink;
     onPauseChange?: (paused: boolean) => void;
     onResult?: (result: TShotResult) => void;
+    onBestShot?: (shot: TShotStrip) => void;
+    onRisk?: (risk: boolean) => void;
+    botLevel?: TBotLevel;
     onRematch?: (map: 'new' | 'same') => void;
     paused?: boolean;
     field?: { width: number; height: number; insets: { top: number; bottom: number } };
@@ -120,6 +127,7 @@ type TGameCanvasProps = {
 /** Старые кнопки палубы и новые команды вызывают один диспетчер. */
 export type TGameCanvasHandle = {
     dispatch: TBattleDispatch;
+    getBattleRecord?: () => TReplayV6 | undefined;
     fire: () => void;
     moveLeft: () => void;
     moveRight: () => void;
@@ -133,6 +141,9 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
         onBattleEvent,
         onPauseChange,
         onResult,
+        onBestShot,
+        onRisk,
+        botLevel,
         onRematch,
         paused = false,
     }: TGameCanvasProps,
@@ -160,6 +171,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // положение облаков совпадают с боем. Без seed-пропа — случайный бой (Date.now).
     const [classicSky, setClassicSky] = useState(!wow);
     const [battleSeed] = useState<number | string>(() => seed ?? Date.now());
+    useBattleAudio(battleSeed, wow);
     // Скины танков (issue #481): свой — из сохранённого предпочтения (читается
     // один раз на старте боя, как и battleSeed — смена скина в настройках
     // подхватится следующим боем), бот — детерминированно от сида боя, чтобы
@@ -216,7 +228,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // Разовая подсказка активна: не видена, не ход бота, бой не окончен. Один
     // источник для визуальной плашки `AimHint` и всегда-смонтированного
     // `AimHintAnnouncer` — визуал и анонс не должны разъехаться по условию.
-    const aimHintActive = !aimHintSeen && !isBotTurn && !isGameOver;
+    const selected = useGameStore((s) => s.selectedWeapon);
+    const aimHintActive = !wow && !aimHintSeen && !isBotTurn && !isGameOver;
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -229,7 +242,9 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
         // Размер бэкинг-стора canvas (dpr, resize) полностью на стороне GamePlay.fit().
         setBattleSeed(battleSeed);
         const daily = typeof battleSeed === 'string' && DAILY_SEED_PATTERN.test(battleSeed);
-        const rules = wow ? battleRules(daily ? 1 : getPlayerSettings().botLevel) : undefined;
+        const rules = wow
+            ? battleRules(daily ? 1 : (botLevel ?? getPlayerSettings().botLevel))
+            : undefined;
         const allWeapons = rules ? dealBattleWeapons(rules) : dealWeapons();
         setWeapons(allWeapons.leftTankWeapons);
         selectWeapon(allWeapons.leftTankWeapons[0]);
@@ -249,11 +264,12 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                                 game.innerHeight,
                                 canvas.getBoundingClientRect(),
                             );
+                            const tank = event.target === 'player' ? game.leftTank : game.rightTank;
                             setDamageNumber({
                                 target: event.target,
                                 amount: event.amount,
-                                x: fit.x + event.x * fit.scale,
-                                y: fit.y + event.y * fit.scale,
+                                x: fit.x + game.screenX(tank?.pose?.x ?? event.x) * fit.scale,
+                                y: fit.y + game.screenY(tank?.pose?.y ?? event.y) * fit.scale,
                             });
                         }
                     } else if (event.type === 'end') {
@@ -263,6 +279,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 },
                 onMoveEnd: () => setPhase('aiming'),
                 onResult: (result) => publishResult(result),
+                onRisk,
+                onBestShot,
                 getLocale: () => getLocale(),
                 effectsEnabled: () => getPlayerSettings().fxOn,
                 onTankHit: ({ hittedIsLeft, leftActive, power, x, y }) => {
@@ -297,8 +315,9 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     const fit = arenaProjection(game.innerWidth, game.innerHeight, containerRect);
                     const rawY =
                         fit.y +
-                        (bot.y - bot.tankHeight) * fit.scale -
-                        (wow ? 38 + 85 * bot.scale * fit.scale : 0);
+                        (wow ? game.screenY(bot.y - bot.tankHeight) : bot.y - bot.tankHeight) *
+                            fit.scale -
+                        (wow ? 48 + 90 * bot.scale * fit.scale : 0);
                     const zoneRect = zoneRef.current?.getBoundingClientRect();
                     const y =
                         containerRect && zoneRect
@@ -313,16 +332,32 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                                   BUBBLE_HEIGHT_ESTIMATE,
                               )
                             : rawY;
+                    const center = bot.x + bot.tankWidth / 2;
+                    const x = fit.x + (wow ? game.screenX(center) : center) * fit.scale;
                     setBotBubble({
                         reply,
-                        x: fit.x + (bot.x + bot.tankWidth / 2) * fit.scale,
+                        x: wow
+                            ? Math.max(
+                                  91,
+                                  Math.min((containerRect?.width ?? game.innerWidth) - 91, x),
+                              )
+                            : x,
                         y,
                     });
                 },
                 // Логический размер поля и инсеты safe-зоны этого боя — пишем в
                 // реплей вместе с seed: рельеф генерится внутри зоны, без инсетов
                 // воспроизведение получит другой рельеф (#454).
-                onFieldInit: ({ width, height, insets }) => setBattleField(width, height, insets),
+                onFieldInit: ({ width, height, insets }) => {
+                    setBattleField(width, height, insets);
+                    if (rules && game.leftTank) {
+                        const angle = -Math.PI / 4;
+                        const power = clampPower(Math.round(battleSqrt(width * 0.05)) + 1);
+                        game.leftTank.gunpointAngle = angle;
+                        game.leftTank.power = power;
+                        useGameStore.setState({ angle, power });
+                    }
+                },
                 // Верхний HUD (handoff «Состояние»): ветер — один раз при старте
                 // боя, ход и лок ввода — на каждой передаче/выстреле.
                 onWindInit: (wind) => setWind(wind),
@@ -390,6 +425,10 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             inputRef.current?.dispatch({ type: paused ? 'pause' : 'resume' });
     }, [paused]);
 
+    useEffect(() => {
+        if (wow && selected) gameRef.current?.selectCharge(selected.kind);
+    }, [selected, wow]);
+
     // Защита от конфликтов жестов: гасим iOS pinch-zoom (gesture*) и мультитач
     // на самом Canvas. touch-action: none (класс touch-none) закрывает остальное.
     useEffect(() => {
@@ -403,7 +442,9 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // дострелит «в труп»), а ввод гасится по game.isOver ниже. Иначе бой продолжался
     // бы за открытой модалкой и писал пост-смертные ходы в реплей.
     useEffect(() => {
-        if (isGameOver) gameRef.current?.stop();
+        // Первый рендер при переходе из реплея ещё видит финиш плеера.
+        // Эффект инициализации выше к этому моменту уже начал новый бой.
+        if (isGameOver && useGameStore.getState().isGameOver) gameRef.current?.stop();
     }, [isGameOver]);
 
     // Подпись у ствола (hover мышью, #565) гаснет при выстреле: снаряд в полёте —
@@ -477,6 +518,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     const dispatch: TBattleDispatch = (action) => inputRef.current?.dispatch(action) ?? false;
     useImperativeHandle(ref, () => ({
         dispatch,
+        getBattleRecord: () => gameRef.current?.getBattleRecord(),
         fire: () => dispatch({ type: 'fire' }),
         moveLeft: () => dispatch({ type: 'move', direction: -1 }),
         moveRight: () => dispatch({ type: 'move', direction: 1 }),
@@ -598,8 +640,10 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     const left = rect.left + fit.x;
                     const top = rect.top + fit.y;
                     const angle = (game.simulation ? battleAtan2 : Math.atan2)(
-                        floor((e.clientY - top) / scale) - game.leftTank.gunpointY,
-                        floor((e.clientX - left) / scale) - game.leftTank.gunpointX,
+                        floor((e.clientY - top) / scale) -
+                            (wow ? game.screenY(game.leftTank.gunpointY) : game.leftTank.gunpointY),
+                        floor((e.clientX - left) / scale) -
+                            (wow ? game.screenX(game.leftTank.gunpointX) : game.leftTank.gunpointX),
                     );
                     game.setBarrelReadoutVisible(dispatch({ type: 'aim', angle }));
                 }}
@@ -621,34 +665,37 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     dispatch({ type: 'fire' });
                 }}
             />
-            {/* Ветровые пылинки приземного слоя (#550): «дешёвый носитель» ветра рядом с
-                ареной, не только цифра в HUD. Под осадками — дождь/снег ложится поверх. */}
-            <WindDustLayer
-                paused={paused}
-                seed={battleSeed}
-                wind={wind}
-                className="absolute inset-0"
-            />
-            {/* Осадки как погодный пресет (#546): слой над ареной, но под UI-оверлеями
-                (жест, чип, бабл). Гаснут при активной оттяжке — тем же сигналом
-                `gestureVisual !== null`, что и чат-бабл (#527). При reduced-motion слой
-                частиц не рисует; погоду тогда несёт тонировка рельефа (`GamePlay`). */}
-            <PrecipitationLayer
-                paused={paused}
-                seed={battleSeed}
-                wind={wind}
-                dimmed={gestureVisual !== null}
-                className="absolute inset-0"
-            />
+            {/* У новой сцены осадки и пыль встроены в общий кадр. */}
+            {classicSky && (
+                <>
+                    <WindDustLayer
+                        paused={paused}
+                        seed={battleSeed}
+                        wind={wind}
+                        className="absolute inset-0"
+                    />
+                    <PrecipitationLayer
+                        paused={paused}
+                        seed={battleSeed}
+                        wind={wind}
+                        dimmed={gestureVisual !== null}
+                        className="absolute inset-0"
+                    />
+                </>
+            )}
             {/* Зона жеста (handoff): между верхним оверлеем и палубой. Всегда в DOM —
                 замеряется на старте оттяжки (гейт старта). Инсеты по брейкпоинтам —
                 в `GESTURE_ZONE_INSET` (там же правило синхронизации с высотами HUD/деки). */}
             <div
                 ref={zoneRef}
                 data-testid="gesture-zone"
-                style={wow ? { top: arenaInsets.top, bottom: arenaInsets.bottom } : undefined}
+                style={
+                    wow
+                        ? { top: arenaInsets.top, bottom: arenaInsets.bottom, left: 0, right: 0 }
+                        : undefined
+                }
                 aria-hidden
-                className={`pointer-events-none absolute ${GESTURE_ZONE_INSET}`}
+                className={`pointer-events-none absolute ${wow ? 'battle-zone' : GESTURE_ZONE_INSET}`}
             />
             {/* Разовая подсказка прицеливания (#565) у верха зоны — показана один раз,
                 гаснет после первого выстрела и не воскресает (localStorage). Не
@@ -674,6 +721,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             {botBubble && (
                 <ChatBubble
                     reply={botBubble.reply}
+                    className={wow ? 'battle-reply armor-plate' : undefined}
                     x={botBubble.x}
                     y={botBubble.y}
                     // Пока игрок тянет рогатку, реплика гаснет: на телефоне она

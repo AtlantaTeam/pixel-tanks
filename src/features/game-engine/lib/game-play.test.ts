@@ -524,6 +524,34 @@ describe('GamePlay.animate — ветка точечной перерисовк�
         }
     };
 
+    it('в ожидании игрока движение облаков не даёт лишних шагов осыпания и манёвра', () => {
+        const { gamePlay, ground, leftTank, callbacks } = makeGamePlay();
+        gamePlay.ctx = makeCtx();
+        gamePlay.activateMode('idle');
+        // Подготовлены изменения следующего тика, но время симуляции стоит.
+        const x = leftTank.x;
+        leftTank.dx = 12;
+        const heights = ground.heights.slice();
+        ground.fall(400, HEIGHT - heights[400], 15);
+        const landscape = vi.fn();
+        Object.assign(gamePlay, {
+            scene: {
+                wind: { advance: () => true },
+                landscape,
+                tank() {},
+                shots: { active: () => false, behindTanks() {}, draw() {} },
+            },
+        });
+
+        drive(gamePlay, 3);
+
+        expect(landscape).toHaveBeenCalled();
+        expect(ground.heights).toEqual(heights);
+        expect(leftTank.x).toBe(x);
+        expect(leftTank.dx).toBe(12);
+        expect(callbacks.onTurnChange).not.toHaveBeenCalled();
+    });
+
     /** Бой в состоянии «земля осыпается от прошлой воронки, снаряд в воздухе». */
     const setupSettlingGround = () => {
         const { gamePlay, ground, bullet } = makeGamePlay();

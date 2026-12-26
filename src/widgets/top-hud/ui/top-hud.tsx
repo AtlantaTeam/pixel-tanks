@@ -1,5 +1,7 @@
 'use client';
 
+import { pauseOnTouch } from '../lib/pause-on-touch';
+
 import { clsx } from 'clsx';
 import { useI18n } from '@/shared/lib/i18n';
 import { HUD_TEXT as TEXT } from './top-hud.messages';
@@ -31,6 +33,7 @@ const PLAYER_NAME_PLACEHOLDER = 'Rex Commander';
 const AMMO_TOTAL = WEAPONS_AMOUNT / 2;
 
 type TTopHudProps = {
+    music?: ReactNode;
     dispatch?: TBattleDispatch;
     /** Открыть паузу — сам стейт паузы и `PauseOverlay` держит `views/game-page`
      *  (widgets не может импортировать widgets, см. FSD). */
@@ -257,9 +260,7 @@ function HudIconButtons({ onPauseClick }: { onPauseClick?: () => void }) {
                 // `m-0` — см. комментарий у кнопки звука выше (#554): важен сам
                 // факт гашения базового `m-1`, important для этого не нужен.
                 className="m-0"
-                onPointerUp={(e) => {
-                    if (e.pointerType !== 'mouse' && e.isPrimary) onPauseClick?.();
-                }}
+                onTouchEnd={(e) => pauseOnTouch(e, onPauseClick)}
                 onClick={onPauseClick}
                 aria-label={t(TEXT.pause)}
             >
@@ -958,7 +959,7 @@ function FreezeAnnouncer({ frozen }: { frozen: boolean }) {
  * HP-барами. Три разных состава, поэтому — два блока с CSS-видимостью
  * (`md:hidden` / `hidden md:flex`), а не один узел с одним и тем же деревом.
  */
-export function TopHud({ onPauseClick, dispatch }: TTopHudProps = {}) {
+export function TopHud({ onPauseClick, music, dispatch }: TTopHudProps = {}) {
     const { t } = useI18n();
     const playerHp = useGameStore((s) => s.hp.player);
     const enemyHp = useGameStore((s) => s.hp.enemy);
@@ -1064,10 +1065,11 @@ export function TopHud({ onPauseClick, dispatch }: TTopHudProps = {}) {
                     кнопки-иконки уже 44×44, пилюля хода растягивается
                     (items-stretch) до той же высоты вместо собственных 40px. */}
                 <div
-                    className="flex h-11 min-w-0 items-stretch gap-1"
+                    className="flex h-11 min-w-0 items-stretch gap-1 max-[359px]:[&_.font-display]:text-[9px]"
                     data-testid="top-hud-mobile-status-row"
                 >
                     <TurnPillOrNothing turn={turn} phase={phase} stretch={false} />
+                    {music}
                     <HudIconButtons onPauseClick={onPauseClick} />
                 </div>
                 {/* Вся телеметрия — один ряд (#450): угол / сила / ветер / пипы.

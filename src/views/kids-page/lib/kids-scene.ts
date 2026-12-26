@@ -1,0 +1,287 @@
+import { loadTankSkinImages, type TTankSkinImages } from '@/entities/tank-skins';
+import { loadSandImage } from '@/features/game-engine';
+import { getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
+import { createSeededRandom } from '@/shared/lib/random';
+import {
+    clamp,
+    craterScale,
+    dune,
+    HEAL_MS,
+    MAX_FLIGHT_MS,
+    KidsGame,
+    SLEEP_MS,
+    tankSize,
+    type TMinutes,
+} from '../model/kids-game';
+import { paintFriend } from './friends';
+import { KidsSound } from './kids-sound';
+import { butterfly, flower, oval, paintShot, paintTap } from './surprises';
+
+function paintNight(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+    gradient.addColorStop(0, '#101937');
+    gradient.addColorStop(0.71, '#344784');
+    gradient.addColorStop(1, '#776898');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    const random = createSeededRandom('kids::night');
+    for (let i = 0; i < 76; i++) {
+        const x = random() * w,
+            y = random() * h * 0.69;
+        const r = random() * 1.7 + 0.51;
+        ctx.fillStyle = i % 2 ? '#fdf2bd' : '#dbe5ff';
+        ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+        if (i % 5 === 0) {
+            ctx.fillRect(x - 0.65, y - 3 * r, 1.3, 6 * r);
+            ctx.fillRect(x - 3 * r, y - 0.65, 6 * r, 1.3);
+        }
+    }
+    const r = Math.min(w, h) * 0.085;
+    // Месяц появляется слева, пока справа ещё гаснет дневное солнце.
+    const moonX = w * 0.32;
+    const moonY = h * 0.25;
+    const glow = ctx.createRadialGradient(moonX, moonY, r * 0.51, moonX, moonY, r * 3.1);
+    glow.addColorStop(0, '#ffedab3c');
+    glow.addColorStop(1, '#ffedab00');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fff3c9';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, r, -Math.PI / 2, 0, true);
+    ctx.quadraticCurveTo(moonX - r * 0.35, moonY + r * 0.39, moonX, moonY - r);
+    ctx.fill();
+}
+
+function paintDunes(ctx: CanvasRenderingContext2D, w: number, h: number, sand?: HTMLImageElement) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let i = 0; i <= w; i++) ctx.lineTo(i, h * dune(i / w));
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fillStyle = '#f7aa39';
+    ctx.fill();
+    if (sand?.naturalWidth) {
+        const pattern = ctx.createPattern(sand, 'repeat');
+        if (pattern) {
+            ctx.fillStyle = pattern;
+            ctx.globalAlpha = 0.6;
+            ctx.fill();
+        }
+    }
+    ctx.globalAlpha = 1;
+    const shade = ctx.createLinearGradient(0, h * 0.6, 0, h);
+    shade.addColorStop(0, '#fff1a658');
+    shade.addColorStop(0.38, '#ffbe3a05');
+    shade.addColorStop(1, '#c5722f38');
+    ctx.fillStyle = shade;
+    ctx.fill();
+    ctx.strokeStyle = '#ffe195';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+}
+
+function scoop(ctx: CanvasRenderingContext2D, x: number, r: number, w: number, h: number) {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = -16; i <= 16; i++) {
+        const u = i / 16;
+        const px = x + r * u;
+        const y = dune(px / w) * h;
+        ctx.lineTo(px, y + r * 0.48 * (1 - u * u));
+    }
+    ctx.strokeStyle = '#f9c975';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.lineTo(x + r, 0);
+    ctx.lineTo(x - r, 0);
+    ctx.closePath();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    ctx.fill();
+    ctx.restore();
+}
+
+export class KidsScene {
+    private readonly game = new KidsGame();
+    private readonly sound = new KidsSound();
+    private readonly terrain = document.createElement('canvas');
+    private readonly night = document.createElement('canvas');
+    private readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    private player?: TTankSkinImages;
+    private friend?: TTankSkinImages;
+    private sand?: HTMLImageElement;
+    private w = 0;
+    private h = 0;
+    private dpr = 1;
+    private disposed = false;
+    private asleep = false;
+    private frameId = 0;
+    private lastPaint = 0;
+    private alarm = 0;
+    private observer?: ResizeObserver;
+
+    constructor(
+        private readonly canvas: HTMLCanvasElement,
+        private readonly onSleep: () => void,
+        private readonly onSettled: () => void,
+    ) {
+        this.fit();
+        if (typeof ResizeObserver !== 'undefined') {
+            this.observer = new ResizeObserver(this.fit);
+            this.observer.observe(canvas);
+        }
+        document.addEventListener('visibilitychange', this.visibility);
+        void Promise.all([
+            loadSandImage(),
+            loadTankSkinImages('classic-verdant'),
+            loadTankSkinImages('classic-crimson'),
+        ]).then(([sand, player, friend]) => {
+            if (this.disposed) return;
+            this.sand = sand;
+            this.player = player;
+            this.friend = friend;
+            this.fit();
+        });
+        this.loop();
+    }
+
+    start(minutes: TMinutes, sound: boolean) {
+        const now = Date.now();
+        this.game.start(minutes, now);
+        if (sound) this.sound.start();
+        this.alarm = window.setTimeout(this.bedtime, this.game.deadline - now);
+    }
+
+    tap = (x: number, y: number) => {
+        if (!this.asleep && this.game.fire(x, y, this.w, this.h, Date.now(), this.motion.matches))
+            this.sound.pop();
+    };
+
+    private bedtime = () => {
+        if (this.asleep || this.disposed) return;
+        this.asleep = true;
+        this.sound.stop();
+        this.onSleep();
+    };
+
+    private visibility = () => {
+        if (Date.now() >= this.game.deadline) this.bedtime();
+        if (!document.hidden) this.draw(Date.now());
+    };
+
+    private fit = () => {
+        const rect = this.canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        this.w = Math.round(rect.width);
+        this.h = Math.round(rect.height);
+        this.dpr = getDevicePixelRatio();
+        for (const c of [this.canvas, this.terrain, this.night]) {
+            c.width = toDevicePixels(this.w, this.dpr);
+            c.height = toDevicePixels(this.h, this.dpr);
+            c.getContext('2d')?.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        }
+        const land = this.terrain.getContext('2d'),
+            sky = this.night.getContext('2d');
+        if (land) paintDunes(land, this.w, this.h, this.sand);
+        if (sky) paintNight(sky, this.w, this.h);
+        this.draw(Date.now());
+    };
+
+    private loop = () => {
+        if (this.disposed) return;
+        const now = Date.now();
+        if (now >= this.game.deadline) this.bedtime();
+        if (getDevicePixelRatio() !== this.dpr) this.fit();
+        // Во время ожидания двигаются только бабочка и рука. Для них
+        // достаточно 24 кадров/с, касание возвращает полный темп.
+        const finished = now >= this.game.deadline + SLEEP_MS;
+        if (
+            finished ||
+            this.asleep ||
+            now - this.game.lastShot < HEAL_MS + MAX_FLIGHT_MS ||
+            now - this.lastPaint >= 1000 / 24
+        ) {
+            this.lastPaint = now;
+            this.draw(now);
+        }
+        if (!finished) this.frameId = requestAnimationFrame(this.loop);
+        else this.onSettled();
+    };
+
+    private draw(now: number) {
+        const ctx = this.canvas.getContext('2d');
+        const { w, h, game } = this;
+        if (!ctx || !w || !h) return;
+        const sleep = clamp((now - game.deadline) / SLEEP_MS);
+        const size = tankSize(w, h);
+        const reduced = this.motion.matches;
+        game.update(now);
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.drawImage(this.terrain, 0, 0, w, h);
+
+        const fade = 1 - clamp(sleep * 3);
+        if (fade > 0) {
+            // Сначала вырезаем все лунки. Иначе маска следующего пальца
+            // могла бы стереть уже нарисованного соседа.
+            for (const s of game.shots) {
+                const age = now - s.start - s.duration;
+                if (s.hit || age <= 0 || age >= HEAL_MS) continue;
+                const x = s.toX * w,
+                    y = s.toY * h;
+                const ground = dune(s.toX) * h;
+                const radius = craterScale(age) * size * 0.38 * fade;
+                if (y < ground - size * 0.08) continue;
+                if (y - ground < size * 0.12) {
+                    scoop(ctx, x, radius, w, h);
+                } else {
+                    oval(ctx, x, y + radius * 0.12, radius, radius * 0.44, '#ffd182');
+                    oval(ctx, x, y, radius, radius * 0.45, '#c57834');
+                    oval(ctx, x, y - radius * 0.06, radius * 0.79, radius * 0.3, '#a85b30');
+                }
+            }
+            if (!reduced) {
+                ctx.globalAlpha = fade;
+                butterfly(ctx, now / 1000, w, h, size * 0.117);
+                ctx.globalAlpha = 1;
+            }
+            for (const s of game.shots) {
+                if (now - s.start < HEAL_MS) paintShot(ctx, s, now, w, h, size, reduced, fade);
+            }
+        }
+        const sway = reduced ? 0 : Math.sin(now * 0.0018) * 0.075 * (1 - sleep);
+        flower(ctx, w * 0.055, dune(0.055) * h + size * 0.22, size * 0.126, 0, sway);
+        flower(ctx, w * 0.108, dune(0.108) * h + size * 0.24, size * 0.087, 3, -sway);
+        flower(ctx, w * 0.937, dune(0.937) * h + size * 0.18, size * 0.13, 2, -sway);
+        if (this.player && this.friend) {
+            paintFriend(ctx, this.player, game, false, now, w, h, size, sleep, reduced);
+            paintFriend(ctx, this.friend, game, true, now, w, h, size, sleep, reduced);
+        }
+        // Контакт с самим танком тоже должен быть виден сразу.
+        if (!this.asleep) {
+            for (const s of game.shots) paintTap(ctx, s, now, w, h, size, reduced);
+        }
+        if (sleep > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.fillStyle = '#192344';
+            ctx.globalAlpha = 0.54 * clamp(sleep * 1.24);
+            ctx.fillRect(0, 0, w, h);
+            ctx.globalCompositeOperation = 'destination-over';
+            ctx.globalAlpha = clamp(sleep * 1.35);
+            ctx.drawImage(this.night, 0, 0, w, h);
+            ctx.restore();
+        }
+    }
+
+    destroy() {
+        this.disposed = true;
+        cancelAnimationFrame(this.frameId);
+        window.clearTimeout(this.alarm);
+        this.observer?.disconnect();
+        document.removeEventListener('visibilitychange', this.visibility);
+        this.sound.stop();
+    }
+}

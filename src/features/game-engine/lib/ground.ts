@@ -434,7 +434,7 @@ export class Ground {
      * — иначе краска утекала колонной до нижнего края экрана и читалась как дюны или
      * шов текстуры, а не воронка.
      */
-    private darkenCraters(ctx: CanvasRenderingContext2D) {
+    darkenCraters(ctx: CanvasRenderingContext2D) {
         const style = this.craterStyle;
         if (!style || style.darkenAlpha <= 0) return;
         const baseline = this.craterBaseline();

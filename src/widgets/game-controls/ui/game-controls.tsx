@@ -1,20 +1,18 @@
 'use client';
 
 import { clsx } from 'clsx';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import {
     formatAngle,
-    weaponSlot,
     selectShowGestureHint,
     useArenaInset,
     useGameStore,
     type TGameCanvasHandle,
 } from '@/features/game-engine';
-import { HUD_SURFACE, POWER_MIN, POWER_MAX } from '@/shared/config';
+import { HUD_SURFACE } from '@/shared/config';
 import { Icon, WeaponSelector, type TIconName, type TWeaponSelectorWeapon } from '@/shared/ui';
-import { EWeaponKind, WEAPON_KIND_ORDER } from '@/shared/model';
+import { EWeaponKind } from '@/shared/model';
 import { useI18n } from '@/shared/lib/i18n';
-import { useHoldRepeat } from '@/shared/lib/interaction';
 import { CONTROL_TEXT as TEXT, WEAPON_TEXT } from './controls.messages';
 import { KeyboardSchemeHint } from './keyboard-scheme-hint';
 
@@ -33,37 +31,12 @@ function weaponIcon(kind: EWeaponKind): TIconName {
 }
 
 type TGameControlsProps = {
-    wow?: boolean;
+    music?: ReactNode;
     /** Манёвр и выстрел живут на инстансе движка внутри `GameCanvas` (см.
      *  `TGameCanvasHandle`), не в сторе — `views/game-page` создаёт общий ref и
      *  прокидывает его canvas'у и палубе. */
     gameApiRef: RefObject<TGameCanvasHandle | null>;
 };
-
-function ThumbStep({
-    label,
-    onStep,
-    disabled,
-    sign,
-}: {
-    label: string;
-    onStep: () => void;
-    disabled: boolean;
-    sign: '+' | '−';
-}) {
-    const repeat = useHoldRepeat(onStep);
-    return (
-        <button
-            type="button"
-            className="size-11 touch-none select-none text-lg active:bg-surface disabled:opacity-40"
-            disabled={disabled}
-            aria-label={label}
-            {...repeat}
-        >
-            {sign}
-        </button>
-    );
-}
 
 function ManeuverButton({
     direction,
@@ -185,7 +158,7 @@ function GestureHint({ className }: { className?: string }) {
  * (≥1280) единой полосой с клавиатурной подсказкой. Манёвр/выстрел дёргают
  * движок через `gameApiRef` (см. `TGameCanvasHandle`) — сам стор их не хранит.
  */
-export function GameControls({ gameApiRef, wow }: TGameControlsProps) {
+export function GameControls({ gameApiRef, music }: TGameControlsProps) {
     const { t } = useI18n();
     const weapons = useGameStore((s) => s.weapons);
     const selectedWeapon = useGameStore((s) => s.selectedWeapon);
@@ -220,91 +193,6 @@ export function GameControls({ gameApiRef, wow }: TGameControlsProps) {
     const weaponSlots = currentSlot ? [currentSlot] : [];
 
     const cycleWeapon = (step: 1 | -1) => gameApiRef.current?.dispatch({ type: 'weapon', step });
-    const trim = (type: 'aim' | 'power', step: 1 | -1) =>
-        gameApiRef.current?.dispatch({ type, step });
-    const rack = wow ? (
-        <div className="grid w-full grid-cols-4 gap-1">
-            {WEAPON_KIND_ORDER.map((kind) => {
-                const remaining = weapons.filter((item) => item.kind === kind);
-                const active = selectedWeapon?.kind === kind;
-                const name = t(WEAPON_TEXT[kind]);
-                return (
-                    <button
-                        key={kind}
-                        type="button"
-                        aria-pressed={active}
-                        aria-label={`${name} ×${remaining.length}`}
-                        data-weapon-kind={kind}
-                        disabled={!isPlayerTurn || remaining.length === 0}
-                        onClick={() =>
-                            gameApiRef.current?.dispatch({
-                                type: 'weapon',
-                                slot: weaponSlot(remaining[0]),
-                            })
-                        }
-                        className={clsx(
-                            'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 border-2 px-0.5 font-ui text-[10px] focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed',
-                            active
-                                ? 'border-accent bg-panel-raised text-accent'
-                                : 'border-border bg-panel text-text',
-                            !remaining.length && 'opacity-45',
-                        )}
-                    >
-                        <span className="flex items-center gap-1">
-                            <Icon name={weaponIcon(kind)} size={16} />×{remaining.length}
-                        </span>
-                        <span className="max-w-full truncate md:max-lg:text-[9px]">
-                            {kind === EWeaponKind.Heavy ? t(TEXT.heavy) : name}
-                        </span>
-                    </button>
-                );
-            })}
-        </div>
-    ) : null;
-    const trimPanel = wow ? (
-        <div className="flex items-center justify-between gap-1 font-ui text-xs text-text">
-            <div className="flex flex-1 items-center justify-between border-2 border-border bg-panel text-accent">
-                <ThumbStep
-                    label={t(TEXT.lower)}
-                    disabled={!isPlayerTurn}
-                    sign="−"
-                    onStep={() => trim('aim', 1)}
-                />
-                <span className="tabular-nums">{formatAngle(angle)}°</span>
-                <ThumbStep
-                    label={t(TEXT.raise)}
-                    disabled={!isPlayerTurn}
-                    sign="+"
-                    onStep={() => trim('aim', -1)}
-                />
-            </div>
-            <button
-                type="button"
-                className="size-11 border-2 border-border bg-panel text-text-muted active:bg-surface"
-                disabled={!isPlayerTurn}
-                aria-label={t(TEXT.cancel)}
-                onClick={() => gameApiRef.current?.dispatch({ type: 'cancel' })}
-            >
-                <Icon name="close" className="mx-auto" />
-            </button>
-            <div className="flex flex-1 items-center justify-between border-2 border-border bg-panel text-warning">
-                <ThumbStep
-                    label={t(TEXT.less)}
-                    disabled={!isPlayerTurn || power <= POWER_MIN}
-                    sign="−"
-                    onStep={() => trim('power', -1)}
-                />
-                <span className="tabular-nums">{power}</span>
-                <ThumbStep
-                    label={t(TEXT.more)}
-                    disabled={!isPlayerTurn || power >= POWER_MAX}
-                    sign="+"
-                    onStep={() => trim('power', 1)}
-                />
-            </div>
-        </div>
-    ) : null;
-    const pause = () => gameApiRef.current?.dispatch({ type: 'pause' });
     const fire = () => gameApiRef.current?.fire();
     const moveLeft = () => gameApiRef.current?.moveLeft();
     const moveRight = () => gameApiRef.current?.moveRight();
@@ -333,16 +221,13 @@ export function GameControls({ gameApiRef, wow }: TGameControlsProps) {
                 className="pointer-events-auto flex flex-col gap-2 bg-linear-to-t from-[rgba(8,12,8,.92)] from-[26%] to-transparent px-2.5 pt-4 md:hidden"
                 style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 8px))' }}
             >
-                {trimPanel}
-                {rack ?? (
-                    <WeaponSelector
-                        weapons={weaponSlots}
-                        selectedIndex={0}
-                        onPrev={() => cycleWeapon(-1)}
-                        onNext={() => cycleWeapon(1)}
-                        size="compact"
-                    />
-                )}
+                <WeaponSelector
+                    weapons={weaponSlots}
+                    selectedIndex={0}
+                    onPrev={() => cycleWeapon(-1)}
+                    onNext={() => cycleWeapon(1)}
+                    size="compact"
+                />
                 <div className="flex items-stretch gap-2">
                     <ManeuverButton
                         direction="left"
@@ -364,66 +249,30 @@ export function GameControls({ gameApiRef, wow }: TGameControlsProps) {
                         onClick={fire}
                         compact
                     />
-                    {wow && (
-                        <button
-                            type="button"
-                            className="size-11 touch-manipulation border-2 border-border bg-panel text-text active:bg-surface"
-                            aria-label={t(TEXT.pause)}
-                            onPointerUp={(e) => {
-                                if (e.pointerType !== 'mouse' && e.isPrimary) pause();
-                            }}
-                            onClick={pause}
-                        >
-                            <Icon name="pause" className="mx-auto" />
-                        </button>
-                    )}
                 </div>
-                {showGestureHint && <GestureHint className={wow ? 'order-first' : undefined} />}
+                {showGestureHint && <GestureHint />}
             </div>
 
             {/* Планшет (768–1279): угловые кластеры — селектор слева, манёвр+ОГОНЬ справа. */}
             <div
                 data-testid="game-deck-tablet"
-                className={clsx(
-                    'pointer-events-auto hidden items-center justify-between xl:hidden',
-                    wow
-                        ? 'grid-cols-[minmax(0,1.05fr)_minmax(290px,1.25fr)_minmax(0,1fr)] gap-1 px-2 md:grid'
-                        : 'gap-3 px-4 md:flex',
-                )}
+                className="pointer-events-auto hidden items-end justify-between gap-3 px-4 md:flex xl:hidden"
                 style={{ paddingBottom: 'calc(1.125rem + env(safe-area-inset-bottom, 8px))' }}
             >
-                <div className={wow ? 'min-w-0' : 'w-[280px] shrink-0'}>
-                    {rack ?? (
-                        <WeaponSelector
-                            weapons={weaponSlots}
-                            selectedIndex={0}
-                            onPrev={() => cycleWeapon(-1)}
-                            onNext={() => cycleWeapon(1)}
-                        />
-                    )}
+                <div className="w-[280px] shrink-0">
+                    <WeaponSelector
+                        weapons={weaponSlots}
+                        selectedIndex={0}
+                        onPrev={() => cycleWeapon(-1)}
+                        onNext={() => cycleWeapon(1)}
+                    />
                 </div>
-                {trimPanel}
-                <div
-                    className={clsx(
-                        'flex items-stretch',
-                        wow ? 'gap-1' : 'w-[340px] shrink-0 gap-2',
-                    )}
-                >
-                    <ManeuverButton
-                        direction="left"
-                        disabled={!canManeuver}
-                        onClick={moveLeft}
-                        compact={wow}
-                    />
-                    <ManeuverButton
-                        direction="right"
-                        disabled={!canManeuver}
-                        onClick={moveRight}
-                        compact={wow}
-                    />
+                {music}
+                <div className="flex w-[340px] shrink-0 items-stretch gap-2">
+                    <ManeuverButton direction="left" disabled={!canManeuver} onClick={moveLeft} />
+                    <ManeuverButton direction="right" disabled={!canManeuver} onClick={moveRight} />
                     <FireButton
                         disabled={!canFire}
-                        compact={wow}
                         hint="touch"
                         angle={angle}
                         power={power}
@@ -437,18 +286,15 @@ export function GameControls({ gameApiRef, wow }: TGameControlsProps) {
                 data-testid="game-deck-desktop"
                 className="pointer-events-auto hidden border-t-[length:var(--border-w)] border-border bg-panel px-[18px] py-3 xl:flex xl:h-[124px] xl:flex-col xl:items-center xl:justify-center xl:gap-2"
             >
-                <div className="flex w-full max-w-[1280px] items-center justify-center gap-[18px]">
+                <div className="relative flex w-full max-w-[1280px] items-center justify-center gap-[18px]">
                     <div className="w-[300px] shrink-0">
-                        {rack ?? (
-                            <WeaponSelector
-                                weapons={weaponSlots}
-                                selectedIndex={0}
-                                onPrev={() => cycleWeapon(-1)}
-                                onNext={() => cycleWeapon(1)}
-                            />
-                        )}
+                        <WeaponSelector
+                            weapons={weaponSlots}
+                            selectedIndex={0}
+                            onPrev={() => cycleWeapon(-1)}
+                            onNext={() => cycleWeapon(1)}
+                        />
                     </div>
-                    {trimPanel && <div className="w-[330px]">{trimPanel}</div>}
                     <ManeuverButton direction="left" disabled={!canManeuver} onClick={moveLeft} />
                     <ManeuverButton direction="right" disabled={!canManeuver} onClick={moveRight} />
                     <FireButton
@@ -459,6 +305,7 @@ export function GameControls({ gameApiRef, wow }: TGameControlsProps) {
                         onClick={fire}
                         className="min-w-[200px] flex-none"
                     />
+                    {music && <div className="absolute right-0 flex w-[264px]">{music}</div>}
                 </div>
                 <KeyboardSchemeHint />
             </div>
