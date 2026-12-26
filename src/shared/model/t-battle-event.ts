@@ -1,0 +1,40 @@
+import type { EWeaponKind } from './e-weapon-kind';
+import type { TCoords } from './t-coords';
+
+/** Игрок слева, бот справа. HP адресуются по стороне. */
+export type TSide = 'player' | 'enemy';
+/** Итог по HP с точки зрения игрока. */
+export type TBattleOutcome = 'victory' | 'defeat' | 'draw';
+
+/** Номер выстрела общий для сторон и всех очагов одного снаряда. */
+type TShot = TCoords & {
+    shotId: number;
+    side: TSide;
+    weapon: EWeaponKind;
+    slot: number;
+};
+
+/** Угол в радианах, сила от 1 до 20. */
+type TAim = { angle: number; power: number };
+
+/** Координаты в логическом поле боя. Полёт сообщает о переходах, без события на каждый кадр. */
+export type TBattleEvent = Readonly<
+    | { type: 'turn'; side: TSide; wind: number }
+    | ({ type: 'aim'; side: TSide; active: boolean; weapon: EWeaponKind; slot: number } & TAim)
+    | { type: 'move'; side: TSide; delta: number }
+    | ({ type: 'shot'; flightMs: number } & TShot & TAim)
+    | ({ type: 'flight'; phase: 'start' | 'end' } & TShot)
+    | ({ type: 'explosion'; focus: number; radius: number } & TShot)
+    | ({
+          type: 'damage';
+          target: TSide;
+          hit: 'direct' | 'splash';
+          /** Фактически снятые HP с учётом остатка здоровья. */
+          amount: number;
+          hpAfter: number;
+      } & TShot)
+    | { type: 'pause'; paused: boolean }
+    | { type: 'end'; outcome: TBattleOutcome; hp: Readonly<Record<TSide, number>> }
+>;
+
+export type TBattleEventSink = (event: TBattleEvent) => void;

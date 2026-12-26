@@ -70,9 +70,32 @@ export function enamel(data: Uint8ClampedArray, enemy: boolean, colors: TArmor) 
     }
 }
 
+// У граней литой стали неровная кромка. Берём различия освещённости
+// прямо с фактуры родного корпуса и переносим их на навесные детали.
+function castPlate(ctx: CanvasRenderingContext2D, hull?: HTMLCanvasElement) {
+    if (!hull) return ctx.canvas;
+    const w = ctx.canvas.width * 4;
+    const h = ctx.canvas.height * 4;
+    const out = surface(w, h);
+    out.imageSmoothingEnabled = false;
+    out.drawImage(ctx.canvas, 0, 0, w, h);
+    out.globalCompositeOperation = 'source-atop';
+    out.globalAlpha = 0.41;
+    out.drawImage(hull, 12, 4, hull.width - 26, 28, 0, 0, w, h);
+    out.globalAlpha = 1;
+    const shade = out.createLinearGradient(0, 0, w * 0.08, h);
+    shade.addColorStop(0, '#fffac64f');
+    shade.addColorStop(0.35, '#33211325');
+    shade.addColorStop(0.79, '#0c041d85');
+    shade.addColorStop(1, '#040415c2');
+    out.fillStyle = shade;
+    out.fillRect(0, 0, w, h);
+    return out.canvas;
+}
+
 // Отдельная ступенчатая полка тяжёлого корпуса с навесными бронелистами.
 // Низ открыт — видны вращающиеся ступицы.
-export function makeSkirt({ paint }: TArmor) {
+export function makeSkirt({ paint }: TArmor, hull?: HTMLCanvasElement) {
     const ctx = surface(52, 11);
     stamp(ctx, paint, 0, 0, [
         '       kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
@@ -85,18 +108,18 @@ export function makeSkirt({ paint }: TArmor) {
     ]);
     for (let i = 0; i < 6; i++) {
         stamp(ctx, paint, 2 + i * 8, 4, [
-            'khwwhhhk',
+            'khhwhhbk',
             'kbbbbbdk',
-            'klsbbbsk',
+            'ksdbbbdk',
             'kddbbbdk',
             'kdddddkk',
             ' kkkkkk ',
         ]);
     }
-    return ctx.canvas;
+    return castPlate(ctx, hull);
 }
 
-export function makeCupola({ paint }: TArmor) {
+export function makeCupola({ paint }: TArmor, hull?: HTMLCanvasElement) {
     const ctx = surface(31, 8);
     stamp(ctx, paint, 0, 0, [
         '        kkkkkkkkkkkkkk',
@@ -108,7 +131,7 @@ export function makeCupola({ paint }: TArmor) {
         'kbbdbbbbbbbbbbbbbbbbbbbbbbbdhk',
         'kdddddddddddddddddddddddddddddk',
     ]);
-    return ctx.canvas;
+    return castPlate(ctx, hull);
 }
 
 export function makeHub({ paint }: TArmor) {

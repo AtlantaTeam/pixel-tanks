@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { APP_NAME } from '@/shared/config';
 import { ThemeScope, type TFaction, type TIntensity } from '@/shared/lib/theme';
 import { SegmentedControl, type TSegmentedControlOption } from '@/shared/ui';
+import { ArmorShowcase } from './armor-showcase';
 import { AtomicComponentsSection } from './atomic-components-section';
 import { BaseComponentsSection } from './base-components-section';
 import { DecisionsSection } from './decisions-section';
@@ -508,6 +509,12 @@ export function DesignSystemPage() {
                             Флажок ветра
                         </SectionHeading>
                         <WindFlagSection />
+                    </section>
+                    <section id="battle-armor">
+                        <SectionHeading number="21" headline="look=wow">
+                            Панели арены
+                        </SectionHeading>
+                        <ArmorShowcase />
                     </section>
                 </div>
             </main>

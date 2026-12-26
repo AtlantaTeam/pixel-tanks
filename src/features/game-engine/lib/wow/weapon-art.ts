@@ -1,6 +1,7 @@
-import { EWeaponKind } from '@/shared/model';
+import { EWeaponKind, type TWeaponParts } from '@/shared/model';
 import { createSeededRandom } from '@/shared/lib/random';
 import { buildExplosionSprite, type TExplosionSilhouette } from '../explosion-sprite';
+import { WEAPON_RULES } from '../weapon-rules';
 import { WEAPON_SPECS, type TWeaponSpec } from '../weapon-specs';
 import { halo, stamp, surface } from './pixel-art';
 
@@ -99,28 +100,85 @@ export const CHARGES: Record<TExplosionSilhouette, TCharge> = {
     },
 };
 
-function shell(spec: TWeaponSpec) {
-    const { mask, glint, heat } = CHARGES[spec.silhouette];
-    if (!mask.length) return null;
-    const ctx = surface(mask[0].length, mask.length);
-    stamp(
-        ctx,
-        {
-            k: '#100c19',
-            s: '#493643',
-            d: '#7a2016',
-            r: spec.bulletColor ?? '#c44612',
-            w: '#fffff4',
-            h: glint,
-            l: '#fff098',
-            y: spec.trail.color,
-            o: heat,
-            q: '#12b8c2',
-        },
-        0,
-        0,
-        mask,
-    );
+type TFlame = readonly [dx: number, tilt: number, width: number, height: number, delay: number];
+type TBody = {
+    sleeve: readonly string[];
+    flames: readonly TFlame[];
+    marker: 'dot' | 'circle' | 'spread' | 'down';
+    color: string;
+};
+
+// Для любого калибра один и тот же язык пламени с обложки. Меняем
+// раскрытие, наклон, высоту и задержку сопел. Точки нормированы по радиусу.
+export const BODIES: Record<TWeaponParts['body'], TBody> = {
+    light: {
+        color: '#ffc629',
+        marker: 'dot',
+        sleeve: [' kk ', 'kwhk', 'kyyk', 'kork', ' kd '],
+        flames: [[0, 0, 1, 1, 0]],
+    },
+    heavy: {
+        color: '#ff6045',
+        marker: 'circle',
+        sleeve: [
+            ' kkkkkkkk ',
+            'khwwlhhhlk',
+            'krhhrrrrdk',
+            'kdkdddkkdk',
+            'krkrddkrdk',
+            'kdkdddkddk',
+            ' kkkkkkkk ',
+        ],
+        flames: [
+            [-0.44, -0.65, 1.04, 0.88, 0.038],
+            [0.46, 0.52, 1.08, 0.95, 0.052],
+            [-0.11, -0.19, 1.2, 1.56, 0],
+            [0.16, 0.25, 0.96, 1.3, 0.023],
+        ],
+    },
+    bundle: {
+        color: '#4ffbe0',
+        marker: 'spread',
+        sleeve: ['kkkkkkk', 'kwhhhqk', 'kqqqddk', 'kkkkkkk', 'kwhhhqk', 'kqqqddk', 'kkkkkkk'],
+        flames: [
+            [0, -0.2, 1.03, 0.86, 0],
+            [0.14, 0.52, 0.72, 0.75, 0.041],
+        ],
+    },
+    drill: {
+        color: '#ffb162',
+        marker: 'down',
+        sleeve: [
+            '  kk  kk  ',
+            ' kwhkkwhkk',
+            'kdhhkdhhdh',
+            'kddhkdddhs',
+            ' kddskddsk',
+            '  kk  kk  ',
+        ],
+        flames: [],
+    },
+};
+
+export function chargeColors(spec: TWeaponSpec) {
+    const { glint, heat } = CHARGES[spec.silhouette];
+    return {
+        k: '#100c19',
+        s: '#493643',
+        d: '#7a2016',
+        r: spec.bulletColor ?? '#c44612',
+        w: '#fffff4',
+        h: glint,
+        l: '#fff098',
+        y: spec.trail.color,
+        o: heat,
+        q: '#12b8c2',
+    };
+}
+
+function sprite(spec: TWeaponSpec, rows: readonly string[]) {
+    const ctx = surface(rows[0].length, rows.length);
+    stamp(ctx, chargeColors(spec), 0, 0, rows);
     return ctx.canvas;
 }
 
@@ -135,62 +193,38 @@ export function makeCharges() {
     };
 }
 
-// Основа та же, что у обычного взрыва. Разделяем фронт и обод ударной
-// волны, чтобы обод мог обогнать огонь. Столб земли растёт над конусом.
-function shockFront(spec: TWeaponSpec) {
-    const { silhouette, colors, groundColumn } = spec;
-    if (silhouette === 'burst') return null;
-    const random = createSeededRandom('wow::' + silhouette);
-    const { levels, size, gridRadius } = buildExplosionSprite(silhouette, 84);
+// У бура конус заглубляется, а струи породы расходятся над точкой удара.
+function earthPlume(spec: TWeaponSpec) {
+    const { colors } = spec;
+    const random = createSeededRandom('wow::earth');
+    const { levels, size, gridRadius } = buildExplosionSprite('digger', 84);
     const half = (size - 1) / 2;
     const core = surface(size, size);
-    const rim = silhouette === 'blast' ? surface(size, size) : null;
-    const ramp = groundColumn
-        ? [
-              '#27151c',
-              '#472324',
-              colors.edge.slice(0, 7),
-              colors.mid.slice(0, 7),
-              '#cc7840',
-              colors.core,
-              '#ffdc8a',
-          ]
-        : [
-              '#71141b',
-              '#a32112',
-              colors.mid.slice(0, 7),
-              '#ff6b10',
-              colors.core.slice(0, 7),
-              '#fff590',
-              '#ffffe6',
-          ];
+    const ramp = [
+        '#27151c',
+        '#472324',
+        colors.edge.slice(0, 7),
+        colors.mid.slice(0, 7),
+        '#cc7840',
+        colors.core,
+        '#ffdc8a',
+    ];
     for (let j = 0; j < size; j++) {
         const y = (j - half) / gridRadius;
         for (let i = 0; i < size; i++) {
             const x = (i - half) / gridRadius;
             const level = levels[j * size + i];
-            const d = Math.hypot(x, y);
             const grain = random();
-            if (rim && Math.round(d * gridRadius) > gridRadius && level) {
-                rim.fillStyle = grain > 0.6 ? '#fff993' : '#ff962e';
-                rim.fillRect(i, j, 1, 1);
-                continue;
-            }
-
-            // Фактура с небольшими разрывами у края. У кластера — неровные
-            // округлые лепестки. В выбросе земли — прожилки вдоль оси бура.
             let value = level / 4;
-            if (groundColumn && y < 0) {
+            if (y < 0) {
                 const spread = 0.46 - y * 0.48;
                 const plume = 0.96 - Math.abs(x) / spread + y * 0.56;
                 value = plume + 0.23 * Math.cos((24 * x) / spread) + 0.24 * (grain - 0.5);
                 if (y < -1.08) value += (y + 1.08) * 2;
-            } else if (groundColumn) {
+            } else {
+                if (!level) continue;
                 value *= 0.86 - Math.abs(x) * 0.48;
-            } else if (silhouette === 'cluster') {
-                value += 0.11 * Math.sin(9 * Math.atan2(y, x) + d * 2);
             }
-            if (!level && !(groundColumn && y < 0)) continue;
             const heat = value + 0.4 * (grain - 0.5) + 0.07 * Math.sin(j * 1.6 + i * 0.32);
             if (heat < 0.09) continue;
             core.fillStyle = ramp[Math.min(ramp.length - 1, Math.floor(heat * ramp.length))];
@@ -198,9 +232,18 @@ function shockFront(spec: TWeaponSpec) {
             core.fillRect(i, j, 1, 1);
         }
     }
-    return { core: core.canvas, rim: rim?.canvas };
+    return core.canvas;
 }
 
 function shotArt(spec: TWeaponSpec) {
-    return { sprite: shell(spec), light: halo(spec.trail.color), front: shockFront(spec) };
+    const parts = WEAPON_RULES[spec.kind].parts;
+    const body = BODIES[parts.body];
+    const mask = CHARGES[spec.silhouette].mask;
+    return {
+        sprite: mask.length ? sprite(spec, mask) : null,
+        light: halo(spec.trail.color),
+        plume: parts.payload === 'earth' ? earthPlume(spec) : null,
+        sleeve: sprite(spec, body.sleeve),
+        flames: body.flames,
+    };
 }

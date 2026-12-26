@@ -1,3 +1,4 @@
+import { settlePose, type TBattlePose } from './battle-shot';
 import { floor, rotateFigure, rotateFigureByAngle, transformPoint } from '@/shared/lib/canvas';
 import type { TCoords, TWeapon } from '@/shared/model';
 import { ENGINE_COLORS } from './engine-palette';
@@ -77,6 +78,7 @@ export function drawTankWheels(
 }
 
 export class Tank {
+    pose?: TBattlePose;
     /**
      * Коэффициент масштаба мира, которым посчитаны все размеры танка (issue #455).
      * `scale === 1` — канон прежних пиксельных констант (60×30, ствол 35×5). Меняется
@@ -244,7 +246,12 @@ export class Tank {
         };
     }
 
-    calcBulletStartPos() {
+    calcBulletStartPos(vector?: { cos: number; sin: number }) {
+        if (vector)
+            return {
+                x: this.gunpointX + this.gunpointWidth * vector.cos,
+                y: this.gunpointY + this.gunpointWidth * vector.sin,
+            };
         const { y: scrollY } = document.querySelector('.game-canvas')?.getBoundingClientRect() || {
             y: 0,
         };
@@ -407,6 +414,26 @@ export class Tank {
     }
 
     recalcPosition(ctx: CanvasRenderingContext2D, ground: Ground) {
+        if (this.pose) {
+            if (this.dx) this.move();
+            settlePose(ground.heights, this.innerHeight, this.x, this.scale, this.pose);
+            const { bottom, gunX, gunY, axisX: u, axisY: v } = this.pose;
+            this.y = bottom;
+            this.gunpointX = gunX;
+            this.gunpointY = gunY;
+            // Матрица служит только рисунку. Попадания проверяются по pose.
+            const m = (this.currentTransformer ??= new DOMMatrix());
+            const cx = floor(this.x) + this.tankWidth / 2;
+            const cy = floor(this.y - this.tankHeight) + this.tankHeight;
+            m.a = m.d = u;
+            m.b = v;
+            m.c = -v;
+            m.e = this.pose.x - v * this.pose.halfHeight - u * cx + v * cy;
+            m.f = bottom - v * cx - u * cy;
+            ctx.save();
+            ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+            return;
+        }
         const { highestPointUnderTank, ...rest } = this.getGroundUnderTankData(ground);
         if (this.dx && !this.dy) {
             this.move();
@@ -607,6 +634,6 @@ export class Tank {
         const { y: scrollY } = document.querySelector('.game-canvas')?.getBoundingClientRect() || {
             y: 0,
         };
-        this.gunpointY += scrollY;
+        if (!this.pose) this.gunpointY += scrollY;
     }
 }

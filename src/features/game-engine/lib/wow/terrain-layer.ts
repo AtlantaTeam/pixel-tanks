@@ -139,6 +139,10 @@ export class TerrainLayer {
         ctx.drawImage(this.layer.canvas, -PAD, 0);
     }
 
+    scorched(x: number) {
+        return this.scars[x] > 0;
+    }
+
     private column(image: ImageData, x: number, width: number, height: number) {
         const col = Math.max(0, Math.min(width - 1, x));
         const z = this.zoom;
@@ -154,6 +158,12 @@ export class TerrainLayer {
         const light = 1 - 0.18 * Math.min(1, Math.abs(slope)) + 0.09 * incidence;
         const crest = 0.21 + this.nightEdge * 0.62 + 0.16 * incidence;
         const strength = Math.min(1, depth / (6 * z));
+        // Ломаные слои породы привязаны к миру. Воронка обнажает прежнюю
+        // жилу, а не сдвигает вслед за собой всю текстуру.
+        const cell = Math.floor(u / 9);
+        const fold = Math.floor(
+            12 * Math.sin(cell * 0.13) + 32 * Math.sin(cell * 0.037) + 6 * Math.sin(cell * 0.71),
+        );
         const data = image.data;
         const src = this.pixels;
         const stride = image.width * 4;
@@ -162,13 +172,19 @@ export class TerrainLayer {
         for (let y = top; y < image.height; y++, j += stride) {
             const d = (y - top) / z;
             const v = Math.floor(y / z);
-            const rock = u & 255;
-            const k = ((ROCKS_TOP + (v & 63)) * STRIP_WIDTH + rock) * 4;
+            const band = Math.max(0, v + fold);
+            const seam = band % 149;
+            const rock = (u + Math.floor(band / 149) * 73) & 255;
+            const k = ((ROCKS_TOP + ((v + (fold >> 2)) & 63)) * STRIP_WIDTH + rock) * 4;
             const m = (Math.floor(d) * STRIP_WIDTH + strip) * 4;
             const grass = d < ROOTS_DEPTH ? ((1 - strength) * src[m + 3]) / 255 : 0;
-            const fade = Math.max(0.042, 1 - d / 251);
+            const fade = Math.max(0.04, 1 - d / 281);
+            const underground = Math.min(1, Math.max(0, (d - 48) / 118));
+            const plate = Math.max(0, 1 - seam / 85);
+            const deep = underground * (0.078 + plate * 0.13);
+            const vein = seam < 13 && src[k] > 86 ? (1 - seam / 13) * underground : 0;
             const shade = 1 - strength * Math.max(0, 0.82 - d / 112);
-            const earth = light * fade * fade * shade * (1 - grass) * 0.91;
+            const earth = light * (fade * fade + deep) * shade * (1 - grass) * 0.91;
             const rim = strength * Math.max(0, 1 - d / 17) * (0.35 + src[k] / 149);
             const red = src[k] * earth + (grass ? src[m] * grass * light * 0.82 : 0) + rim * 189;
             const green =
@@ -177,9 +193,27 @@ export class TerrainLayer {
             const edge = y === top ? crest : 0;
             const tone = fade * fade;
             const base = (1 - tone * this.opacity) * (1 - edge);
-            data[j] = 5 + red * base + this.tint[0] * tone + this.edge[0] * edge;
-            data[j + 1] = 3 + green * base + this.tint[1] * tone + this.edge[1] * edge;
-            data[j + 2] = 6 + blue * base + this.tint[2] * tone + this.edge[2] * edge;
+            data[j] =
+                5 +
+                red * base +
+                this.tint[0] * tone +
+                this.edge[0] * edge +
+                underground * 2 +
+                vein * 29;
+            data[j + 1] =
+                3 +
+                green * base +
+                this.tint[1] * tone +
+                this.edge[1] * edge +
+                underground * 4 +
+                vein * 16;
+            data[j + 2] =
+                6 +
+                blue * base +
+                this.tint[2] * tone +
+                this.edge[2] * edge +
+                underground * 8 +
+                vein * 6;
             data[j + 3] = 255;
         }
     }

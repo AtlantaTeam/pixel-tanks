@@ -5,7 +5,9 @@ import { CHARGES } from './weapon-art';
 import { createSeededRandom } from '@/shared/lib/random';
 import type { Bullet } from '../bullet';
 import type { Tank } from '../tank';
-import { HERO_ATLAS, ROCKS } from './hero-atlas';
+import type { WindLayer } from './wind-layer';
+import { Rockfall } from './rockfall';
+import { HERO_ATLAS } from './hero-atlas';
 import { muzzleExtension } from './tank-art';
 import { WORLD_UNITS } from '../world-scale';
 import { makeBlastArt } from './blast-art';
@@ -15,7 +17,10 @@ const WAKE_FACTOR = 4;
 const TAIL_LENGTH = WAKE_FACTOR * Math.max(...Object.values(WEAPON_SPECS).map((s) => s.trail.life));
 const SPARKS = 86;
 const SMOKE = 12;
-const LIFETIME = 1550;
+// Быстрая фаза запрашивает каждый кадр. Остатки дыма и осыпь живут
+// на более редком ритме ветра, не удерживают сцену в режиме выстрела.
+const ACTIVE_MS = 1550;
+const LIFETIME = 3460;
 type TFocus = { x: number; y: number; radius: number; start: number; spec: TWeaponSpec };
 type TArt = ReturnType<typeof makeBlastArt>;
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
@@ -56,9 +61,11 @@ export class Wake {
     private readonly y = new Float64Array(TAIL_LENGTH);
     private cursor = 0;
     count = 0;
+    steps = 0;
 
     reset() {
         this.count = 0;
+        this.steps = 0;
         this.cursor = 0;
     }
 
@@ -72,6 +79,7 @@ export class Wake {
     add(x: number, y: number) {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         if (this.count && this.x[this.cursor] === x && this.y[this.cursor] === y) return;
+        this.steps++;
         this.cursor = (this.cursor + 1) % TAIL_LENGTH;
         this.x[this.cursor] = x;
         this.y[this.cursor] = y;
@@ -85,6 +93,7 @@ export class Wake {
         fade: number,
         lit: boolean,
         spec: TWeaponSpec = DEFAULT_SPEC,
+        split = 0,
     ) {
         if (!this.count || fade <= 0) return;
         const x = this.x[this.cursor],
@@ -137,6 +146,29 @@ export class Wake {
             const r = radius;
             const prev = (this.cursor - 1 + TAIL_LENGTH) % TAIL_LENGTH;
             ctx.translate(x, y);
+            // У отделившихся частей сохраняется та же ось полёта.
+            // Разнос только зрительный, к уже заданным очагам кластера.
+            if (split > 0) {
+                for (let j = 1; j < spec.foci.length; j++) {
+                    const offset = WORLD_UNITS.explosionMaxRadius * scale * spec.foci[j].dxFactor;
+                    const x1 = offset * split;
+                    const y1 = -scale * 58 * split * (1 - split);
+                    ctx.save();
+                    ctx.translate(x1, y1);
+                    ctx.rotate(
+                        Math.atan2(
+                            y - this.y[prev] + scale * 2 * (2 * split - 1),
+                            x - this.x[prev] + offset / 16,
+                        ),
+                    );
+                    ctx.globalCompositeOperation = 'lighter';
+                    glow(ctx, charge.light, -r, 0, r * 2, 0.8);
+                    ctx.drawImage(art.flame, -r * 2.3, -r * 0.22, r * 2, r * 0.44);
+                    ctx.globalCompositeOperation = 'source-over';
+                    ctx.drawImage(art.sheet, ...HERO_ATLAS.shell, -r * 0.9, -r * 0.5, 1.8 * r, r);
+                    ctx.restore();
+                }
+            }
             if (this.count > 1) ctx.rotate(Math.atan2(y - this.y[prev], x - this.x[prev]));
             ctx.globalCompositeOperation = 'lighter';
             glow(ctx, charge.light, -r * 0.45, 0, r * 3.1, 0.71);
@@ -145,7 +177,7 @@ export class Wake {
             ctx.globalCompositeOperation = 'source-over';
             const w = style.width * r;
             const sprite = charge.sprite;
-            if (sprite) {
+            if (sprite && !split) {
                 const h = (w * sprite.height) / sprite.width;
                 ctx.drawImage(sprite, -w / 2, -h / 2, w, h);
             } else {
@@ -164,62 +196,41 @@ function paintSmoke(
     t: number,
     r: number,
     wind: number,
+    column: boolean,
+    sparse: boolean,
 ) {
-    const progress = clamp((t - 0.05) / 1.45);
+    const progress = clamp((t - 0.06) / 3.28);
     if (!progress) return;
-    for (let i = 0; i < SMOKE; i++) {
+    for (let i = 0; i < SMOKE; i += sparse ? 2 : 1) {
         const p = particles[SPARKS + i];
         const rise = progress * (0.52 + p.size) * (i % 4 === 0 ? 0.34 : 1);
-        const x = r * (p.vx * 0.17 * Math.sqrt(rise) + wind * progress * 0.68);
-        const y = r * (-0.08 + p.vy * 0.22 * rise - 0.53 * Math.sqrt(rise));
+        const x = r * (p.vx * (column ? 0.13 : 0.21) * Math.sqrt(rise) + wind * progress * 1.7);
+        const y = r * (-0.08 + p.vy * 0.22 * rise - (column ? 1.24 : 0.93) * Math.sqrt(rise));
         const size = r * (0.32 + 0.92 * p.size) * (0.52 + Math.sqrt(rise));
-        ctx.globalAlpha = 0.61 * clamp(progress * 11) * clamp((1 - progress) * (p.life + 1.4));
+        const alpha = 0.59 * clamp(progress * 12) * clamp((1 - progress) * (p.life + 0.76));
+        const glow = column ? 0 : clamp(1 - t * 1.45);
+        ctx.globalAlpha = alpha;
         ctx.drawImage(art.smoke[i % 3], x - size * 0.5, y - size * 0.5, size, size);
+        if (glow) {
+            ctx.globalAlpha = alpha * glow;
+            ctx.drawImage(art.ember[i % 3], x - size * 0.5, y - size * 0.5, size, size);
+        }
     }
     ctx.globalAlpha = 1;
 }
 
-// Количество, веер, время жизни и гравитация берутся из штатного пула.
-// При попадании в броню движок вместо комьев выпускает цветные осколки.
-export function paintDebris(
+function paintDamage(
     ctx: CanvasRenderingContext2D,
-    sheet: HTMLImageElement,
     particles: readonly TParticle[],
     scale: number,
-    foreground: boolean,
 ) {
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        if (!p.active) continue;
-        const age = p.maxLife - p.life;
-        const fade = Math.min(1, (p.life / p.maxLife) * 2.5);
-        // Часть камней уходит за фронт огня. Иначе при замедлении все 32
-        // комка мощного заряда закрывают белое ядро одним чёрным пятном.
-        const hit = DAMAGE_PARTICLE_COLORS.includes(p.color);
-        if ((hit || i % 4 === 0) !== foreground) continue;
-        if (hit) {
-            const size = Math.max(2, scale * p.size * 1.6);
-            ctx.globalAlpha = fade;
-            ctx.fillStyle = p.color;
-            ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
-            continue;
-        }
-        // Увеличиваем разлёт относительно центра каждого залпа под масштаб
-        // фактуры огня. По текущей скорости восстанавливаем уже пройденную
-        // часть дуги (пул прибавляет гравитацию до перемещения).
-        const extra = Math.max(0, scale * 1.65 - 1);
-        const x = p.x + extra * p.vx * age;
-        const y = p.y + extra * (p.vy - (p.gravity * (age - 1)) / 2) * age;
-        const w = Math.max(3, p.size * Math.max(0.7, scale) * 2.55);
-        const [sx, sy, sw, sh] = ROCKS[i % ROCKS.length];
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(p.vx * age * 0.085);
-        ctx.globalAlpha = fade * clamp(age / 7);
-        ctx.drawImage(sheet, sx, sy, sw, sh, -w * 0.5, -w * 0.5, w, w);
-        ctx.restore();
+    for (const p of particles) {
+        if (!p.active || !DAMAGE_PARTICLE_COLORS.includes(p.color)) continue;
+        const size = Math.max(2, scale * p.size * 1.6);
+        ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 2.5);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
     }
     ctx.restore();
 }
@@ -231,6 +242,8 @@ function paintSparks(
     t: number,
     r: number,
     spec: TWeaponSpec,
+    wind: number,
+    sparse: boolean,
 ) {
     const count = Math.min(
         SPARKS,
@@ -238,12 +251,12 @@ function paintSparks(
     );
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count; i += sparse ? 2 : 1) {
         const p = particles[i];
         const age = t / p.life;
         if (age > 1) continue;
         const fall = 3 * t * t;
-        const x = r * p.vx * t * 0.92;
+        const x = r * (p.vx * t * 0.92 + wind * 1.2 * t * t);
         const y = r * (p.vy * t + fall);
         const w = Math.max(1, r * 0.041 * p.size);
         const a = clamp((1 - age) * 2) * 0.58;
@@ -257,7 +270,7 @@ function paintSparks(
         ctx.strokeStyle = CHARGES[spec.silhouette].heat;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x - p.vx * tail * r, y - (p.vy + 6 * t) * tail * r);
+        ctx.lineTo(x - (p.vx + wind * 2.4 * t) * tail * r, y - (p.vy + 6 * t) * tail * r);
         ctx.stroke();
     }
     ctx.restore();
@@ -286,62 +299,55 @@ function paintFire(
     }
     ctx.globalCompositeOperation = 'source-over';
     const charge = art.charges[spec.silhouette];
-    if (charge.front) {
-        const { core, rim } = charge.front;
-        const radius = size * (spec.groundColumn ? 2 : 1.65);
-        const lift = spec.groundColumn ? 0 : y;
+    if (charge.plume) {
+        const core = charge.plume;
+        const radius = size * 2;
+        const half = Math.floor(core.height / 2);
+        const rise = radius * (1.7 + 0.6 * cool);
         ctx.globalAlpha = 1 - cool;
-        if (spec.groundColumn) {
-            // Граница между выбросом и заглублением совпадает с ударом.
-            const half = Math.floor(core.height / 2);
-            const rise = radius * (1.7 + 0.6 * cool);
-            ctx.drawImage(core, 0, 0, core.width, half, -radius, -rise, 2 * radius, rise);
-            ctx.drawImage(
-                core,
-                0,
-                half,
-                core.width,
-                core.height - half,
-                -radius,
-                0,
-                2 * radius,
-                radius,
-            );
-        } else {
-            ctx.drawImage(core, -radius, lift - radius, 2 * radius, 2 * radius);
-        }
-        if (rim && !reduced) {
-            const outer = radius * (1.05 + t * 1.85);
-            ctx.globalAlpha = 0.88 * clamp(1 - cool * 1.65);
-            ctx.drawImage(rim, -outer, lift - outer, 2 * outer, 2 * outer);
-        }
-        if (!spec.groundColumn && !reduced) {
-            ctx.globalCompositeOperation = 'lighter';
-            glow(ctx, charge.light, 0, lift, radius * 1.24, 0.77 * (1 - cool));
-        }
+        ctx.drawImage(core, 0, 0, core.width, half, -radius, -rise, 2 * radius, rise);
+        ctx.drawImage(
+            core,
+            0,
+            half,
+            core.width,
+            core.height - half,
+            -radius,
+            0,
+            2 * radius,
+            radius,
+        );
         ctx.restore();
         return;
     }
-    ctx.globalAlpha = 0.67 - cool * 0.46;
-    const frame = Math.floor(9 * cool);
-    ctx.drawImage(
-        art.fire[frame],
-        -1.5 * size,
-        -size * (62 / 32 + 0.52 * cool),
-        3 * size,
-        (76 / 32) * size,
-    );
-    // Поверх движущегося фронта на пике проступает очищенная фактура
-    // исходной вспышки. Крупные обломки движутся независимо от этого слоя.
-    ctx.globalAlpha = clamp(1 - cool * 1.65);
-    ctx.drawImage(
-        art.sheet,
-        ...HERO_ATLAS.fire,
-        -1.56 * size,
-        -size * (2.15 + 0.32 * cool),
-        3 * size,
-        2.33 * size,
-    );
+    for (const [dx, tilt, width, height, delay] of charge.flames) {
+        const local = t - delay;
+        if (local < 0) continue;
+        const expansion = delay ? clamp(0.26 + 8.6 * local) : 1;
+        const fade = clamp((local - 0.155) / 0.565);
+        ctx.save();
+        ctx.translate(dx * size * expansion, 0);
+        ctx.rotate(tilt * (1 + fade * 0.24));
+        ctx.scale(width * expansion, height * expansion);
+        ctx.globalAlpha = (0.69 - fade * 0.45) * (1 - cool);
+        ctx.drawImage(
+            art.fire[Math.floor(9 * fade)],
+            -1.5 * size,
+            -size * (62 / 32 + 0.52 * fade),
+            3 * size,
+            (76 / 32) * size,
+        );
+        ctx.globalAlpha = clamp(1 - fade * 1.65) * (delay ? 0.83 : 1);
+        ctx.drawImage(
+            art.sheet,
+            ...HERO_ATLAS.fire,
+            -1.56 * size,
+            -size * (2.15 + 0.32 * fade),
+            3 * size,
+            2.33 * size,
+        );
+        ctx.restore();
+    }
     ctx.globalCompositeOperation = 'lighter';
     glow(ctx, art.light, 0, y, size * 0.82, reduced ? 0.14 : 0.22 * (1 - cool));
     if (!reduced) glow(ctx, art.light, 0, y, size * 2.4, clamp(1 - t * 7));
@@ -350,6 +356,7 @@ function paintFire(
 
 export class ShotEffects {
     private readonly art: TArt;
+    private readonly rocks = new Rockfall();
     private readonly wake = new Wake();
     private readonly debris: TDebris;
     // У кластера три очага подряд, дым предыдущего ещё виден при следующем.
@@ -362,6 +369,7 @@ export class ShotEffects {
     }));
     private spec = DEFAULT_SPEC;
     private next = 0;
+    flareX = 0;
     private x = 0;
     private y = 0;
     private angle = 0;
@@ -369,6 +377,7 @@ export class ShotEffects {
     private firedAt = -Infinity;
     private impactAt = -Infinity;
     private tailEnd = -Infinity;
+    private duration = 0;
     private shooter?: Readonly<Tank>;
     private struck?: Readonly<Tank>;
     private hitAt = -Infinity;
@@ -382,6 +391,7 @@ export class ShotEffects {
 
     // Держим хвост и ещё видимые очаги в системе координат нового экрана.
     resize(sx: number, sy: number, scale: number) {
+        this.rocks.resize(sx, sy);
         if (sx !== 1 || sy !== 1) this.firedAt = -Infinity;
         this.wake.resize(sx, sy);
         this.x *= sx;
@@ -394,7 +404,12 @@ export class ShotEffects {
         this.scale = scale;
     }
 
-    fire(tank: Readonly<Tank>, bullet: Readonly<Bullet>, now: number) {
+    sleeve(kind: EWeaponKind) {
+        return this.art.charges[WEAPON_SPECS[kind].silhouette].sleeve;
+    }
+
+    fire(tank: Readonly<Tank>, bullet: Readonly<Bullet>, now: number, ticks = 0) {
+        this.duration = ticks;
         this.spec = bullet.spec;
         this.shooter = tank;
         this.firedAt = now;
@@ -403,6 +418,7 @@ export class ShotEffects {
         this.y = bullet.y + Math.sin(tank.gunpointAngle) * extension;
         this.angle = tank.gunpointAngle;
         this.scale = tank.scale;
+        this.flareX = this.x;
         this.wake.reset();
         this.wake.add(bullet.x, bullet.y);
     }
@@ -411,6 +427,7 @@ export class ShotEffects {
         const f = this.foci[this.next];
         this.next = (this.next + 1) % this.foci.length;
         f.x = bullet.explosionCenterX;
+        this.flareX = f.x;
         f.y = bullet.explosionCenterY;
         f.spec = bullet.spec;
         f.start = now;
@@ -436,19 +453,26 @@ export class ShotEffects {
     }
 
     active(now: number) {
-        return now - this.impactAt < LIFETIME || now - this.firedAt < 640;
+        return now - this.impactAt < ACTIVE_MS || now - this.firedAt < 640;
+    }
+
+    lightAt(x: number, y: number, now: number, reach = 3.1) {
+        if (this.reduced || now - this.impactAt > 760) return 0;
+        let intensity = 0;
+        for (const f of this.foci) {
+            const age = now - f.start;
+            if (age >= 760 || f.spec.groundColumn) continue;
+            const distance = Math.sqrt((f.x - x) ** 2 + (f.y - y) ** 2);
+            const power = clamp(1 - distance / (f.radius * reach));
+            intensity = Math.max(intensity, power * (1 - age / 760) ** 2);
+        }
+        return intensity;
     }
 
     illumination(tank: Readonly<Tank>, now: number) {
         if (this.reduced) return 0;
-        let intensity = tank === this.shooter ? clamp(1 - (now - this.firedAt) / 150) * 0.7 : 0;
-        for (const f of this.foci) {
-            if (now - f.start >= 560) continue;
-            const distance = Math.hypot(f.x - tank.gunpointX, f.y - tank.gunpointY);
-            const power = clamp(1 - distance / (f.radius * 3.1));
-            intensity = Math.max(intensity, power * (1 - (now - f.start) / 560));
-        }
-        return intensity;
+        const muzzle = tank === this.shooter ? clamp(1 - (now - this.firedAt) / 150) * 0.7 : 0;
+        return Math.max(muzzle, this.lightAt(tank.gunpointX, tank.gunpointY, now));
     }
 
     /** Дым уходит за силуэт, отсвет ползёт вдоль фактической кромки
@@ -456,16 +480,30 @@ export class ShotEffects {
     behindTanks(
         ctx: CanvasRenderingContext2D,
         now: number,
-        wind: number,
+        wind: WindLayer,
         height: number,
         heights: readonly number[],
     ) {
+        if (!this.reduced) {
+            this.rocks.advance(now, height, heights, wind);
+            this.rocks.draw(ctx, this.art.sheet, now, false);
+        }
         for (const f of this.foci) {
             if (now - f.start >= LIFETIME) continue;
             const t = (now - f.start) / 1000;
             ctx.save();
             ctx.translate(f.x, f.y);
-            paintSmoke(ctx, this.art, this.debris, t, f.radius, wind * 100);
+            if (!this.reduced)
+                paintSmoke(
+                    ctx,
+                    this.art,
+                    this.debris,
+                    t,
+                    f.radius,
+                    wind.sway(f.x),
+                    f.spec.groundColumn,
+                    wind.sparse,
+                );
             ctx.restore();
             if (this.reduced || f.spec.groundColumn || t >= 1) continue;
             const spread = f.radius * (2.3 - 0.9 * t);
@@ -484,7 +522,11 @@ export class ShotEffects {
         }
     }
 
-    private muzzle(ctx: CanvasRenderingContext2D, now: number) {
+    scatter(particles: readonly TParticle[], now: number) {
+        if (!this.reduced) this.rocks.launch(particles, now, this.scale);
+    }
+
+    private muzzle(ctx: CanvasRenderingContext2D, now: number, wind: number) {
         const t = (now - this.firedAt) / 1000;
         if (t >= 0.64) return;
         const r = Math.max(0.65, this.scale) * 31;
@@ -497,7 +539,7 @@ export class ShotEffects {
                 ctx.globalAlpha = clamp(0.65 - t);
                 ctx.drawImage(
                     this.art.smoke[i],
-                    Math.cos(this.angle) * offset - d / 2,
+                    Math.cos(this.angle) * offset - d / 2 + r * wind * t,
                     Math.sin(this.angle) * offset - d / 2 - r * t * 0.74,
                     d,
                     d,
@@ -531,25 +573,46 @@ export class ShotEffects {
             flying ? 1 : clamp(1 - (now - this.tailEnd) / (this.spec.trail.life * 28)),
             flying,
             this.spec,
+            this.duration && this.spec.foci.length > 1
+                ? clamp(
+                      1 - (this.duration - this.wake.steps + 1) / Math.min(24, this.duration * 0.4),
+                  )
+                : 0,
         );
     }
 
-    draw(ctx: CanvasRenderingContext2D, now: number, particles: readonly TParticle[]) {
+    draw(
+        ctx: CanvasRenderingContext2D,
+        now: number,
+        particles: readonly TParticle[],
+        wind: WindLayer,
+    ) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        this.muzzle(ctx, now);
-        if (!this.reduced) paintDebris(ctx, this.art.sheet, particles, this.scale, false);
+        this.muzzle(ctx, now, wind.sway(this.x));
         for (const f of this.foci) {
             if (now - f.start >= LIFETIME) continue;
             const t = (now - f.start) / 1000;
             ctx.save();
             ctx.translate(f.x, f.y);
             if (!this.reduced && !f.spec.groundColumn)
-                paintSparks(ctx, this.art, this.debris, t, f.radius, f.spec);
+                paintSparks(
+                    ctx,
+                    this.art,
+                    this.debris,
+                    t,
+                    f.radius,
+                    f.spec,
+                    wind.sway(f.x),
+                    wind.sparse,
+                );
             paintFire(ctx, this.art, t, f.radius, this.reduced, f.spec);
             ctx.restore();
         }
-        if (!this.reduced) paintDebris(ctx, this.art.sheet, particles, this.scale, true);
+        if (!this.reduced) {
+            this.rocks.draw(ctx, this.art.sheet, now, true);
+            paintDamage(ctx, particles, this.scale);
+        }
         ctx.restore();
     }
 }

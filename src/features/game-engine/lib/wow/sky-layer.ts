@@ -80,12 +80,8 @@ function atmosphere(
     const night = preset.id === 'night';
     const sunset = preset.id === 'sunset';
     const center = 16 + (w - 32) * celestial.xFrac;
-    const y =
-        top +
-        field *
-            (sunset
-                ? 0.31 + (celestial.yFrac - 0.4) * 0.5
-                : 0.13 + (celestial.yFrac - 0.26) * 0.69);
+    const altitude = night ? 0.145 : sunset ? 0.25 : 0.205;
+    const y = top + field * (altitude + (celestial.yFrac - 0.26) * 0.55);
     const unit = Math.max(1, Math.round(computeWorldScale(w) * 1.4));
     for (let i = 0; i < Math.floor(w * (night ? 0.2 : 0.046)); i++) {
         const sx = Math.floor(random() * w),
@@ -101,27 +97,37 @@ function atmosphere(
     }
     ctx.globalAlpha = 1;
     light(ctx, center, top + field * (night ? 0.28 : 0.43), field * 0.48, palette.glow);
-    const radius = Math.max(2, Math.min(w - 32, field) * celestial.radiusFrac * 1.08);
-    light(ctx, center, y, radius * (night ? 3.9 : 3.25), preset.celestial.glow);
+    const radius = Math.max(
+        2,
+        Math.min(w - 32, field) * celestial.radiusFrac * (night || sunset ? 1.08 : 0.91),
+    );
+    // Тёплый диск за влажной дымкой, без белых спиц на изумрудном небе.
+    light(
+        ctx,
+        center,
+        y,
+        radius * (night ? 3.9 : 4.2),
+        night || sunset ? preset.celestial.glow : '#9bf841',
+    );
     if (!night) {
-        const rays = sunset ? 8 : 12;
-        ctx.fillStyle = scene.edgeColor;
-        for (let i = 0; i < rays; i++) {
-            const angle = celestial.rotation + (i * Math.PI * 2) / rays;
-            const length = radius * (i % 2 ? 0.58 : 1.12);
-            for (let d = 0; d < length; d += unit) {
-                ctx.globalAlpha = (1 - d / length) * 0.43;
-                const x = center + Math.cos(angle) * (d + radius);
-                const cy = y + Math.sin(angle) * (d + radius);
-                ctx.fillRect(Math.round(x), Math.round(cy), unit, unit);
-            }
+        light(ctx, center, y, radius * 1.72, sunset ? '#ffbd20' : '#dcff4e');
+        ctx.fillStyle = sunset ? '#ffde8a' : '#d6ff86';
+        for (let i = 0; i < 7; i++) {
+            const span = (0.7 + 0.35 * Math.cos(i * 3.5 + celestial.rotation)) * radius;
+            ctx.globalAlpha = 0.05 + (i % 3) * 0.022;
+            ctx.fillRect(
+                Math.round(center - span * 2.45),
+                Math.round(y + (i - 3) * radius * 0.37),
+                Math.round(span * 5),
+                unit,
+            );
         }
         ctx.globalAlpha = 1;
     }
     const disc = surface(48, 48);
     for (let i = -23; i <= 23; i++) {
         const half = Math.floor(Math.sqrt(23 * 23 - i * i));
-        if (sunset && i > 0 && i % 5 === 0) continue;
+        if (!night && i > 0 && (i % 5 === 0 || (i > 12 && i % 5 === 1))) continue;
         const cut =
             night && Math.abs(i + 7) < 21
                 ? Math.max(0, half - 10 + Math.round(Math.sqrt(21 ** 2 - (i + 7) ** 2)))
@@ -133,8 +139,10 @@ function atmosphere(
                   ? '#ff9c4d'
                   : '#ffce65'
               : i > 8
-                ? '#fbf5ac'
-                : '#fffad6';
+                ? '#bce955'
+                : i < -7
+                  ? '#f5ffaf'
+                  : '#dbfc7d';
         disc.fillRect(24 - half, 23 + i, Math.max(0, half * 2 - cut), 1);
     }
     ctx.imageSmoothingEnabled = false;
@@ -262,6 +270,15 @@ function treeline(
     }
 }
 
+export type TSkyPlanes = { near?: HTMLCanvasElement; trees?: HTMLCanvasElement };
+
+export function pineSprite(seed: number | string, color: string) {
+    const pine = surface(52, 94);
+    pine.fillStyle = color;
+    tree(pine, 25, 94, 93, createSeededRandom(seed + '::pine'));
+    return pine.canvas;
+}
+
 /** Полоса шире экрана на амплитуду тряски. При любой высоте под горами
  * продолжается лес, поэтому в глубокой воронке не открывается шов. */
 export function makeSky(
@@ -270,6 +287,7 @@ export function makeSky(
     height: number,
     zone: TArenaZone,
     scene = computeSceneLight(seed),
+    planes?: TSkyPlanes,
 ) {
     const id = scene.preset.id;
     const palette = SKY[id];
@@ -283,13 +301,19 @@ export function makeSky(
     const pixel = Math.max(2, Math.round(computeWorldScale(width) * 1.65));
     const layer = surface(Math.ceil(w / pixel), Math.ceil(h / pixel));
     peaks(layer, random, top / pixel, field / pixel, palette.far, palette.face, false, scene);
-    peaks(layer, random, top / pixel, field / pixel, palette.near, palette.rim, true, scene);
-
     sky.imageSmoothingEnabled = false;
     sky.drawImage(layer.canvas, 0, 0, w, h);
+    const near = surface(layer.canvas.width, layer.canvas.height);
+    peaks(near, random, top / pixel, field / pixel, palette.near, palette.rim, true, scene);
     const trees = surface(Math.ceil(w / 2), Math.ceil(h / 2));
     treeline(trees, random, palette, top / 2, field / 2);
-    sky.drawImage(trees.canvas, 0, 0, w, h);
+    if (planes) {
+        planes.near = near.canvas;
+        planes.trees = trees.canvas;
+    } else {
+        sky.drawImage(near.canvas, 0, 0, w, h);
+        sky.drawImage(trees.canvas, 0, 0, w, h);
+    }
     sky.fillStyle = '#0000000e';
     for (let y = 0; y < h; y += Math.max(3, pixel)) sky.fillRect(0, y, w, 1);
     return sky.canvas;

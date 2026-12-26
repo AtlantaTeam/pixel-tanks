@@ -19,6 +19,7 @@ import {
 import { GameOverDialog } from '@/widgets/game-over-dialog';
 import { PauseOverlay } from '@/widgets/pause-overlay';
 import { TopHud } from '@/widgets/top-hud';
+import { BattlePage } from './battle-page';
 
 type TGamePageProps = {
     seed?: string;
@@ -35,6 +36,10 @@ type TGamePageProps = {
  * не зависит от состава/высоты деки по брейкпоинту.
  */
 export function GamePage({ seed, wow }: TGamePageProps = {}) {
+    return wow ? <BattlePage initialSeed={seed} /> : <ClassicGame seed={seed} />;
+}
+
+function ClassicGame({ seed }: TGamePageProps) {
     const [isPaused, setIsPaused] = useState(false);
     const [match, setMatch] = useState(0);
     useEffect(() => {
@@ -61,13 +66,7 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
             className="safe-area-inset relative h-dvh overflow-hidden"
             {...themeAttrs({ faction: isBotTurn ? 'enemy' : undefined })}
         >
-            <GameCanvas
-                key={`${wow ? 'wow' : 'classic'}-${match}`}
-                ref={gameApiRef}
-                seed={seed}
-                wow={wow}
-                onBattleEvent={battleMusic}
-            />
+            <GameCanvas key={match} ref={gameApiRef} seed={seed} onBattleEvent={battleMusic} />
             <TopHud onPauseClick={() => setIsPaused(true)} />
             <AmmoEmptyToast />
             {/* Плашка смены ветра бурей (#547): свой слой поверх арены, как

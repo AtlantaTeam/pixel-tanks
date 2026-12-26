@@ -1,3 +1,5 @@
+import type { TSceneLight } from '../scene-light';
+import type { WindLayer } from './wind-layer';
 import type { TTankSkin } from '@/entities/tank-skins';
 import { ENGINE_COLORS } from '../engine-palette';
 import { TANK_SHADOW_OFFSET_X_FRAC, TANK_SHADOW_RADIUS_X_FRAC } from '../tank-shadow';
@@ -109,15 +111,44 @@ function litArmor(sprite: HTMLCanvasElement) {
     return ctx.canvas;
 }
 
-export function makeTankArt(sheet: HTMLImageElement, enemy: boolean, skin: TTankSkin) {
+function lightMask(sprite: HTMLCanvasElement, color: string, right: boolean) {
+    const { width, height } = sprite;
+    const ctx = surface(width, height);
+    ctx.drawImage(sprite, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    const fade = ctx.createLinearGradient(right ? width : 0, 0, right ? 0 : width, height * 2);
+    fade.addColorStop(0, color);
+    fade.addColorStop(0.26, color + '88');
+    fade.addColorStop(0.66, color + '00');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, width, height);
+    return ctx.canvas;
+}
+
+function facets(turret: HTMLCanvasElement, hull: HTMLCanvasElement, color: string, right: boolean) {
+    return { top: lightMask(turret, color, right), base: lightMask(hull, color, right) };
+}
+
+export function makeTankArt(
+    sheet: HTMLImageElement,
+    enemy: boolean,
+    skin: TTankSkin,
+    light?: TSceneLight,
+) {
     const colors = enemy ? terminatorArmor() : playerArmor(skin.palette);
     const heavy = skin.geometry.id === 'heavy';
     const part = (rect: readonly number[]) => piece(sheet, enemy, colors, rect);
     const turret = part(enemy ? HERO_ATLAS.enemyTurret : HERO_ATLAS.playerTurret);
     const hull = part(enemy ? HERO_ATLAS.enemyHull : HERO_ATLAS.playerHull);
     const mini = smallTurret(turret, enemy, colors);
+    const rim = light?.preset.id === 'day' ? '#e5ff83' : (light?.edgeColor ?? '#fff3ce');
     return {
         enemy,
+        sunX: light?.celestial.xFrac ?? 0.5,
+        rimLeft: facets(turret, hull, rim, false),
+        rimRight: facets(turret, hull, rim, true),
+        fireLeft: facets(turret, hull, '#ff8220', false),
+        fireRight: facets(turret, hull, '#ff8220', true),
         hull,
         smallHull: smallHull(hull, enemy, colors),
         lit: litArmor(turret),
@@ -128,8 +159,8 @@ export function makeTankArt(sheet: HTMLImageElement, enemy: boolean, skin: TTank
         antenna: part(enemy ? HERO_ATLAS.enemyAntenna : HERO_ATLAS.playerAntenna),
         hub: makeHub(colors),
         paint: colors.paint,
-        skirt: heavy ? makeSkirt(colors) : null,
-        cupola: heavy ? makeCupola(colors) : null,
+        skirt: heavy ? makeSkirt(colors, hull) : null,
+        cupola: heavy ? makeCupola(colors, hull) : null,
     };
 }
 
@@ -200,6 +231,16 @@ export function contactShadow(
 const LEFT_HUBS = [35, 74, 114, 154, 193];
 const RIGHT_HUBS = [88, 132, 172, 213];
 
+function tread(ctx: CanvasRenderingContext2D, angle: number, enemy: boolean) {
+    const offset = (((angle * 0.043) % 0.065) + 0.065) % 0.065;
+    ctx.fillStyle = '#aa91ae79';
+    const first = enemy ? -0.21 : -0.402;
+    const last = enemy ? 0.405 : 0.23;
+    for (let x = first + offset; x < last; x += 0.065) {
+        ctx.fillRect(x, -0.025, 0.038, 0.014);
+    }
+}
+
 function hubs(ctx: CanvasRenderingContext2D, art: TArt, angle: number) {
     const positions = art.enemy ? RIGHT_HUBS : LEFT_HUBS;
     const d = art.enemy ? 0.116 : 0.1;
@@ -240,7 +281,12 @@ export function barrelReadoutY(tank: Readonly<Tank>, x: number, y: number, halfW
 
 /** Полотнище висит в мировых осях даже на склоне. Направление и угол
  * берутся с танка, поэтому флаг и ячейка ветра меняются в один ход. */
-export function paintPennant(ctx: CanvasRenderingContext2D, tank: Readonly<Tank>, w: number) {
+export function paintPennant(
+    ctx: CanvasRenderingContext2D,
+    tank: Readonly<Tank>,
+    w: number,
+    flutter = 0,
+) {
     const angle = tank.windFlagRotationRad;
     if (angle === null) return;
     const scale = Math.max(WIND_FLAG_MIN_SCALE, tank.scale);
@@ -257,7 +303,7 @@ export function paintPennant(ctx: CanvasRenderingContext2D, tank: Readonly<Tank>
         tank.windFlagSide,
         Math.abs(Math.cos(angle)) * WIND_FLAG_THICKNESS * PENNANT_SCALE,
     );
-    ctx.rotate(angle);
+    ctx.rotate(angle + flutter);
     ctx.scale(PENNANT_SCALE, -tank.windFlagSide * PENNANT_SCALE);
     ctx.beginPath();
     for (let i = 0; i < WIND_FLAG_PENNANT.length; i++) {
@@ -293,11 +339,20 @@ export function paintTank(
     recoil: number,
     hit: number,
     illumination: number,
+    sleeve?: HTMLCanvasElement,
+    wind?: WindLayer,
+    flareX = 0,
 ) {
     const w = hullWidth(tank.tankWidth);
     const mini = tank.tankWidth <= 39;
     const sign = art.enemy ? -1 : 1;
     const heavy = !!art.cupola;
+    const sway = wind?.sway(tank.gunpointX) ?? 0;
+    const beat = wind?.pulse ?? 0;
+    const elapsed = wind?.seconds ?? 0;
+    const sun = art.sunX * tank.innerWidth > tank.gunpointX ? art.rimRight : art.rimLeft;
+    const fire = flareX > tank.gunpointX ? art.fireRight : art.fireLeft;
+    const spring = hit * 0.1 + recoil * 0.11 + 0.037 * beat;
     const x = art.enemy ? -0.205 : -0.415;
     const top = mini ? -0.508 : -0.505;
     const turretWidth = mini ? 0.69 : 0.64;
@@ -308,11 +363,19 @@ export function paintTank(
     ctx.save();
     localAxes(ctx, tank);
     ctx.scale(w, w);
+    ctx.scale(1, 1 - spring);
     ctx.fillStyle = '#04030abd';
     ctx.fillRect(-0.404, -0.028, 0.808, 0.038);
     ctx.drawImage(mini ? art.smallHull : art.hull, -0.5, -0.294, 1, 0.304);
     hubs(ctx, art, tank.wheelRotation);
-    if (art.skirt) ctx.drawImage(art.skirt, -0.51, -0.346, 1.02, 0.218);
+    tread(ctx, tank.wheelRotation, art.enemy);
+    if (art.skirt) ctx.drawImage(art.skirt, -0.498, -0.322, 0.996, 0.175);
+    ctx.globalAlpha = 0.18 + 0.14 * beat;
+    ctx.drawImage(sun.base, -0.5, -0.294, 1, 0.304);
+    if (illumination > 0) {
+        ctx.globalAlpha = illumination * 0.85;
+        ctx.drawImage(fire.base, -0.5, -0.294, 1, 0.304);
+    }
     ctx.restore();
 
     // Угол пушки задан в системе мира даже на крутом склоне.
@@ -339,19 +402,26 @@ export function paintTank(
         ctx.fillStyle = art.paint.h;
         ctx.fillRect(length * (ring + 0.02), -thickness * 0.44, length * 0.045, thickness * 0.38);
     }
+    if (sleeve) {
+        const h = Math.max(7, thickness * (sleeve.height > 5 ? 1.12 : 0.84));
+        const sw = (h * sleeve.width) / sleeve.height;
+        if (art.enemy) ctx.scale(-1, 1);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sleeve, length - sw, -h * 0.53, sw, h);
+    }
     ctx.restore();
 
     ctx.save();
     localAxes(ctx, tank);
     ctx.scale(w, w);
-    ctx.translate(-sign * 0.025 * recoil, (recoil + hit) * 0.026);
+    ctx.translate(-sign * 0.025 * recoil, spring * 0.4);
     ctx.rotate(hit * 0.115 * sign);
     ctx.save();
     ctx.translate(art.enemy ? 0.183 : MAST_X, MAST_Y);
     if (tank.windFlagRotationRad !== null) {
-        paintPennant(ctx, tank, w);
+        paintPennant(ctx, tank, w, sway * 0.17 * Math.sin(elapsed * 9));
     } else {
-        ctx.rotate((hit * 0.49 + recoil * 0.35) * sign);
+        ctx.rotate((hit * 0.49 + recoil * 0.35) * sign + sway * 0.32 + beat * 0.065);
         ctx.drawImage(art.antenna, -0.045, -0.2, 0.09, 0.22);
         if (mini) {
             ctx.fillStyle = '#f7baff';
@@ -361,9 +431,13 @@ export function paintTank(
     ctx.restore();
     const left = x - (mini ? 0.024 : 0) + (heavy ? 0.075 * sign : 0);
     ctx.drawImage(mini ? art.mini : art.turret, left, top, turretWidth, turretHeight);
-    if (art.cupola) ctx.drawImage(art.cupola, -0.222, top - 0.084, 0.444, 0.118);
+    if (art.cupola) ctx.drawImage(art.cupola, -0.222, top - 0.067, 0.444, 0.106);
+    ctx.globalAlpha = 0.16 + 0.18 * beat;
+    ctx.drawImage(sun.top, left, top, turretWidth, turretHeight);
     if (illumination > 0) {
         ctx.globalAlpha = illumination;
+        ctx.drawImage(fire.top, left, top, turretWidth, turretHeight);
+        ctx.globalAlpha = illumination * 0.65;
         ctx.drawImage(mini ? art.litMini : art.lit, left, top, turretWidth, turretHeight);
     }
     ctx.restore();

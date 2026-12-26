@@ -1,3 +1,4 @@
+import { insideArmor, launchDirection } from './battle-shot';
 import { floor } from '@/shared/lib/canvas';
 import { EWeaponKind } from '@/shared/model';
 import { advanceProjectile, BULLET_GRAVITY } from './bullet-physics';
@@ -48,6 +49,7 @@ export class Bullet {
      * многоочаговый кластер раздал бы урон и звук трижды.
      */
     focusIndex = 0;
+    bounces = 0;
     /**
      * Снаряд детонировал: разовая раздача урона/звука/slow-mo идёт по этому флагу,
      * а не по `explosionRadius === 0` (который сбрасывается на каждой смене очага).
@@ -87,12 +89,13 @@ export class Bullet {
         const { scale } = activeTank;
         this.radius = WORLD_UNITS.bulletRadius * scale;
         this.mass = this.radius;
-        const { x, y } = activeTank.calcBulletStartPos();
+        const vector = activeTank.pose ? launchDirection(activeTank.gunpointAngle) : undefined;
+        const { x, y } = activeTank.calcBulletStartPos(vector);
         this.x = x;
         this.y = y;
         this.power = activeTank.power;
-        this.dx = floor(Math.cos(activeTank.gunpointAngle) * this.power);
-        this.dy = floor(Math.sin(activeTank.gunpointAngle) * this.power);
+        this.dx = floor((vector?.cos ?? Math.cos(activeTank.gunpointAngle)) * this.power);
+        this.dy = floor((vector?.sin ?? Math.sin(activeTank.gunpointAngle)) * this.power);
         this.gravity = BULLET_GRAVITY;
         this.elasticity = 1;
         this.wind = wind;
@@ -228,9 +231,11 @@ export class Bullet {
                 if (this.x + this.radius > this.innerWidth) {
                     this.x = this.innerWidth - this.radius;
                     this.dx *= -1;
+                    this.bounces++;
                 } else if (this.x - this.radius < 0) {
                     this.x = this.radius;
                     this.dx *= -1;
+                    this.bounces++;
                 } else if (this.y > this.innerHeight) {
                     return true;
                 }
@@ -242,6 +247,7 @@ export class Bullet {
                 if (this.y - this.radius < 0) {
                     this.y = this.radius;
                     this.dy *= -1;
+                    this.bounces++;
                 }
             }
 
@@ -259,6 +265,13 @@ export class Bullet {
         ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
         tank: Tank,
     ) => {
+        if (tank.pose) {
+            if (insideArmor(this.x, this.y, tank.pose)) {
+                this.isTankHit = true;
+                this.hittedTank = tank;
+            }
+            return;
+        }
         ctx.save();
         if (tank.currentTransformer) {
             ctx.setTransform(tank.currentTransformer);

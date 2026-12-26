@@ -1,6 +1,15 @@
+import { createSeededRandom } from '@/shared/lib/random';
+import { musicSet } from '@/shared/lib/audio';
+import type { ShotEffects } from './shot-effects';
+import type { ArenaView } from './arena-view';
 import { buildCloudField, windFactor, Y_MIN, Y_MAX } from '../cloud-field';
 import type { TArenaZone } from '../arena-insets';
-import { precipWindNorm } from '../precipitation';
+import {
+    buildPrecipField,
+    precipAlphaScale,
+    precipWindNorm,
+    type TPrecipPreset,
+} from '../precipitation';
 import { advanceOffset, wrapOffset } from '../sky-parallax';
 import { MAX_WIND } from '../wind';
 import {
@@ -55,6 +64,45 @@ export class WindLayer {
     private drift = 0;
     private count = 0;
     private breeze = 0;
+    private strength = 0;
+    private readonly offset;
+    private readonly hotBig;
+    private readonly hotSmall;
+    private readonly litBig;
+    private readonly litSmall;
+    private precipitation: ReturnType<typeof buildPrecipField> = [];
+    private slowFrames = 0;
+    private lastFrame = 0;
+    private panel?: HTMLElement | null;
+    private beat = -1;
+    private lamp?: CSSStyleDeclaration;
+    seconds = 0;
+    sparse = false;
+    pulse = 0;
+
+    // Рисунок порыва проходит вдоль поля. Знак сохраняется даже в затишье.
+    sway(x: number) {
+        const direction = this.strength < 0 ? -1 : 1;
+        const t = this.seconds * 1.65 - (direction * x) / 120 + this.offset;
+        return this.strength * (0.77 + 0.29 * Math.sin(t) + 0.12 * Math.sin(t * 2.67));
+    }
+
+    private syncPulse() {
+        const power = musicSet.level();
+        const kick = 1 - musicSet.phase();
+        const target =
+            this.panel?.dataset.intensity === 'calm'
+                ? 0
+                : Math.min(1, power * (0.44 + 1.12 * kick * kick));
+        this.pulse = target ? this.pulse * 0.48 + 0.52 * target : 0;
+        // Не меняем наследуемую переменную на всей арене каждый кадр.
+        // Свет в мире непрерывный, для текста хода хватает восьми ступеней.
+        const value = Math.round(this.pulse * 8);
+        if (value !== this.beat) {
+            this.lamp?.setProperty('--battle-pulse', String(value / 8));
+            this.beat = value;
+        }
+    }
 
     // Ночью, как у WindDust, силу ветра передаёт подсветка кромки.
     get nightEdge(): number {
@@ -67,7 +115,15 @@ export class WindLayer {
         private readonly night: boolean,
         sheet: HTMLImageElement,
         color: string,
+        private readonly weather?: TPrecipPreset,
+        private readonly lightX = 0.5,
+        rim = '#cef98d',
     ) {
+        this.offset = createSeededRandom(seed + '::gust')() * 6.28;
+        this.hotBig = cloudMask(sheet, '#ff8736', true);
+        this.hotSmall = cloudMask(sheet, '#ff8736', false);
+        this.litBig = cloudMask(sheet, rim, true);
+        this.litSmall = cloudMask(sheet, rim, false);
         this.big = cloudMask(sheet, color, true);
         this.small = cloudMask(sheet, color, false);
         this.dust = buildWindDustField(seed, MAX_WIND);
@@ -80,33 +136,83 @@ export class WindLayer {
         }
         this.width = width;
         this.clouds = next;
+        this.precipitation =
+            this.weather && !this.reduced ? buildPrecipField(this.seed, width, this.weather) : [];
     }
 
     advance(now: number, wind: number): boolean {
         const count = windDustCount(wind);
         const edge = this.night && count ? 0.15 + 0.35 * Math.abs(precipWindNorm(wind)) : 0;
-        let moved = this.breeze !== edge;
+        const changed = this.breeze !== edge;
         this.breeze = edge;
-        if (this.reduced || this.width <= 0) return moved;
+        this.strength = precipWindNorm(wind);
+        if (this.reduced || this.width <= 0) return changed;
+        const frame = now - this.lastFrame;
+        this.lastFrame = now;
+        this.slowFrames = Math.max(0, Math.min(36, this.slowFrames + (frame > 28 ? 2 : -1)));
+        if (this.width >= 760 || this.slowFrames < 4) this.sparse = false;
+        else if (this.slowFrames > 22) this.sparse = true;
+
         this.time ??= now;
-        const dt = now - this.time;
-        if (dt < 32) return moved;
+        if (now - this.time < (this.sparse ? 45 : 32)) return changed;
+        const dt = Math.min(160, now - this.time);
         this.time = now;
+        this.seconds += dt / 1000;
+        this.syncPulse();
         const factor = windFactor(wind);
         for (const cloud of this.clouds) {
-            const x = advanceOffset(cloud.x, cloud.speed * factor, dt, this.width);
-            if (Math.round(x - cloud.size / 2) !== Math.round(cloud.x - cloud.size / 2))
-                moved = true;
-            cloud.x = x;
+            const gust = 0.82 + Math.abs(this.sway(cloud.x)) * 0.3;
+            cloud.x = advanceOffset(cloud.x, cloud.speed * factor * gust, dt, this.width);
         }
-        if (this.night) return moved;
-        this.drift += precipWindNorm(wind) * dt * 0.00022;
-        moved ||= this.count !== count || count > 0;
-        this.count = count;
-        return moved;
+        this.drift += this.strength * dt * 0.00022;
+        this.count = this.night ? 0 : count;
+        const weather = this.weather;
+        if (weather) {
+            for (const p of this.precipitation) {
+                const gust = this.sway(p.xFrac * this.width);
+                p.xFrac = advanceOffset(p.xFrac, weather.driftSpeed * gust * p.speed, dt, 1);
+                p.yFrac = advanceOffset(p.yFrac, weather.fallSpeed * p.speed, dt, 1);
+            }
+        }
+        return true;
     }
 
-    drawClouds(ctx: CanvasRenderingContext2D) {
+    drawWeather(ctx: CanvasRenderingContext2D, height: number, dimmed: boolean) {
+        const w = this.weather;
+        if (!w?.shape) return;
+        ctx.save();
+        if (this.reduced && w.reducedMotionHaze) {
+            ctx.globalAlpha = w.reducedMotionHaze.alpha;
+            ctx.fillStyle = w.reducedMotionHaze.color;
+            ctx.fillRect(0, 0, this.width, height);
+        }
+        ctx.fillStyle = w.color;
+        const alpha = precipAlphaScale(dimmed);
+        for (let i = 0; i < this.precipitation.length; i += this.sparse ? 2 : 1) {
+            const p = this.precipitation[i];
+            const x = Math.round(p.xFrac * this.width);
+            const y = Math.round(p.yFrac * height);
+            const gust = this.sway(x);
+            const len = Math.max(2, Math.round(p.scale * p.length * 4));
+            ctx.globalAlpha = p.alpha * alpha;
+            if (w.shape === 'square') {
+                const size = Math.round(1.7 * p.scale);
+                ctx.fillRect(x + Math.round(4 * Math.sin(i + this.seconds * 2)), y, size, size);
+            } else if (w.shape === 'line') {
+                for (let j = 0; j < len; j++)
+                    ctx.fillRect(x + Math.round(j * gust * 0.55), y + j, 1, 1);
+            } else {
+                ctx.fillRect(x, y, (gust < 0 ? -1 : 1) * len, 1);
+            }
+        }
+        ctx.restore();
+    }
+
+    drawClouds(ctx: CanvasRenderingContext2D, shots: ShotEffects, now: number, view: ArenaView) {
+        if (this.panel === undefined) {
+            this.panel = ctx.canvas.closest<HTMLElement>('.battle');
+            this.lamp = this.panel?.querySelector<HTMLElement>('.turn-label strong')?.style;
+        }
         ctx.save();
         for (const cloud of this.clouds) {
             const mask = cloud.big ? this.big : this.small;
@@ -120,6 +226,35 @@ export class WindLayer {
                 ctx.translate(x, cloud.y);
             }
             ctx.drawImage(mask, 0, 0, cloud.size, cloud.height);
+            const facing = 1 - Math.min(1, Math.abs(cloud.x / this.width - this.lightX) * 3);
+            const reflected = shots.lightAt(
+                (cloud.x - view.x) / view.scale,
+                (cloud.y - view.y) / view.scale,
+                now,
+                7,
+            );
+            ctx.save();
+            if (facing > 0) {
+                ctx.globalAlpha = facing * (0.29 + this.pulse * 0.08);
+                ctx.drawImage(
+                    cloud.big ? this.litBig : this.litSmall,
+                    0,
+                    0,
+                    cloud.size,
+                    cloud.height,
+                );
+            }
+            if (reflected > 0) {
+                ctx.globalAlpha = 0.6 * reflected;
+                ctx.drawImage(
+                    cloud.big ? this.hotBig : this.hotSmall,
+                    0,
+                    0,
+                    cloud.size,
+                    cloud.height,
+                );
+            }
+            ctx.restore();
             // Уходящая за край половина появляется с противоположной стороны.
             const span = cloud.mirror ? -this.width : this.width;
             if (x < 16) ctx.drawImage(mask, span, 0, cloud.size, cloud.height);
@@ -131,7 +266,7 @@ export class WindLayer {
     }
 
     drawDust(ctx: CanvasRenderingContext2D, height: number, heights: readonly number[]) {
-        if (!this.count) return;
+        if (!this.count || this.sparse) return;
         ctx.save();
         ctx.fillStyle = '#ffdb91';
         for (let i = 0; i < this.count; i++) {

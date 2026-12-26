@@ -1,8 +1,15 @@
+import { FIELD } from './wow/field.messages';
 import type { RefObject } from 'react';
 import { floor, getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
 import { getAudioEngine, type TMusicEventSink } from '@/shared/lib/audio';
 import type { TSeededRandom } from '@/shared/lib/random';
-import type { TCoords, TWeapon } from '@/shared/model';
+import {
+    EWeaponKind,
+    type TBattleRules,
+    type TLocale,
+    type TCoords,
+    type TWeapon,
+} from '@/shared/model';
 import { pickBotReply, resolveBotReplyCategory, type TBotReply } from '@/entities/bot-messages';
 import {
     DEFAULT_TANK_SKIN_ID,
@@ -23,12 +30,16 @@ import { Tank } from './tank';
 import { TANK_SHADOW_COLOR } from './tank-shadow';
 import { scoreImpact, scoreShot } from './battle-music';
 import { Bullet } from './bullet';
+import { BattleRecord } from './battle-record';
+import { battleWeaponSpec, BattleRound, battleField, type TShotResult } from './battle-round';
+import { launchDirection, emptyLanding, emptyPose, traceShot } from './battle-shot';
 import { generateWind } from './wind';
 import { BULLET_GRAVITY, fillTrajectoryPreview, TRAJECTORY_PREVIEW_POINTS } from './bullet-physics';
 import { formatAngle } from './format-angle';
 import { ParticlePool, damageFlashBurst, groundBurst, groundColumnBurst } from './particle-pool';
 import { weaponSpecFor } from './weapon-specs';
 import type { WowScene } from './wow/wow-scene';
+import type { TShotStrip } from './wow/shot-strip';
 import { CameraShake } from './camera-shake';
 import { SlowMotion } from './slow-motion';
 import { BulletTrail } from './bullet-trail';
@@ -155,10 +166,16 @@ export type TGamePlayCallbacks = {
      */
     onShotEnd?: () => void;
     onSceneFallback?: () => void;
+    onResult?: (result: TShotResult) => void;
+    onKnockout?: () => void;
+    onReady?: () => void;
+    onRisk?: (danger: boolean) => void;
+    onBestShot?: (shot: TShotStrip) => void;
 };
 
 /** Опции движка. `fixedLogicalSize` включает режим воспроизведения реплея. */
 export type TGamePlayOptions = {
+    rules?: TBattleRules;
     wow?: boolean;
     /**
      * Фиксированный логический размер поля. Задан → движок ведёт всю физику в
@@ -248,6 +265,20 @@ export class GamePlay {
      * пост-смертные ходы в реплей. Гейтит и цикл rAF, и обработчики ввода.
      */
     isOver = false;
+    locale: TLocale = 'ru';
+    private suspendedAt: number | null = null;
+    private breakTime = 0;
+
+    get paused() {
+        return this.suspendedAt !== null;
+    }
+    set paused(value: boolean) {
+        if (value && this.suspendedAt === null) this.suspendedAt = performance.now();
+        if (!value && this.suspendedAt !== null) {
+            this.breakTime += performance.now() - this.suspendedAt;
+            this.suspendedAt = null;
+        }
+    }
     /** Пунктирная линия прицела видна только во время оттяжки (тач-жест) */
     showAimPreview = false;
     /**
@@ -259,6 +290,20 @@ export class GamePlay {
      */
     showBarrelReadout = false;
     private readonly wow: boolean;
+    private readonly battle?: BattleRound;
+    private record?: BattleRecord;
+
+    getBattleRecord() {
+        return this.record?.snapshot();
+    }
+    private botWeapon?: TWeapon;
+    private botTicks = 0;
+    private selectedKind = EWeaponKind.HighExplosive;
+
+    selectCharge(kind: EWeaponKind) {
+        this.selectedKind = kind;
+        if (this.scene && !this.isFireMode) this.presentScene(this.lastFrameTs);
+    }
     private scene?: WowScene;
     private inStep = false;
     private destroyed = false;
@@ -395,6 +440,7 @@ export class GamePlay {
         this.weatherModifier = weatherModifierFor(this.precipPreset?.id);
         this.seed = options?.seed;
         this.wow = options?.wow === true;
+        if (options?.rules) this.battle = new BattleRound(options.rules, options.seed ?? 0);
         // Косметика (частицы, тряска) — на ОТДЕЛЬНОМ потоке random: CameraShake
         // берёт значения каждый кадр тряски, а число кадров зависит от FPS.
         // На общем потоке это недетерминированно сдвигало бы выборки бота
@@ -449,6 +495,7 @@ export class GamePlay {
         this.activateMode('move');
         const [activeTank] = this.getActiveAndTargetTanks(this.leftTank, this.rightTank);
         activeTank.dx = delta;
+        this.record?.move(delta);
         this.callbacks.onMovesChange(-1);
     };
 
@@ -574,7 +621,7 @@ export class GamePlay {
         isMax: boolean,
         color: string,
     ) {
-        const label = `${formatAngle(activeTank.gunpointAngle)}° · ${isMax ? 'МАКС' : activeTank.power}`;
+        const label = `${formatAngle(activeTank.gunpointAngle)}° · ${isMax ? FIELD.maximum[this.locale] : activeTank.power}`;
         const { x, y } = computeBarrelLabelAnchor(
             activeTank.gunpointX,
             activeTank.gunpointY,
@@ -796,6 +843,15 @@ export class GamePlay {
         // их пишет реплей. Инсеты берём те, что активны сейчас (их успел донести
         // `setArenaInsets` до асинхронного initPaint) — рельеф генерится под них,
         // и ровно они записываются: реплей воспроизведёт тот же рельеф.
+        if (this.battle) {
+            this.record = new BattleRecord(
+                this.battle.rules,
+                this.seed ?? 0,
+                this.innerWidth,
+                this.innerHeight,
+                this.arenaInsets,
+            );
+        }
         this.callbacks.onFieldInit?.({
             width: this.innerWidth,
             height: this.innerHeight,
@@ -894,6 +950,11 @@ export class GamePlay {
             rightWheels,
             !this.reducedMotion,
         );
+        if (this.battle) {
+            this.leftTank.pose = emptyPose();
+            this.rightTank.pose = emptyPose();
+            this.rightTank.gunpointAngle = Math.PI + 0.19;
+        }
         // Тень от светила (#545): оба танка получают направление света из модели боя.
         // Без сида (тесты/реплей) sceneLight пуст — тени нет, поведение прежнее.
         if (this.sceneLight) {
@@ -946,7 +1007,8 @@ export class GamePlay {
         // планируем следующий кадр: сцена застыла на кадре добивания под модалкой.
         if (this.isOver) return;
         this.rafTimerId = requestAnimationFrame(this.animate);
-        const now = performance.now();
+        if (this.paused) return;
+        const now = performance.now() - this.breakTime;
         // Реальный dt между кадрами rAF — для затухания shake и slow-mo независимо
         // от throttle (иначе замедление/тряска «зависли» бы вместе с симуляцией).
         const frameDt = this.lastFrameTs ? now - this.lastFrameTs : 0;
@@ -1035,10 +1097,13 @@ export class GamePlay {
             this.tankAreaRedraw([this.leftTank, this.rightTank]);
         }
 
+        const wasAdjusting = this.isAngleMode || this.isMoveMode;
         this.isAngleMode = false;
         if (this.isMoveMode && !this.leftTank.dx) {
             this.isMoveMode = false;
+            if (this.battle) this.callbacks.onReady?.();
         }
+        if (this.battle && wasAdjusting && this.isIdleMode()) this.reflectMode();
         if (
             this.isFireMode &&
             !this.bullet &&
@@ -1046,7 +1111,9 @@ export class GamePlay {
             !this.leftTank.dy &&
             !this.rightTank.dy
         ) {
-            if (this.rightTank.isActive) {
+            if (this.rightTank.isActive && this.battle) {
+                this.advanceBotTurn(this.battle, this.rightTank, this.leftTank, this.ground);
+            } else if (this.rightTank.isActive) {
                 this.rightTank.isActive = false;
                 this.botAiming();
                 if (this.rightTank.isReadyToFire) {
@@ -1055,6 +1122,7 @@ export class GamePlay {
                 }
             } else {
                 this.activateMode('idle');
+                if (this.battle) this.callbacks.onReady?.();
             }
         }
 
@@ -1084,12 +1152,30 @@ export class GamePlay {
 
     // Движение танков и осыпание кратера привязаны к старым вызовам draw.
     // Оформление читает итог тика и не вызывает их повторно.
+    screenX(x: number) {
+        return this.scene?.view.projectX(x) ?? x;
+    }
+
+    screenY(y: number) {
+        return this.scene?.view.projectY(y) ?? y;
+    }
+
     private presentScene(now: number) {
         const { ctx, scene, ground, leftTank, rightTank } = this;
         if (!scene || !ctx || !ground || !leftTank || !rightTank) return;
         const dpr = getDevicePixelRatio();
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, this.camera.offsetX * dpr, this.camera.offsetY * dpr);
+        if (this.battle)
+            scene.view.fit(
+                this.innerWidth,
+                this.innerHeight,
+                this.arenaZone,
+                leftTank,
+                rightTank,
+                this.bullet,
+                now,
+            );
         scene.landscape(
             ctx,
             this.innerWidth,
@@ -1098,15 +1184,54 @@ export class GamePlay {
             this.arenaZone,
             this.bullet,
             now,
+            this.camera.offsetX,
+            this.camera.offsetY,
+            this.showAimPreview,
         );
         this.drawGhostTrails(ctx);
-        scene.shots.behindTanks(ctx, now, this.wind, this.innerHeight, ground.heights);
+        scene.shots.behindTanks(ctx, now, scene.wind, this.innerHeight, ground.heights);
         // Начало направляющей скрывается внутри ствола, не перекрывая лицо.
-        if (this.showAimPreview) this.drawAimPreview(ctx);
-        else if (this.showBarrelReadout) this.drawBarrelReadoutOnly(ctx);
-        scene.tank(ctx, leftTank, false, now, ground.heights);
-        scene.tank(ctx, rightTank, true, now, ground.heights);
-        scene.shots.draw(ctx, now, this.particles.particlesView);
+        if (this.battle && this.isIdleMode() && leftTank.isActive && leftTank.weapons.length) {
+            scene.sight.drawCorrection(ctx, scene.view, leftTank, rightTank);
+            scene.sight.draw(
+                ctx,
+                leftTank,
+                rightTank,
+                ground,
+                this.wind,
+                this.selectedKind,
+                this.battle.rules.botLevel,
+                this.callbacks.onRisk,
+            );
+            if (this.showAimPreview || this.showBarrelReadout) this.drawBarrelReadoutOnly(ctx);
+        } else if (!this.battle) {
+            if (this.showAimPreview) this.drawAimPreview(ctx);
+            else if (this.showBarrelReadout) this.drawBarrelReadoutOnly(ctx);
+        }
+        const fired = this.bullet?.spec.kind;
+        scene.tank(
+            ctx,
+            leftTank,
+            false,
+            now,
+            ground.heights,
+            (this.lastShooterIsLeft && fired) || this.selectedKind,
+        );
+        scene.tank(
+            ctx,
+            rightTank,
+            true,
+            now,
+            ground.heights,
+            (!this.lastShooterIsLeft && fired) || this.botWeapon?.kind,
+        );
+        scene.shots.draw(ctx, now, this.particles.particlesView, scene.wind);
+        if (this.battle) {
+            const previous = scene.strip.best;
+            scene.strip.capture(ctx.canvas, now, this.bullet);
+            if (scene.strip.best && scene.strip.best !== previous)
+                this.callbacks.onBestShot?.(scene.strip.best);
+        }
         ctx.restore();
     }
 
@@ -1280,19 +1405,25 @@ export class GamePlay {
     // противник) определяет категорию, this.random выбирает конкретный текст —
     // детерминировано на seed боя, как и остальная физика. На своём промахе
     // или самостреле бот молчит (resolveBotReplyCategory → null).
-    private emitBotReply() {
+    private emitBotReply(result?: TShotResult) {
         if (!this.bullet || !this.leftTank || !this.rightTank) return;
         const shooterIsBot = !this.lastShooterIsLeft;
         const firedTank = this.lastShooterIsLeft ? this.leftTank : this.rightTank;
-        const hit = !this.bullet.isTankHit
-            ? 'none'
-            : this.bullet.hittedTank === firedTank
-              ? 'self'
-              : 'opponent';
+        const hit = result
+            ? result.dealt
+                ? 'opponent'
+                : result.self
+                  ? 'self'
+                  : 'none'
+            : !this.bullet.isTankHit
+              ? 'none'
+              : this.bullet.hittedTank === firedTank
+                ? 'self'
+                : 'opponent';
         const category = resolveBotReplyCategory({ shooterIsBot, hit });
         // Свой промах/самострел бот не комментирует — resolve вернёт null.
         if (!category) return;
-        this.callbacks.onBotReply(pickBotReply(category, this.random));
+        this.callbacks.onBotReply(pickBotReply(category, this.random, this.locale));
     }
 
     moveBullet = (ctx: CanvasRenderingContext2D) => {
@@ -1360,6 +1491,13 @@ export class GamePlay {
             this.enemyGhostTrail.commit();
         }
         this.bullet = undefined;
+        if (this.battle?.over) {
+            // Сначала отыгрываем все очаги. Урон и статистика уже учтены,
+            // а следующему стрелку не передаётся лишний ход.
+            this.stop();
+            this.callbacks.onKnockout?.();
+            return;
+        }
         this.callbacks.onShotEnd?.();
         // Выстрел завершён — считаем его для таймера смены ветра бури (#547) и, если
         // подошёл момент, меняем ветер. До передачи хода: следующий стрелок целится
@@ -1413,6 +1551,17 @@ export class GamePlay {
             this.emitFocusBurst();
             if (spec.slowMoOnMiss) this.slowMo.trigger();
         }
+        if (this.battle) {
+            const shooter = this.lastShooterIsLeft ? this.leftTank : this.rightTank;
+            const side = this.lastShooterIsLeft ? 'player' : 'enemy';
+            const result = this.battle.resolve(this.bullet, shooter, side);
+            this.scene?.strip.impact(result, this.lastFrameTs);
+            this.scene?.sight.remember(result, shooter.scale, this.locale);
+            this.callbacks.onResult?.(result);
+            this.emitBotReply(result);
+            void this.audio.playSfx(result.dealt || result.self ? 'hit' : 'miss');
+            return;
+        }
         this.emitBotReply();
 
         if (this.bullet.isTankHit && this.bullet.hittedTank) {
@@ -1449,7 +1598,23 @@ export class GamePlay {
             ? groundColumnBurst(x, y, spec.groundBurstCount)
             : groundBurst(x, y, spec.groundBurstCount);
         this.particles.emitBurst(burst);
+        this.scene?.shots.scatter(this.particles.particlesView, this.lastFrameTs);
         this.camera.addTrauma(spec.shakeMiss);
+    }
+
+    private advanceBotTurn(battle: BattleRound, bot: Tank, player: Tank, ground: Ground) {
+        if (bot.dx) return;
+        if (!this.botWeapon) {
+            const weapon = battle.plan(bot, player, ground, this.wind);
+            if (!weapon) return;
+            this.botWeapon = weapon;
+            this.botTicks = 48;
+        }
+        if (--this.botTicks > 0) return;
+        const weapon = this.botWeapon;
+        this.botWeapon = undefined;
+        bot.isActive = false;
+        this.fire(bot, player, ground, weapon);
     }
 
     botFire = () => {
@@ -1549,6 +1714,8 @@ export class GamePlay {
 
     fire = (activeTank: Tank, targetTank: Tank, ground: Ground, weaponType: TWeapon) => {
         this.lastShooterIsLeft = activeTank === this.leftTank;
+        if (this.lastShooterIsLeft)
+            this.record?.fire(weaponType, activeTank.gunpointAngle, activeTank.power);
         // Новая запись пути (issue #543) — видимую (закоммиченную) трассу не трогает,
         // та остаётся на арене, пока этот выстрел не долетит (см. moveBullet).
         (this.lastShooterIsLeft ? this.ownGhostTrail : this.enemyGhostTrail).beginRecording();
@@ -1556,7 +1723,9 @@ export class GamePlay {
         this.activateMode('fire');
         // Тип оружия задаёт спеку взрыва (issue #483) — Bullet читает из неё числа
         // в drawExplosion/draw. Спека разделяется по ссылке (общий объект на тип).
-        const spec = weaponSpecFor(weaponType.kind);
+        const spec = this.battle
+            ? battleWeaponSpec(weaponType.kind)
+            : weaponSpecFor(weaponType.kind);
         this.trailColor = spec.trail.color;
         this.bullet = new Bullet(
             this.innerWidth,
@@ -1567,7 +1736,26 @@ export class GamePlay {
             this.wind,
             spec,
         );
-        this.scene?.shots.fire(activeTank, this.bullet, this.lastFrameTs);
+        if (this.scene) {
+            this.scene.sight.invalidate();
+            let ticks = 0;
+            if (this.battle && (this.lastShooterIsLeft || spec.foci.length > 1)) {
+                const estimate = emptyLanding();
+                const vector = launchDirection(activeTank.gunpointAngle);
+                traceShot(
+                    battleField(activeTank, targetTank, ground, this.wind),
+                    vector.cos,
+                    vector.sin,
+                    activeTank.power,
+                    estimate,
+                );
+                ticks = estimate.ticks;
+            }
+            if (this.battle && this.lastShooterIsLeft) {
+                this.scene.strip.start(activeTank, this.lastFrameTs, ticks);
+            }
+            this.scene.shots.fire(activeTank, this.bullet, this.lastFrameTs, ticks);
+        }
         if (!this.fixedLogicalSize) scoreShot(this, activeTank, ground);
         void this.audio.playSfx('fire');
         activeTank.fire(weaponType);
@@ -1581,6 +1769,7 @@ export class GamePlay {
                 this.isMoveMode = false;
                 break;
             case 'angle':
+                if (this.battle && this.isMoveMode) return;
                 if (!this.isFireMode) {
                     this.isAngleMode = true;
                     this.isMoveMode = false;

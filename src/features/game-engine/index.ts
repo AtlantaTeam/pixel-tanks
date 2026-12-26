@@ -36,3 +36,8 @@ export { MAX_WIND, WIND_DISPLAY_SCALE, windDirection, windMagnitude } from './li
 export type { TWindDirection } from './lib/wind';
 export { attachGestureGuard } from './lib/gesture-guard';
 export { loadSandImage } from './lib/game-assets';
+export { battleRules, WEAPON_RULES, stockArsenal } from './lib/weapon-rules';
+export type { TShotResult } from './lib/battle-round';
+export { pickSkyPreset } from './lib/sky-preset';
+export { WeaponGlyph } from './ui/weapon-glyph/weapon-glyph';
+export type { TShotStrip } from './lib/wow/shot-strip';
