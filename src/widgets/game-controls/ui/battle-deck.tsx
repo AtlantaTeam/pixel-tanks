@@ -104,7 +104,9 @@ export function BattleDeck({
     gameApiRef,
     risk,
     versus,
+    networkLock,
 }: {
+    networkLock?: 'partner' | 'watching' | 'syncing';
     versus?: TVersus;
     gameApiRef: RefObject<TGameCanvasHandle | null>;
     risk: boolean;
@@ -127,7 +129,7 @@ export function BattleDeck({
     const enemyHp = useGameStore((s) => (turn === 'enemy' && human ? s.hp.player : s.hp.enemy));
     const shots = useGameStore((s) => s.shotsFired);
     const ready = useGameStore((s) => !!s.battleField);
-    const locked = !ready || !human || handoff || phase !== 'aiming';
+    const locked = !ready || !human || handoff || !!networkLock || phase !== 'aiming';
     // У кластера после первого касания впереди ещё два очага. До передачи
     // хода на палубе остаётся выпущенный заряд, даже при нулевом остатке.
     const firedWeapon = useGameStore((s) => s.firedWeapon);
@@ -142,7 +144,9 @@ export function BattleDeck({
           ? TEXT.loading
           : phase === 'resolving'
             ? TEXT.hold
-            : TEXT.fire;
+            : networkLock
+              ? TEXT[networkLock]
+              : TEXT.fire;
     const hint = exhausted
         ? TEXT.empty
         : firing

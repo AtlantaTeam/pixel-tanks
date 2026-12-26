@@ -526,7 +526,13 @@ export function MusicSession() {
     }, []);
     useEffect(() => {
         musicSet.setKids(kids);
-        if (path === '/music' || path === '/game' || path.startsWith('/replay/')) return;
+        if (
+            path === '/music' ||
+            path === '/game' ||
+            path.startsWith('/replay/') ||
+            path.startsWith('/rooms/')
+        )
+            return;
         const place = path.startsWith('/workshop/') ? 'workshop' : (PLACES[path] ?? 'menu');
         const scene = musicSet.panel.getState().scene;
         if (scene.place !== place || scene.classic !== classic)
@@ -537,6 +543,7 @@ export function MusicSession() {
         path === '/music' ||
         path === '/game' ||
         path === '/' ||
+        path.startsWith('/rooms/') ||
         path.startsWith('/replay/')
     )
         return null;

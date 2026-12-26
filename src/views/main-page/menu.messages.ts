@@ -12,6 +12,17 @@ export const TEXT = {
     },
     play: { ru: 'Играть', en: 'Play' },
     together: { ru: 'Вдвоём', en: 'Two players' },
+    playLocal: { ru: 'На одном телефоне', en: 'On one device' },
+    inviteLink: { ru: 'Позвать по ссылке', en: 'Invite by link' },
+    opening: { ru: 'Создаём бой…', en: 'Setting up…' },
+    createFailed: {
+        ru: 'Не получилось. Попробуй ещё раз.',
+        en: 'Couldn’t open a room. Try again.',
+    },
+    busy: {
+        ru: 'Слишком много приглашений. Подожди немного.',
+        en: 'Too many invitations. Try again soon.',
+    },
     oneScreen: { ru: 'Один экран на двоих', en: 'One screen, two players' },
     team: { ru: 'Вместе против Терминатора', en: 'Team up against Terminator' },
     duel: { ru: 'Друг против друга', en: 'Head to head' },

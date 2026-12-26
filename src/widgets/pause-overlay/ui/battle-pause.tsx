@@ -14,7 +14,7 @@ type TBattlePauseProps = {
     versus?: TVersus;
     open: boolean;
     onResume: () => void;
-    onRestart: () => void;
+    onRestart?: () => void;
     soundControls: ReactNode;
 };
 
@@ -52,7 +52,17 @@ export function BattlePause({
                 <strong>{t(TEXT.controls)}</strong>
                 <p className="pointer-coarse:hidden">{t(TEXT.desktop)}</p>
                 <p className="hidden pointer-coarse:block">{t(TEXT.touch)}</p>
-                {versus && <p>{t(versus.mode === 'duel' ? TEXT.duel : TEXT.team)}</p>}
+                {versus && (
+                    <p>
+                        {t(
+                            !onRestart
+                                ? TEXT.linked
+                                : versus.mode === 'duel'
+                                  ? TEXT.duel
+                                  : TEXT.team,
+                        )}
+                    </p>
+                )}
             </div>
             <div className="battle-switches">
                 <strong>{t(TEXT.sound)}</strong>
@@ -103,10 +113,12 @@ export function BattlePause({
                 {t(TEXT.resume)}
             </button>
             <div className="battle-modal-actions">
-                <button type="button" className="armor-key" onClick={onRestart}>
-                    <Icon name="replay" size={18} />
-                    {t(TEXT.restart)}
-                </button>
+                {onRestart && (
+                    <button type="button" className="armor-key" onClick={onRestart}>
+                        <Icon name="replay" size={18} />
+                        {t(TEXT.restart)}
+                    </button>
+                )}
                 <Link href="/?look=wow" className="armor-key">
                     {t(TEXT.menu)}
                 </Link>

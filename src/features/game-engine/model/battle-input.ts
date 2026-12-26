@@ -1,4 +1,5 @@
 import { WEAPON_KIND_ORDER, type TBattleAction, type TWeapon } from '@/shared/model';
+import type { TIntent } from '@/entities/rooms';
 import { markAimHintSeen } from '../lib/aim-hint';
 import { assistAim } from '../lib/assist-aim';
 import type { GamePlay } from '../lib/game-play';
@@ -9,6 +10,10 @@ import { useGameStore } from './game.store';
 
 type TAimSnapshot = { angle: number; power: number; weapon: TWeapon | null };
 type TInputBindings = {
+    network?: {
+        canPlay: (seq: number) => boolean;
+        submit: (seq: number, move: TIntent) => boolean;
+    };
     clearGesture: () => void;
     rematch: (map: 'new' | 'same') => void;
 };
@@ -51,6 +56,9 @@ export class BattleInput {
             !tank.dy &&
             !game.ground?.isFalling &&
             !state.handoff &&
+            (!this.bindings.network ||
+                (!!game.simulation &&
+                    this.bindings.network.canPlay(game.simulation.events.moveCount))) &&
             state.turn === (game.simulation?.side ?? 'player') &&
             state.phase === 'aiming' &&
             !state.isGameOver &&
@@ -67,12 +75,23 @@ export class BattleInput {
         this.previous = this.raw = undefined;
         const { weapons, selected, angle, power, moves } = loadout;
         useGameStore.setState({ weapons, selectedWeapon: selected, moves, angle, power });
-        if (battle.assisted && weapons.length === useGameStore.getState().ammoTotal)
+        if (
+            battle.driver === 'local' &&
+            battle.assisted &&
+            weapons.length === useGameStore.getState().ammoTotal
+        )
             this.aim({ angle, power, weapon: selected }, true, true);
     }
 
     afterMove() {
-        if (this.game.simulation?.assisted) this.aim(this.raw ?? this.snapshot(), true, true);
+        if (this.game.simulation?.driver === 'local' && this.game.simulation.assisted)
+            this.aim(this.raw ?? this.snapshot(), true, true);
+    }
+
+    /** Другая вкладка могла закончить ход, пока здесь тянут рогатку. */
+    acceptRemoteMove() {
+        if (this.dragging) this.clearGesture();
+        this.previous = this.raw = undefined;
     }
 
     beginGesture() {
@@ -205,7 +224,11 @@ export class BattleInput {
                 if (state.moves <= 0) return false;
                 const delta = action.direction * MOVE_DISTANCE;
                 if (game.simulation) {
-                    if (!game.simulation.play({ kind: 'move', delta, ...actor })) return false;
+                    const move = { kind: 'move' as const, delta };
+                    const accepted = this.bindings.network
+                        ? this.bindings.network.submit(game.simulation.events.moveCount, move)
+                        : game.simulation.play({ ...move, ...actor });
+                    if (!accepted) return false;
                 } else {
                     game.changeTankPosition(delta);
                     state.recordMove(delta);
@@ -218,16 +241,16 @@ export class BattleInput {
                 if (!weapon || !weapons.some((item) => item.id === weapon.id) || !game.leftTank)
                     return false;
                 if (game.simulation) {
-                    if (
-                        !game.simulation.play({
-                            kind: 'fire',
-                            slot: weaponSlot(weapon),
-                            angle: state.angle,
-                            power: state.power,
-                            ...actor,
-                        })
-                    )
-                        return false;
+                    const move = {
+                        kind: 'fire' as const,
+                        slot: weaponSlot(weapon),
+                        angle: state.angle,
+                        power: state.power,
+                    };
+                    const accepted = this.bindings.network
+                        ? this.bindings.network.submit(game.simulation.events.moveCount, move)
+                        : game.simulation.play({ ...move, ...actor });
+                    if (!accepted) return false;
                 } else {
                     game.leftTank.gunpointAngle = angle;
                     game.leftTank.power = power;

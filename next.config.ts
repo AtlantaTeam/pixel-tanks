@@ -4,6 +4,9 @@ import { withPayload } from '@payloadcms/next/withPayload';
 
 const nextConfig: NextConfig = {
     output: 'standalone',
+    outputFileTracingIncludes: {
+        '/rooms/**': ['./src/features/battle-rooms/api/001-rooms.sql'],
+    },
     reactCompiler: true,
     turbopack: {
         root: path.resolve(__dirname),

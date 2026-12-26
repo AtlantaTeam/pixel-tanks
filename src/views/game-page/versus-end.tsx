@@ -12,9 +12,11 @@ import { otherPilot, type TVersus } from '@/shared/model';
 import { Dialog, Icon } from '@/shared/ui';
 import { BATTLE_TEXT as TEXT } from './battle.messages';
 import { ShotComic } from './shot-comic';
+import { RoomControls, type TRoomView } from './room-controls';
 import styles from './versus.module.css';
 
 type TProps = {
+    room?: TRoomView;
     versus: TVersus;
     best?: TShotStrip;
     rightBest?: TShotStrip;
@@ -22,7 +24,7 @@ type TProps = {
     restart: (same: boolean) => void;
 };
 
-export function VersusEnd({ versus, best, rightBest, highFive, restart }: TProps) {
+export function VersusEnd({ versus, best, rightBest, highFive, restart, room }: TProps) {
     const { t } = useI18n();
     const hp = useGameStore((s) => s.finalHp);
     const replay = useGameStore((s) => s.replayV6);
@@ -39,7 +41,8 @@ export function VersusEnd({ versus, best, rightBest, highFive, restart }: TProps
           ? t(win ? TEXT.teamWin : TEXT.teamLoss)
           : t(TEXT.duoWin, { name: t(PILOTS[winner].name) });
     const comic = team || win ? best : (rightBest ?? best);
-    const playback = '/replay/' + encodeReplayV6(replay) + '?look=wow';
+    const playback =
+        '/replay/' + (room?.snapshot.game.replay ?? encodeReplayV6(replay)) + '?look=wow';
     return (
         <Dialog
             open
@@ -89,20 +92,26 @@ export function VersusEnd({ versus, best, rightBest, highFive, restart }: TProps
                     </div>
                 </div>
                 {comic && <ShotComic shot={comic} seed={replay.seed} highFive={highFive} />}
-                <button
-                    type="button"
-                    className={'armor-fire ' + styles.return}
-                    onClick={() => restart(true)}
-                >
-                    {t(TEXT.return)}
-                    <small>
-                        {t(team ? TEXT.first : TEXT.swap, { name: t(PILOTS[second].name) })}
-                    </small>
-                </button>
-                <div className="battle-modal-actions">
-                    <button type="button" className="armor-key" onClick={() => restart(false)}>
-                        {t(TEXT.again)}
+                {room && <RoomControls {...room} final />}
+                {room?.snapshot.seat !== null && (
+                    <button
+                        type="button"
+                        disabled={!!room && (room.connection.sending || !room.connection.connected)}
+                        className={'armor-fire ' + styles.return}
+                        onClick={() => restart(true)}
+                    >
+                        {t(TEXT.return)}
+                        <small>
+                            {t(team ? TEXT.first : TEXT.swap, { name: t(PILOTS[second].name) })}
+                        </small>
                     </button>
+                )}
+                <div className="battle-modal-actions">
+                    {!room && (
+                        <button type="button" className="armor-key" onClick={() => restart(false)}>
+                            {t(TEXT.again)}
+                        </button>
+                    )}
                     <Link className="armor-key" href="/?look=wow">
                         {t(TEXT.home)}
                     </Link>

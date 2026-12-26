@@ -37,6 +37,10 @@ export class BattleEvents {
         return this.actions.slice();
     }
 
+    get moveCount() {
+        return this.actions.length;
+    }
+
     get hp(): Readonly<Record<TSide, number>> {
         return this.health;
     }

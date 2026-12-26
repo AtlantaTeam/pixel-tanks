@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import type { TReplay, TReplayV6 } from '@/entities/replays';
-import { duelMusic, ReplayCanvas, useGameStore, type TBattleResult } from '@/features/game-engine';
+import {
+    duelMusic,
+    pickSkyPreset,
+    ReplayCanvas,
+    useGameStore,
+    type TBattleResult,
+} from '@/features/game-engine';
+import styles from './paired.module.css';
 import { useI18n } from '@/shared/lib/i18n';
 import { REPLAY_TEXT } from './replay.messages';
 import Link from 'next/link';
@@ -71,7 +78,11 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
         <main
             data-mode={versus?.mode}
             data-world={replay.version === 6 ? (replay.world ?? 'mountains') : undefined}
-            className="safe-area-inset flex h-dvh flex-col justify-center overflow-hidden bg-bg"
+            className={
+                'safe-area-inset flex h-dvh flex-col justify-center overflow-hidden ' +
+                (versus ? 'battle-theme ' + styles.view : 'bg-bg')
+            }
+            data-sky={versus ? pickSkyPreset(versus.seed).id : undefined}
         >
             <div
                 className="relative min-h-0 w-full overflow-hidden"
@@ -90,7 +101,10 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
                     paused={paused}
                 />
             </div>
-            <div data-testid="replay-hud" className="shrink-0 border-y border-border bg-panel">
+            <div
+                data-testid="replay-hud"
+                className={versus ? styles.controls : 'shrink-0 border-y border-border bg-panel'}
+            >
                 <ReplayHud
                     versus={versus}
                     world={replay.version === 6 ? replay.world : undefined}
