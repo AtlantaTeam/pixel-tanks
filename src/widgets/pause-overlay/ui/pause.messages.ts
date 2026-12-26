@@ -10,7 +10,7 @@ export const PAUSE_TEXT = {
     fx: { ru: 'Эффекты', en: 'Sound effects' },
     shots: { ru: 'выстрелы, взрывы', en: 'shots and explosions' },
     display: { ru: 'Отображение', en: 'Display' },
-    calm: { ru: 'Спокойный HUD', en: 'Calm HUD' },
+    calm: { ru: 'Спокойная подсветка', en: 'Soft lighting' },
     calmHint: { ru: 'уменьшает свечение', en: 'reduces glow' },
     language: { ru: 'Язык', en: 'Language' },
     auto: { ru: 'Авто', en: 'Auto' },

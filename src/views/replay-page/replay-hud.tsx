@@ -7,7 +7,6 @@ import { PILOTS, useGameStore, type TBattleResult } from '@/features/game-engine
 import { otherPilot, type TVersus, type TWorld } from '@/shared/model';
 import { ReplayDesk, type TPlayShot } from './replay-desk';
 import { MusicPlayer } from '@/features/music-player';
-import { BOT_NAME } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
 import { Button, buttonClasses, Icon } from '@/shared/ui';
 
@@ -45,7 +44,7 @@ export function ReplayHud({
     const duel = versus?.mode === 'duel';
     const first = versus?.first ?? 0;
     const left = duel ? t(PILOTS[first].name) : versus ? t(TEXT.crew) : t(TEXT.player);
-    const right = duel ? t(PILOTS[otherPilot(first)].name) : versus ? t(TEXT.terminator) : BOT_NAME;
+    const right = duel ? t(PILOTS[otherPilot(first)].name) : t(TEXT.terminator);
     const worldQuery = world ? '&world=' + world : '';
 
     // Как в GameControls: HP скачет в сторе, HUD плавно дотягивает число.

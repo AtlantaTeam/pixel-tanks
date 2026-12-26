@@ -2,7 +2,7 @@ import type { TDictionary } from '@/shared/lib/i18n';
 
 export const TEXT = {
     arena: { ru: 'Танчики на песке', en: 'Tanks in the sand' },
-    title: { ru: 'Во что играем?', en: 'What shall we play?' },
+    title: { ru: 'Во что играем?', en: 'Pick a game' },
     world: { ru: 'Мир', en: 'World' },
     tanks: { ru: 'Танчики', en: 'Tanks' },
     rockets: { ru: 'Ракеты', en: 'Rockets' },
@@ -50,6 +50,7 @@ export const TEXT = {
     home: { ru: 'В главное меню', en: 'Main menu' },
     lock: { ru: 'Меню', en: 'Menu' },
     hold: { ru: 'держите 3 с', en: 'hold 3 sec' },
+    exitTip: { ru: 'Для меню держите замок 3 с', en: 'Menu · hold the lock for 3s' },
     parent: { ru: 'Меню для взрослых', en: 'Grown-up menu' },
     continue: { ru: 'Вернуться в игру', en: 'Back to game' },
     close: { ru: 'Закрыть', en: 'Close' },

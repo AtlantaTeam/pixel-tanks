@@ -10,7 +10,7 @@ import {
 } from '@/features/game-engine';
 import { TankEmblem } from '@/entities/tank-skins';
 import { useI18n } from '@/shared/lib/i18n';
-import { ArmorButton, armorButtonClass, Icon } from '@/shared/ui';
+import { ArmorButton, armorButtonClass, Icon, LanguageSwitch } from '@/shared/ui';
 import { otherPilot, type TVersus, type TBattleEvent } from '@/shared/model';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
 import styles from './replay.module.css';
@@ -93,6 +93,7 @@ export function ReplayDesk({
                     <Icon name="arrow-l" size={18} />
                     <span>{t(TEXT.home)}</span>
                 </Link>
+                <LanguageSwitch className={styles.language} />
                 <div className={styles.music + ' armor-plate'}>
                     <MusicPlayer compact />
                 </div>

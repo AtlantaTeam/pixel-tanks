@@ -1,17 +1,15 @@
 import Link from 'next/link';
-import { getI18n } from '@/shared/lib/i18n';
-import type { TLocale } from '@/shared/model';
+import { ReplayText } from './replay-text';
 import { REPLAY_TEXT as TEXT } from './replay.messages';
 import { decodeBattleReplay } from '@/entities/replays';
 import { hasStockArsenal, verifyBattle } from '@/features/game-engine';
 import { BattleStatus } from '@/widgets/battle-status';
-import { buttonClasses } from '@/shared/ui';
+import { buttonClasses, LanguageSwitch } from '@/shared/ui';
 import { ReplayPlayer } from './replay-player';
 
 type TReplayPageProps = {
     code: string;
     wow?: boolean;
-    locale?: TLocale;
 };
 
 /**
@@ -20,8 +18,7 @@ type TReplayPageProps = {
  * регистрации. Невалидный код (мусор, обрезанная ссылка, чужая версия
  * формата) — честный error-state со ссылкой сыграть самому.
  */
-export function ReplayPage({ code, wow, locale = 'ru' }: TReplayPageProps) {
-    const { t } = getI18n(locale);
+export function ReplayPage({ code, wow }: TReplayPageProps) {
     const replay = decodeBattleReplay(code);
 
     // Сервер проверяет последовательность и завершённость v6 перед запуском плеера.
@@ -33,17 +30,22 @@ export function ReplayPage({ code, wow, locale = 'ru' }: TReplayPageProps) {
             return (
                 <BattleStatus
                     kind="replay"
-                    title={t(TEXT.missing)}
-                    description={t(TEXT.invalid)}
-                    start={t(TEXT.start)}
+                    title={TEXT.missing}
+                    description={TEXT.invalid}
+                    start={TEXT.start}
                 />
             );
         return (
             <main className="safe-area-inset flex h-dvh flex-col items-center justify-center gap-6 overflow-hidden p-4 text-center">
-                <h1 className="font-display text-h2 text-primary uppercase">{t(TEXT.missing)}</h1>
-                <p className="max-w-md text-body text-text-muted">{t(TEXT.invalid)}</p>
+                <LanguageSwitch variant="classic" floating />
+                <h1 className="font-display text-h2 text-primary uppercase">
+                    <ReplayText message={TEXT.missing} />
+                </h1>
+                <p className="max-w-md text-body text-text-muted">
+                    <ReplayText message={TEXT.invalid} />
+                </p>
                 <Link href="/game" className={buttonClasses('primary', 'md')}>
-                    {t(TEXT.start)}
+                    <ReplayText message={TEXT.start} />
                 </Link>
             </main>
         );

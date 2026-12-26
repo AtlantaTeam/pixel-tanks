@@ -13,6 +13,7 @@ import { GameCanvas, type TGameCanvasHandle } from './game-canvas';
 
 type TBotReplyCb = (reply: TBotReply) => void;
 type TCapturedCallbacks = Pick<TGamePlayCallbacks, 'onBattleEvent' | 'rival'> & {
+    getLocale: () => 'ru' | 'en';
     onBotReply: TBotReplyCb;
     onWindInit?: (wind: number) => void;
     onTurnChange?: (turn: 'player' | 'enemy') => void;
@@ -168,6 +169,72 @@ describe('GameCanvas', () => {
         } finally {
             patchPlayerSettings({ botLevel: preferred });
             window.localStorage.removeItem('pixel-tanks.rival.v1');
+        }
+    });
+
+    it('меняет язык у действующего боя без перезапуска, отмены выстрела или потери запаса', () => {
+        const { unmount } = render(<GameCanvas seed={939} wow />);
+        const game = gameInstance.current!;
+        const callbacks = captured.current!;
+        game.isFireMode = true;
+        act(() => {
+            callbacks.onShotStart?.();
+        });
+        const before = useGameStore.getState();
+        expect(callbacks.getLocale()).toBe('ru');
+        try {
+            act(() => patchPlayerSettings({ locale: 'en' }));
+            expect(gameInstance.current).toBe(game);
+            expect(callbacks.getLocale()).toBe('en');
+            expect(game.isFireMode).toBe(true);
+            expect(game.stop).not.toHaveBeenCalled();
+            expect(useGameStore.getState()).toBe(before);
+        } finally {
+            unmount();
+            patchPlayerSettings({ locale: 'auto' });
+        }
+    });
+
+    it('переводит воспоминание с уроном до конца той же передачи', () => {
+        const key = 'pixel-tanks.rival.v1';
+        const preferred = getPlayerSettings().locale;
+        window.localStorage.setItem(
+            key,
+            JSON.stringify({
+                battles: 3,
+                losses: 0,
+                outcome: 'victory',
+                lastPoint: false,
+                best: { weapon: 'heavy', damage: 44 },
+            }),
+        );
+        const { container, unmount } = render(<GameCanvas wow />);
+        try {
+            const callbacks = captured.current!;
+            const greeting = callbacks.rival!.greeting(callbacks.getLocale())!;
+            act(() => callbacks.onBotReply(greeting));
+            const portrait = container.querySelector('[data-bot-portrait] svg');
+            const read = () =>
+                Array.from(
+                    container.querySelectorAll('.battle-reply p span'),
+                    (line) => line.textContent,
+                ).join(' ');
+            expect(portrait).not.toBeNull();
+            expect(read()).toMatch(/Минус 44/);
+            act(() => vi.advanceTimersByTime(2800));
+            act(() => patchPlayerSettings({ locale: 'en' }));
+            expect(read()).toMatch(/44 damage/);
+            expect(read()).not.toContain('{damage}');
+            expect(container.querySelector('[data-bot-portrait] svg')).toBe(portrait);
+            expect(greeting.text).toMatch(/Минус 44/);
+            act(() => patchPlayerSettings({ locale: 'ru' }));
+            expect(read()).toBe(greeting.text);
+            act(() => vi.advanceTimersByTime(200));
+            expect(container.querySelector('.battle-reply')).toBeNull();
+        } finally {
+            unmount();
+            patchPlayerSettings({ locale: preferred });
+            window.localStorage.removeItem(key);
         }
     });
 

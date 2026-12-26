@@ -11,6 +11,7 @@ import {
     type TBattleResult,
 } from '@/features/game-engine';
 import { useI18n } from '@/shared/lib/i18n';
+import { LanguageSwitch } from '@/shared/ui';
 import { REPLAY_TEXT } from './replay.messages';
 import Link from 'next/link';
 import { battleMusic } from '@/shared/lib/audio';
@@ -86,14 +87,15 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
         return (
             <BattleStatus
                 kind="replay"
-                title={t(REPLAY_TEXT.missing)}
-                description={t(REPLAY_TEXT.invalid)}
-                start={t(REPLAY_TEXT.start)}
+                title={REPLAY_TEXT.missing}
+                description={REPLAY_TEXT.invalid}
+                start={REPLAY_TEXT.start}
             />
         );
     if (invalid)
         return (
             <main className="flex h-dvh flex-col items-center justify-center gap-5 p-6 text-center">
+                <LanguageSwitch variant="classic" floating />
                 <p role="alert">{t(REPLAY_TEXT.invalid)}</p>
                 <Link href="/">{t(REPLAY_TEXT.start)}</Link>
             </main>
@@ -128,7 +130,7 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
             wow={wow}
             seed={replay.seed}
             shot={shot}
-            reply={reply?.text}
+            reply={reply?.message ? t(reply.message) : reply?.text}
         />
     );
     // У источника остаётся полный логический кадр. Если его приходится
@@ -161,7 +163,7 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
                 >
                     <div className={styles.portraits} aria-hidden>
                         {versus ? <PilotTank pilot={versus.first} /> : <TankEmblem />}
-                        <b className="armor-title">VS</b>
+                        <b className="armor-title">{t(REPLAY_TEXT.against)}</b>
                         {versus?.mode === 'duel' ? (
                             <PilotTank pilot={otherPilot(versus.first)} mirror />
                         ) : (
@@ -192,6 +194,7 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
             }
             data-sky={versus ? pickSkyPreset(versus.seed).id : undefined}
         >
+            <LanguageSwitch variant="classic" floating />
             <div
                 className="relative min-h-0 w-full overflow-hidden"
                 style={

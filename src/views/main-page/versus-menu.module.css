@@ -246,6 +246,12 @@
         padding: 3px;
     }
 }
+
+.header button.language {
+    left: -6px;
+    right: auto;
+    padding: 0;
+}
 .launches {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

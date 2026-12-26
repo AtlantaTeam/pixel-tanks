@@ -19,7 +19,7 @@ import {
     type TPhase,
     type TSide,
 } from '@/features/game-engine';
-import { BOT_NAME, HUD_SURFACE, POWER_MAX, POWER_MIN } from '@/shared/config';
+import { HUD_SURFACE, POWER_MAX, POWER_MIN } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
 import { patchPlayerSettings, usePlayerSettings } from '@/shared/lib/player-settings';
 import type { TBattleDispatch } from '@/shared/model';
@@ -27,8 +27,6 @@ import { useHoldRepeat } from '@/shared/lib/interaction';
 import { themeAttrs } from '@/shared/lib/theme';
 import { Button, HPBar, Icon, PipRow, type THPBarLayout } from '@/shared/ui';
 
-/** Ник профиля — плейсхолдер до auth (шаг 7, handoff «HP-карточка»). */
-const PLAYER_NAME_PLACEHOLDER = 'Rex Commander';
 /** Снарядов на танк — половина общего арсенала боя (см. `dealWeapons`). */
 const AMMO_TOTAL = WEAPONS_AMOUNT / 2;
 
@@ -181,7 +179,7 @@ function TurnPill({
                 // Без shadow-glow (#548): пилюля хода — класс 3 «состояние»,
                 // остаётся цветной плашкой (рамка + текст в --accent), не
                 // источником свечения — glow держат только угол и сила.
-                'flex min-h-10 min-w-0 items-center gap-1 border-[length:var(--border-w)] border-[color:var(--accent)] px-1.5 py-2 xl:gap-2 xl:px-3',
+                'flex min-h-10 min-w-0 items-center gap-1 border-[length:var(--border-w)] border-[color:var(--accent)] px-1.5 py-2 max-[359px]:gap-0.5 max-[359px]:px-0.5 xl:gap-2 xl:px-3',
                 // На десктопе сосед по ряду — HP-блок с flex-1: без shrink-0 он забирает
                 // всё свободное место, и пилюля сжимается ниже контента («ТВОЙ» / «ХОД»
                 // в две строки). В мобильном ряду соседи — только кнопки фиксированной
@@ -203,8 +201,9 @@ function TurnPill({
                 вторую, и высота HUD «скачет» между фазами на ровно эту разницу (68px,
                 воспроизведено на 768). Тот же приём, что и `FixedNumeric` для числовых
                 ячеек: невидимый размерник с самой широкой подписью держит бокс
-                неизменным независимо от текущего текста. */}
-            <span className="grid justify-items-start">
+                неизменным независимо от текущего текста. В обоих языках даём
+                ему ширину русской фразы (13 знаков), иначе дёргается пульт. */}
+            <span className="grid min-w-0 grid-cols-1 justify-items-start">
                 {/* text-[11px] tracking-[0.02em] xl:text-[13px] xl:tracking-[0.08em]
                     (#538): тот же бюджет ширины ряда 1 — резерв под «ХОД СОПЕРНИКА»
                     при каноничном 13px/0.08em (~150px) оставлял HP-картам всего
@@ -213,11 +212,11 @@ function TurnPill({
                     наоборот). С xl (полоса 78px, есть запас) — канон кода. */}
                 <span
                     aria-hidden
-                    className="invisible col-start-1 row-start-1 font-display text-[11px] tracking-[0.02em] whitespace-nowrap uppercase xl:text-[13px] xl:tracking-[0.08em]"
+                    className="invisible col-start-1 row-start-1 w-[12.8em] max-w-full overflow-hidden font-display text-[11px] tracking-[0.02em] whitespace-nowrap uppercase xl:w-[13.6em] xl:text-[13px] xl:tracking-[0.08em]"
                 >
                     {t(TURN_PILL_SIZER)}
                 </span>
-                <span className="col-start-1 row-start-1 font-display text-[11px] tracking-[0.02em] whitespace-nowrap text-[color:var(--accent)] uppercase xl:text-[13px] xl:tracking-[0.08em]">
+                <span className="col-start-1 row-start-1 max-w-full font-display text-[11px] tracking-[0.02em] text-[color:var(--accent)] uppercase max-md:leading-tight md:whitespace-nowrap xl:text-[13px] xl:tracking-[0.08em]">
                     {label}
                 </span>
             </span>
@@ -1041,7 +1040,7 @@ export function TopHud({ onPauseClick, music, dispatch }: TTopHudProps = {}) {
                 <div className="flex h-8 items-stretch gap-2" data-testid="top-hud-mobile-hp-row">
                     <HpCard
                         faction="player"
-                        label={PLAYER_NAME_PLACEHOLDER}
+                        label={t(TEXT.commander)}
                         value={displayedPlayerHp}
                         active={turn === 'player'}
                         layout="inline"
@@ -1049,7 +1048,7 @@ export function TopHud({ onPauseClick, music, dispatch }: TTopHudProps = {}) {
                     />
                     <HpCard
                         faction="enemy"
-                        label={BOT_NAME}
+                        label={t(TEXT.terminator)}
                         value={displayedEnemyHp}
                         active={turn === 'enemy'}
                         layout="inline"
@@ -1237,7 +1236,7 @@ export function TopHud({ onPauseClick, music, dispatch }: TTopHudProps = {}) {
                     <div className="flex min-w-0 flex-1 gap-2 xl:hidden">
                         <HpCard
                             faction="player"
-                            label={PLAYER_NAME_PLACEHOLDER}
+                            label={t(TEXT.commander)}
                             value={displayedPlayerHp}
                             active={turn === 'player'}
                             layout="inline"
@@ -1245,7 +1244,7 @@ export function TopHud({ onPauseClick, music, dispatch }: TTopHudProps = {}) {
                         />
                         <HpCard
                             faction="enemy"
-                            label={BOT_NAME}
+                            label={t(TEXT.terminator)}
                             value={displayedEnemyHp}
                             active={turn === 'enemy'}
                             layout="inline"
@@ -1255,14 +1254,14 @@ export function TopHud({ onPauseClick, music, dispatch }: TTopHudProps = {}) {
                     <div className="hidden min-w-0 flex-1 gap-2 xl:flex">
                         <HpCard
                             faction="player"
-                            label={PLAYER_NAME_PLACEHOLDER}
+                            label={t(TEXT.commander)}
                             value={displayedPlayerHp}
                             active={turn === 'player'}
                             hitNonce={playerHitNonce}
                         />
                         <HpCard
                             faction="enemy"
-                            label={BOT_NAME}
+                            label={t(TEXT.terminator)}
                             value={displayedEnemyHp}
                             active={turn === 'enemy'}
                             hitNonce={enemyHitNonce}

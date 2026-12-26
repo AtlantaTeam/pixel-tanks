@@ -6,6 +6,7 @@
     overscroll-behavior: none;
     user-select: none;
     -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
     background: #79b9ef;
 }
 .page[data-world='rockets'] {
@@ -22,260 +23,321 @@
     height: 100%;
     touch-action: none;
 }
+
+/* За песочницей ещё видны ночные горы главной. При старте открывается
+   уже прогретое дневное небо. Координаты самой игры остаются прежними. */
+.evening {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    height: calc(78% + var(--shelf, 0px));
+    pointer-events: none;
+}
+.evening::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse at 17% 76%, #ffda8ca8, transparent 29%),
+        radial-gradient(ellipse at 17% 76%, #4486eab5, transparent 45%),
+        radial-gradient(ellipse at 85% 76%, #ff9aabbf, transparent 39%);
+}
+.lights {
+    position: absolute;
+    z-index: 1;
+    top: 12%;
+    width: max(35vw, 50vw - 200px);
+    left: -1vw;
+}
+.lights:last-child {
+    left: auto;
+    right: -1vw;
+    top: 23%;
+    transform: scaleX(-1);
+}
+@media (orientation: portrait) {
+    .lights {
+        width: 106%;
+        top: auto;
+        bottom: calc(18dvh + 6px);
+        left: 50%;
+        transform: translateX(-50%);
+    }
+    .lights:last-child {
+        display: none;
+    }
+}
 .setup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     position: absolute;
     inset: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-    color: #173451;
-    font: 600 15px/1.45 var(--font-sans);
+    padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: linear-gradient(transparent 84%, #30153c38);
 }
-.card {
-    width: min(100%, 414px);
+.setup .card {
+    width: min(100%, 48vw, 486px);
     margin: auto;
     flex-shrink: 0;
-    background: #fffdf3;
-    border: 3px solid #16365a;
-    border-radius: 22px;
-    padding: clamp(15px, 3.8vw, 22px);
-    box-shadow:
-        0 6px 0 #183653,
-        0 12px 26px #0e35512e;
+    --armor-drop: drop-shadow(0 5px 0 #07091c) drop-shadow(0 14px 15px #03052080);
+    --armor-cut: 18px;
 }
-.card h1 {
-    text-align: center;
-    font-weight: 900;
-    font-size: clamp(21px, 5.9vw, 27px);
-    letter-spacing: -0.03em;
+.card button {
+    --armor-drop: drop-shadow(0 2px #06091b) drop-shadow(0 3px 4px #07081c80);
+    --armor-cut: 8px;
+    touch-action: manipulation;
 }
-.card p {
-    margin: 10px 0 12px;
-    color: #3e5874;
-    font-size: 14px;
-    font-weight: 550;
-    min-height: 3lh;
+.heading {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 10px 6px;
+}
+.heading h1 {
+    font-size: clamp(20px, 6.1vw, 29px);
+    line-height: 1.12;
     text-align: center;
     text-wrap: balance;
-    align-content: center;
 }
-.card legend {
-    margin-bottom: 8px;
-    font-size: 14px;
-    font-weight: 750;
+.heading > svg {
+    width: 34px;
+    height: 34px;
+    filter: drop-shadow(0 3px #100f29) drop-shadow(0 0 8px #ff629955);
+    transform: rotate(-12deg);
 }
+.card > :global(.armor-body) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 18px 17px;
+}
+.worlds,
+.modes,
 .options {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-}
-.options button {
-    background: #eef6ff;
-    border: 2px solid #aecce4;
-    min-height: 49px;
-    border-radius: 10px;
-    font-weight: 750;
-}
-.options button[aria-pressed='true'] {
-    background: #225998;
-    color: white;
-    border-color: #15385f;
-}
-.card :focus-visible {
-    outline: 3px solid #0773cf;
-    outline-offset: 3px;
-}
-.sound {
-    display: grid;
-    gap: 6px;
-    margin: 12px 0 16px;
-    font-weight: 750;
-    font-size: 13px;
-    color: #173451;
-}
-.sound button {
-    display: grid;
-    grid-template-rows: 21px auto;
-    place-items: center;
-    padding: 4px 1px;
-    font-size: clamp(11px, 3.2vw, 13px);
-    cursor: pointer;
-}
-.sound .options {
-    grid-template-columns: 1.16fr 0.74fr 1.1fr;
-}
-@media (orientation: portrait) and (max-height: 635px) {
-    .sound {
-        margin: 6px 0 9px;
-    }
-    .sound button {
-        min-height: 44px;
-        grid-template-rows: auto;
-    }
-    .sound button svg {
-        display: none;
-    }
-    .card h1 {
-        font-size: 19px;
-    }
-    .card p {
-        margin: 6px 0;
-        font-size: 13px;
-    }
-}
-.start {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     gap: 10px;
-    width: 100%;
-    background: #ffca3c;
-    color: #332202;
-    font-weight: 850;
-    font-size: 19px;
-    min-height: 56px;
-    border-radius: 12px;
-    border: 2px solid #412b00;
-    box-shadow: 0 4px #412b00;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.start:active {
-    transform: translateY(3px);
-    box-shadow: none;
+.worlds {
+    --armor-accent: var(--armor-gold);
 }
-.hint {
-    margin-top: 9px;
-    min-height: 44px;
+.worlds .world {
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    padding: 4px 4px 10px;
+    gap: 7px;
+    font: 950 italic 18px/1.1 var(--armor-font);
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    --armor-cut: 12px;
+}
+.postcard {
+    display: block;
+    overflow: hidden;
     width: 100%;
-    border-radius: 12px;
-    color: #225998;
-    font-weight: 750;
-    gap: 7px;
+    aspect-ratio: 1.9;
+    clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%, 0 9px);
 }
-.hint:hover {
-    background: #e8f4ff;
+.postcard > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
-@media (max-height: 729px) {
-    .setup {
-        background: #0b325515;
-    }
+.world[aria-pressed='true'] {
+    --armor-drop: drop-shadow(0 3px #573621) drop-shadow(0 0 7px #ffb13a55);
+    --armor-metal: var(--armor-grain), linear-gradient(#473569, #382341);
 }
-
-.modes {
+.world[aria-pressed='true']::after {
+    inset: 3px;
+}
+.check {
+    position: absolute;
+    left: 9px;
+    top: 9px;
     display: grid;
-    grid-template-columns: 0.86fr 1.14fr;
-    gap: 7px;
-    margin-top: 12px;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    color: #24203c;
+    background: linear-gradient(#fffd98, #ffb438);
+    border: 2px solid #201735;
+    border-radius: 50%;
+    box-shadow: 0 2px #17102f55;
+}
+.check svg {
+    stroke-width: 3;
+}
+.modes {
+    grid-template-columns: 0.9fr 1.1fr;
 }
 .modes button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 48px;
-    border: 2px solid #aecce4;
-    border-radius: 12px;
-    background: #eef6ff;
-    font-weight: 800;
-}
-.modes button[aria-pressed='true'] {
-    border-color: #16365a;
-    background: #225998;
-    color: #fff;
-}
-.modes svg {
-    display: block;
-    filter: drop-shadow(0 1px #fff9);
+    font-size: 15px;
+    min-height: 51px;
+    padding: 6px;
+    gap: 6px;
 }
 .modes span {
     display: flex;
-    align-items: center;
 }
 .modes span svg + svg {
-    margin-left: -5px;
+    margin-left: -6px;
 }
-@media (max-width: 368px) {
-    .modes svg {
-        width: 26px;
+.modes svg {
+    filter: drop-shadow(0 2px 0 #040718) drop-shadow(0 0 4px #92d3ff69);
+}
+.modes button[aria-pressed='true'] {
+    --armor-metal: var(--armor-grain), linear-gradient(160deg, #324845, #1d283c);
+}
+.hint {
+    align-content: center;
+    color: #e2e8ff;
+    min-height: 3lh;
+    text-align: center;
+    font: 550 14px/1.35 var(--armor-font);
+    text-wrap: balance;
+    padding-inline: 5px;
+}
+.duration {
+    min-width: 0;
+}
+.duration legend,
+.sound > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 6px;
+    font: 700 14px/1.24 var(--armor-font);
+}
+.duration legend svg,
+.sound > span svg {
+    color: var(--armor-gold);
+    flex-shrink: 0;
+}
+.options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    background: var(--armor-well);
+    box-shadow: var(--armor-recess);
+    padding: 4px;
+}
+.options button {
+    color: #d3def9;
+    font-size: 14px;
+    padding: 4px 0;
+    gap: 4px;
+    min-height: 44px;
+}
+.options button[aria-pressed='false'] {
+    filter: none;
+}
+.options button[aria-pressed='false']::before,
+.options button[aria-pressed='false']::after {
+    background: transparent;
+    box-shadow: none;
+}
+.options button[aria-pressed='false']:hover::after {
+    background: #859dda1a;
+}
+.options button[aria-pressed='true'] {
+    --armor-metal: var(--armor-grain), linear-gradient(160deg, #524260, #382636);
+}
+.options button:focus-visible {
+    outline-offset: -2px;
+}
+.sound .options {
+    grid-template-columns: 1.16fr 0.78fr 1.1fr;
+}
+.sound button {
+    font-size: 13px;
+}
+.card .start {
+    margin: 3px 0;
+    font-size: 23px;
+    --armor-cut: 11px;
+}
+.card .home {
+    min-height: 46px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .setup .card {
+        animation: arrive 230ms ease-out;
     }
-    .modes button {
-        font-size: 13px;
-        gap: 3px;
+    /* На старте уходит тень панели. Канвас сразу принимает касания
+       по игровым координатам, в том числе после поворота телефона. */
+    .page[data-kids-state='play']::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        animation: open 240ms ease-out;
+    }
+    @keyframes open {
+        from {
+            background-color: #11173180;
+        }
+        to {
+            background-color: transparent;
+        }
+    }
+    .lights g:nth-child(odd),
+    .world[aria-pressed='true'] .twinkle {
+        animation: twinkle 1.7s ease-in-out infinite alternate;
+    }
+    .world[aria-pressed='true'] .ship {
+        animation: lift 520ms ease-out;
+    }
+    .world[aria-pressed='true'] .tank {
+        animation: hop 460ms ease-out;
+    }
+    .world .check {
+        animation: pop 250ms ease-out;
+    }
+    @keyframes arrive {
+        from {
+            transform: translateY(12px);
+            opacity: 0.45;
+        }
+    }
+    @keyframes lift {
+        0% {
+            transform: translate(-8px, 5px);
+        }
+        66% {
+            transform: translate(2px, -2px);
+        }
+    }
+    @keyframes twinkle {
+        to {
+            opacity: 0.36;
+        }
+    }
+    @keyframes hop {
+        45% {
+            transform: translateY(-4px);
+        }
+    }
+    @keyframes pop {
+        from {
+            transform: scale(0.65);
+        }
+        65% {
+            transform: scale(1.13);
+        }
     }
 }
-.worlds {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 9px;
-    margin-top: 9px;
-}
-.worlds button {
-    position: relative;
-    border-radius: 16px;
-    border: 3px solid #bdd3e7;
-    background: #eef6ff;
-    overflow: hidden;
-    line-height: 1.8;
-    font-weight: 850;
-    font-size: 16px;
-}
-.worlds svg {
-    display: block;
-    width: 100%;
-    max-height: 94px;
-    background: #65c8ff;
-}
-.worlds button:last-child svg {
-    background: #292071;
-}
-.worlds button[aria-pressed='true'] {
-    background: #225998;
-    border-color: #16365a;
-    color: #fff;
-}
-.worlds button[aria-pressed='true']::before {
-    content: '';
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    background: #ffda51;
-    border: 2px solid #16365a;
-    width: 25px;
-    height: 25px;
-    border-radius: 50%;
-}
-.worlds button[aria-pressed='true']::after {
-    content: '';
-    position: absolute;
-    top: 12px;
-    right: 11px;
-    transform: rotate(-45deg);
-    width: 12px;
-    height: 8px;
-    border: solid #16365a;
-    border-width: 0 0 3px 3px;
-}
-.card button {
-    cursor: pointer;
-    touch-action: manipulation;
-}
-.start:disabled {
-    cursor: wait;
-}
-@media (orientation: portrait) {
-    .setup {
-        padding-bottom: max(16px, min(43dvh, 100dvh - 622px));
-        padding-top: max(12px, env(safe-area-inset-top));
+@media (max-width: 979px), (orientation: portrait) {
+    .setup .card {
+        width: min(100%, 460px);
     }
-    /* До старта под карточкой видны обе машины. Физические координаты
-       касаний после старта не меняются. */
+}
+@media (orientation: portrait) and (min-height: 644px) {
     .page[data-kids-state='setup'] {
-        --shelf: clamp(85px, 655px + min(25vw, 180px) - 60dvh, 36dvh);
+        --shelf: clamp(30dvh, 651px + min(26vw, 174px) - 60dvh, 37dvh);
     }
     .page[data-kids-state='setup'] .arena {
         translate: 0 var(--shelf);
@@ -283,157 +345,202 @@
     .page[data-kids-state='setup'][data-world='rockets'] .arena {
         mask-image: linear-gradient(transparent, black 14%);
     }
-    .page[data-kids-state='setup'] .sky {
-        bottom: calc(-23% - 1.65 * var(--shelf));
-    }
-}
-@media (orientation: portrait) and (max-height: 760px) {
     .setup {
-        padding-bottom: max(16px, min(43dvh, 100dvh - 535px));
-    }
-    .page[data-kids-state='setup'] {
-        --shelf: clamp(80px, 551px + min(25vw, 174px) - 60dvh, 36dvh);
+        padding-bottom: max(14px, min(32dvh, 100dvh - 660px));
     }
 }
-@media (orientation: portrait) and (max-height: 617px) {
-    .page[data-kids-state='setup'] {
-        --shelf: 19dvh;
+@media (max-width: 530px), (max-height: 749px) {
+    .card > :global(.armor-body) {
+        gap: 9px;
+        padding: 6px 10px 13px;
     }
-}
-@media (max-height: 760px) {
-    .card {
-        padding: 12px;
+    .heading {
+        padding-top: 11px;
     }
-    .card h1 {
-        font-size: 21px;
-        line-height: 1.17;
+    .heading h1 {
+        font-size: clamp(19px, 5.85vw, 26px);
     }
-    .card p {
-        font-size: 13px;
-        margin: 6px 0;
+    .heading > svg {
+        height: 30px;
+        width: 30px;
     }
-    .modes,
-    .worlds {
-        margin-top: 7px;
+    .worlds .world {
+        font-size: 16px;
     }
-    .card legend {
-        margin-bottom: 4px;
-    }
-    .modes button,
-    .options button,
-    .sound {
-        min-height: 44px;
-    }
-    .start {
+    .modes button {
         min-height: 48px;
-    }
-    .hint {
-        margin-top: 12px;
-        font-size: 12px;
-    }
-}
-@media (max-height: 585px) and (min-width: 560px) {
-    .setup {
-        padding: max(6px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
-    }
-    .card {
-        width: min(96%, clamp(478px, 61vw, 564px));
-        display: grid;
-        column-gap: 16px;
-        row-gap: 9px;
-        grid-template-columns: 1.14fr 1fr;
-        grid-template-areas: 'title time' 'worlds time' 'worlds sound' 'modes start' 'copy hint';
-        align-items: center;
-        position: relative;
-        padding: 14px;
-    }
-    .card h1 {
-        grid-area: title;
-    }
-    .worlds {
-        grid-area: worlds;
-        margin-top: 0;
-    }
-    .worlds button {
         font-size: 14px;
     }
+    .hint {
+        font-size: 13px;
+    }
+    .duration legend,
+    .sound > span {
+        font-size: 13px;
+    }
+    .sound button {
+        flex-direction: column;
+        font-size: 12px;
+        gap: 1px;
+    }
+    .sound button svg {
+        height: 19px;
+    }
+    .card .start {
+        min-height: 56px;
+        font-size: 21px;
+    }
+}
+@media (max-width: 364px), (max-height: 749px) {
+    .setup {
+        padding: max(6px, env(safe-area-inset-top)) max(7px, env(safe-area-inset-right))
+            max(12px, env(safe-area-inset-bottom)) max(7px, env(safe-area-inset-left));
+    }
+    .card > :global(.armor-body) {
+        gap: 6px;
+        padding: 4px 7px 10px;
+    }
+    .heading {
+        padding: 6px 10px 3px;
+        gap: 4px;
+    }
+    .heading > svg {
+        width: 26px;
+        height: 26px;
+    }
+    .worlds,
     .modes {
-        grid-area: modes;
-        gap: 5px;
-        margin: 0;
+        gap: 6px;
     }
     .modes button {
         font-size: 13px;
-        gap: 2px;
+        min-height: 44px;
+        gap: 3px;
     }
     .modes svg {
-        width: 27px;
+        width: 28px;
     }
-    .card p {
-        grid-area: copy;
-        margin: 0;
-        text-align: left;
+    .hint {
+        padding-inline: 0;
         font-size: 12px;
+        line-height: 1.23;
     }
-    .card fieldset {
-        grid-area: time;
-        align-self: end;
+    .worlds .world {
+        padding-bottom: 8px;
+        font-size: 14px;
+        gap: 5px;
     }
-    .card legend {
-        font-size: 13px;
+    .check {
+        width: 22px;
+        height: 22px;
+    }
+    .duration legend,
+    .sound > span {
+        font-size: 12px;
+        margin-bottom: 3px;
     }
     .options {
-        gap: 5px;
-        font-size: 13px;
+        padding: 2px;
     }
-    .sound {
-        grid-area: sound;
-        margin: 0;
-        font-size: 12px;
+    .options button {
+        font-size: 13px;
     }
     .sound button {
         font-size: 11px;
+    }
+    .card .start {
+        min-height: 48px;
+        font-size: 19px;
+    }
+    .card .home {
+        font-size: 13px;
         min-height: 44px;
-        grid-template-rows: auto;
+    }
+}
+@media (orientation: portrait) and (min-height: 644px) and (max-height: 749px) {
+    .setup {
+        padding-bottom: max(14px, 100dvh - 568px);
+    }
+}
+@media (min-width: 560px) and (max-height: 565px) {
+    .setup .card {
+        display: grid;
+        width: min(99%, clamp(518px, 61vw, 600px));
+        grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+        grid-template-areas: 'title time' 'worlds sound' 'modes start' 'hint home';
+        gap: 8px 14px;
+        padding: 14px;
+        align-items: center;
+    }
+    .heading {
+        grid-area: title;
+        padding: 0;
+    }
+    .heading h1 {
+        font-size: 17px;
+    }
+    .card > :global(.armor-body) {
+        display: contents;
+    }
+    .worlds {
+        grid-area: worlds;
+    }
+    .modes {
+        grid-area: modes;
+    }
+    .hint {
+        grid-area: hint;
+        text-align: left;
+        text-wrap: pretty;
+    }
+    .duration {
+        grid-area: time;
+    }
+    .sound {
+        grid-area: sound;
+    }
+    .card .start {
+        grid-area: start;
+        font-size: 17px;
+        padding-inline: 8px;
+        gap: 5px;
+    }
+    .card .home {
+        grid-area: home;
     }
     .sound button svg {
         display: none;
     }
-    .start {
-        grid-area: start;
+    .modes button {
+        font-size: 12px;
+    }
+    .options {
+        gap: 2px;
+    }
+    .sound button {
+        font-size: 11px;
+    }
+}
+@media (min-width: 560px) and (max-height: 346px) {
+    .setup .card {
+        padding: 9px 13px 10px;
+        row-gap: 4px;
+    }
+    .sound > span {
+        font-size: 11px;
     }
     .hint {
-        grid-area: hint;
-        margin-top: 0;
-        font-size: 13px;
+        font-size: 11.5px;
+        line-height: 1.2;
+        padding-inline: 3px;
+    }
+    .card .start {
+        min-height: 44px;
     }
 }
 
-@media (orientation: portrait) and (max-height: 635px) {
-    .setup {
-        padding: 6px 10px 10px;
-    }
-    .card {
-        padding: 9px 11px;
-    }
-    .card h1 {
-        font-size: 18px;
-    }
-    .worlds svg {
-        max-height: 63px;
-    }
-    .worlds button {
-        font-size: 14px;
-    }
-    .card p {
-        font-size: 12px;
-        margin: 4px 0;
-    }
-    .sound {
-        font-size: 12px;
-        gap: 3px;
-    }
-    .hint {
-        margin-top: 6px;
-    }
+/* Язык в шапке карточки. */
+.language {
+    flex: none;
+    margin-left: auto;
 }

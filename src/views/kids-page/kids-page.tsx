@@ -2,19 +2,50 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { BattleBackdrop } from '@/widgets/battle-status';
 import { SkyBackground } from '@/features/game-engine';
 import { getAudioEngine, useMuteState } from '@/shared/lib/audio';
 import { useI18n } from '@/shared/lib/i18n';
 import { TEXT } from './kids.messages';
-import { Icon } from '@/shared/ui';
+import { ArmorButton, ArmorWindow, Icon, LanguageSwitch } from '@/shared/ui';
 import { MINUTES, type TMinutes, type TPlayers, type TKidsWorld } from './model/kids-game';
 import { attachKidsControls } from './lib/kids-controls';
 import { KidsScene } from './lib/kids-scene';
 import type { TKidsVolume } from './lib/kids-sound';
 import { AdultMenu, MenuButton } from './adult-menu/adult-menu';
-import { TinyFriend, WorldChoice } from './world-choice/world-choice';
+import { PlayFlower, TinyFriend, WorldChoice } from './world-choice/world-choice';
 
 import styles from './kids-page.module.css';
+
+function Lights() {
+    return (
+        <svg className={styles.lights} viewBox="0 0 220 70">
+            <path d="M-4 6Q96 64 220 11" fill="none" stroke="#1b1234" />
+            {['#ffac72', '#ffec85', '#66ffd6', '#ff88bf', '#ffec85', '#9de3ff', '#ffac72'].map(
+                (color, i) => {
+                    const t = (i + 1) / 8;
+                    const x = -4 + 200 * t + 24 * t * t;
+                    const y = 6 + 116 * t - 111 * t * t;
+                    return (
+                        <g key={i} transform={`translate(${x} ${y})`} fill={color}>
+                            <path d="M-1 0h2v4h-2z" fill="#1b1234" />
+                            <circle cy="7" r="11" opacity=".09" />
+                            <circle cy="7" r="7" opacity=".16" />
+                            <path
+                                d={
+                                    i % 3 === 1
+                                        ? 'M0 1 2 5 7 6 3 9 4 14 0 11-4 14-3 9-7 6-2 5Z'
+                                        : 'M-2 3h4v2h1v4H2v1h-4V9h-1V5h1Z'
+                                }
+                            />
+                            <path d="M-1 5h1v3h-1z" fill="#fff" />
+                        </g>
+                    );
+                },
+            )}
+        </svg>
+    );
+}
 
 export function KidsPage() {
     const { t } = useI18n();
@@ -126,12 +157,24 @@ export function KidsPage() {
     }
 
     return (
-        <main className={styles.page} data-kids-state={phase} data-world={world}>
+        <main
+            className={'battle-theme ' + styles.page}
+            data-sky="night"
+            data-kids-state={phase}
+            data-world={world}
+        >
             <div className={styles.sky}>
                 {(!space || loading) && phase !== 'asleep' && (
                     <SkyBackground seed="1776" preset="day" />
                 )}
             </div>
+            {!active && (
+                <div className={styles.evening} aria-hidden>
+                    <BattleBackdrop />
+                    <Lights />
+                    <Lights />
+                </div>
+            )}
             <canvas
                 ref={canvas}
                 data-testid="kids-arena"
@@ -141,6 +184,7 @@ export function KidsPage() {
             {active && <MenuButton button={menuButton} open={() => setMenu(true)} />}
             {menu && (
                 <AdultMenu
+                    space={space}
                     current={
                         t(TEXT[world]) +
                         ' · ' +
@@ -156,55 +200,66 @@ export function KidsPage() {
                 />
             )}
             {phase === 'setup' && (
-                <div className={styles.setup}>
-                    <section className={styles.card}>
-                        <h1>{t(TEXT.title)}</h1>
+                <section className={styles.setup} aria-labelledby="kids-title">
+                    <ArmorWindow
+                        className={styles.card}
+                        header={
+                            <header className={styles.heading}>
+                                <PlayFlower />
+                                <h1 id="kids-title" className="armor-title">
+                                    {t(TEXT.title)}
+                                </h1>
+                                <LanguageSwitch className={styles.language} />
+                            </header>
+                        }
+                    >
                         <WorldChoice world={world} choose={choose} />
                         <div className={styles.modes} role="group" aria-label={t(TEXT.players)}>
-                            <button
-                                type="button"
-                                aria-pressed={players === 1}
-                                onClick={() => setPlayers(1)}
-                            >
+                            <ArmorButton aria-pressed={players === 1} onClick={() => setPlayers(1)}>
                                 <TinyFriend space={space} /> {t(TEXT.one)}
-                            </button>
-                            <button
-                                type="button"
-                                aria-pressed={players === 2}
-                                onClick={() => setPlayers(2)}
-                            >
+                            </ArmorButton>
+                            <ArmorButton aria-pressed={players === 2} onClick={() => setPlayers(2)}>
                                 <span>
                                     <TinyFriend space={space} />
                                     <TinyFriend space={space} right />
                                 </span>{' '}
                                 {t(TEXT.two)}
-                            </button>
+                            </ArmorButton>
                         </div>
-                        <p aria-live="polite">
+                        <p className={styles.hint} aria-live="polite">
                             {t(failed ? TEXT.retry : players === 2 ? TEXT.hintTogether : hint)}
                         </p>
-                        <fieldset>
-                            <legend>{t(TEXT.duration)}</legend>
+                        <fieldset className={styles.duration} data-metal="gold">
+                            <legend>
+                                <Icon name="clock" size={16} />
+                                {t(TEXT.duration)}
+                            </legend>
                             <div className={styles.options}>
                                 {MINUTES.map((n) => (
-                                    <button
+                                    <ArmorButton
                                         key={n}
-                                        type="button"
                                         aria-pressed={minutes === n}
                                         onClick={() => setMinutes(n)}
                                     >
                                         {t(TEXT.minutes, { n })}
-                                    </button>
+                                    </ArmorButton>
                                 ))}
                             </div>
                         </fieldset>
-                        <div className={styles.sound} role="group" aria-label={t(TEXT.volume)}>
-                            <span aria-live="polite">{t(isMuted ? TEXT.muted : TEXT.sample)}</span>
+                        <div
+                            className={styles.sound}
+                            role="group"
+                            data-metal="gold"
+                            aria-label={t(TEXT.volume)}
+                        >
+                            <span aria-live="polite">
+                                <Icon name={isMuted ? 'mute' : 'sound'} size={16} />
+                                {t(isMuted ? TEXT.muted : TEXT.sample)}
+                            </span>
                             <div className={styles.options}>
                                 {(['on', 'soft', 'off'] as const).map((mode) => (
-                                    <button
+                                    <ArmorButton
                                         key={mode}
-                                        type="button"
                                         aria-pressed={sound === mode}
                                         onClick={() => chooseSound(mode)}
                                     >
@@ -213,41 +268,25 @@ export function KidsPage() {
                                             size={mode === 'soft' ? 14 : 19}
                                         />
                                         {t(TEXT[mode])}
-                                    </button>
+                                    </ArmorButton>
                                 ))}
                             </div>
                         </div>
-                        <button
+                        <ArmorButton
                             className={styles.start}
-                            type="button"
-                            disabled={loading}
+                            variant="primary"
+                            loading={loading}
                             onClick={start}
                         >
-                            <Icon name="play" size={18} />
+                            {!loading && <Icon name="play" fill="currentColor" size={21} />}
                             {t(loading ? TEXT.loading : TEXT.start)}
-                        </button>
-                        <button
-                            className={styles.hint}
-                            type="button"
-                            onClick={() => router.replace('/')}
-                        >
-                            <svg
-                                aria-hidden="true"
-                                viewBox="0 0 24 24"
-                                width="21"
-                                height="21"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.5"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            >
-                                <path d="M10 5 3 12l7 7M3 12h18" />
-                            </svg>
+                        </ArmorButton>
+                        <ArmorButton className={styles.home} onClick={() => router.replace('/')}>
+                            <Icon name="arrow-l" size={18} />
                             {t(TEXT.home)}
-                        </button>
-                    </section>
-                </div>
+                        </ArmorButton>
+                    </ArmorWindow>
+                </section>
             )}
         </main>
     );

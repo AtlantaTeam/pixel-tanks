@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { Rival, type TBotReply } from '@/entities/bot-messages';
+import { battleRules, dealBattleWeapons } from '../model/battle-rules';
 import { createSeededRandom } from '@/shared/lib/random';
 import { getAudioEngine } from '@/shared/lib/audio';
 import { EWeaponKind, type TBattleEvent, type TWeapon } from '@/shared/model';
@@ -109,13 +111,8 @@ const WIDTH = 800;
 const HEIGHT = 600;
 const WEAPON: TWeapon = { id: 0, name: 'Фугас', kind: EWeaponKind.HighExplosive };
 
-/**
- * Собирает `GamePlay` с двумя танками и грунтом, готовый к прогону `moveBullet`.
- * Снаряд создаётся, но не подставляется — сценарий (попадание/промах) настраивает
- * его сам, поэтому bullet и оба танка возвращаются наружу.
- */
-function makeGamePlay() {
-    const callbacks: TGamePlayCallbacks = {
+function makeCallbacks(): TGamePlayCallbacks {
+    return {
         onTankHit: vi.fn(),
         onGameOverCheck: vi.fn(),
         onMovesChange: vi.fn(),
@@ -125,6 +122,15 @@ function makeGamePlay() {
         onShotStart: vi.fn(),
         onShotEnd: vi.fn(),
     };
+}
+
+/**
+ * Собирает `GamePlay` с двумя танками и грунтом, готовый к прогону `moveBullet`.
+ * Снаряд создаётся, но не подставляется — сценарий (попадание/промах) настраивает
+ * его сам, поэтому bullet и оба танка возвращаются наружу.
+ */
+function makeGamePlay() {
+    const callbacks = makeCallbacks();
     const random = createSeededRandom(1);
     const ground = new Ground(WIDTH, HEIGHT, random);
     const leftTank = new Tank(200, HEIGHT - ground.heights[200], WIDTH, HEIGHT, 0, [WEAPON]);
@@ -150,6 +156,73 @@ function makeGamePlay() {
 }
 
 describe('Единый поток боя', () => {
+    it.each(['бой', 'память', 'команда', 'реплей'])(
+        '%s — одно попадание даёт одну двуязычную реплику без лишней выборки',
+        (mode) => {
+            const team = mode === 'команда';
+            const rules = battleRules(team ? 5 : 3);
+            const random = vi.fn(createSeededRandom('4196'));
+            const replies: TBotReply[] = [];
+            const speech: string[] = [];
+            if (mode === 'память')
+                new Rival(3).remember({
+                    type: 'end',
+                    outcome: 'victory',
+                    hp: { player: 24, enemy: 0 },
+                });
+            const game = new GamePlay(
+                { current: null },
+                dealBattleWeapons(rules),
+                {
+                    ...makeCallbacks(),
+                    rival: mode === 'память' ? new Rival(3) : undefined,
+                    getLocale: () => 'en',
+                    onBotReply: (reply) => replies.push(reply),
+                    onBattleEvent: (event) => {
+                        if (event.type === 'reply') speech.push(event.text);
+                    },
+                },
+                random,
+                createSeededRandom(0),
+                {
+                    wow: true,
+                    rules,
+                    seed: '4196',
+                    playback: mode === 'реплей',
+                    fixedLogicalSize: { width: 390, height: 844 },
+                    versus: team ? { mode: 'team', first: 0, assist: [false, false] } : undefined,
+                },
+            );
+            try {
+                game.setArenaInsets({ top: 115, bottom: 248 });
+                game.initPaint();
+                const battle = game.simulation!;
+                expect(
+                    battle.play({
+                        kind: 'fire',
+                        angle: -Math.PI / 4,
+                        power: 5,
+                        slot: 0,
+                        ...(team ? { pilot: 0 as const, side: 'player' as const } : {}),
+                    }),
+                ).toBe(true);
+                for (let tick = 0; tick < 1000 && !battle.lastResult; tick++) battle.step();
+                expect(battle.lastResult?.dealt).toBe(4);
+                expect(replies).toHaveLength(mode === 'память' ? 2 : 1);
+                expect(speech).toEqual(replies.map((reply) => reply.text));
+                const reply = replies.at(-1)!;
+                expect(reply.message?.en).toBe(reply.text);
+                expect(reply.message?.ru).toMatch(/[а-яё]/i);
+                if (mode === 'память') expect(reply.category).toBe('sarcasm');
+                if (team) expect(reply.message?.ru).toContain('Росток');
+                expect(random).toHaveBeenCalledTimes(team ? 0 : 1);
+            } finally {
+                game.destroy();
+                window.localStorage.removeItem('pixel-tanks.rival.v1');
+            }
+        },
+    );
+
     it('отдаёт границы полёта, прямой урон и единственный итог без событий виртуального выстрела', () => {
         const { gamePlay, callbacks, leftTank } = makeGamePlay();
         const events: TBattleEvent[] = [];

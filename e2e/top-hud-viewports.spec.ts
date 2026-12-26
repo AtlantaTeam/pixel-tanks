@@ -83,7 +83,7 @@ for (const viewport of VIEWPORTS) {
                 }));
                 const clipped = scrollWidth > clientWidth;
                 if (viewport.width >= 1024) {
-                    // 16ch против «Rex Commander» (13) и «Terminator» (10) — клипа нет ни у
+                    // 16ch против «Командир Рекс» (13) и «Терминатор» (10) — клипа нет ни у
                     // одного из двух ников.
                     expect(clipped).toBe(false);
                 } else if (viewport.width >= 768) {
@@ -115,7 +115,7 @@ for (const viewport of VIEWPORTS) {
             // Ники в ряду ДВА — свой и бота, и ассертить один и тот же текст на каждом узле
             // нельзя (на этом тест и падал). Проверяем, что длинный ник игрока — тот самый,
             // ради которого заведён #540, — вообще присутствует в выборке.
-            expect(seen).toContain('Rex Commander');
+            expect(seen).toContain('Командир Рекс');
         });
     });
 }

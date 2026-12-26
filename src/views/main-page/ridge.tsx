@@ -7,7 +7,7 @@ import { MusicPlayer } from '@/features/music-player';
 import { TANK_SKINS, useTankSkinPreference } from '@/entities/tank-skins';
 import { APP_NAME } from '@/shared/config';
 import { markSoundHintSeen } from '@/shared/lib/audio';
-import { ArmorButton, ArmorDialog, ArmorSelect, Icon } from '@/shared/ui';
+import { ArmorDialog, ArmorSelect, Icon, LanguageSwitch } from '@/shared/ui';
 import { TEXT } from './menu.messages';
 import { DEFAULT_WORLD, type TLocale, type TWorld } from '@/shared/model';
 import { VersusMenu } from './versus-menu';
@@ -37,7 +37,7 @@ export function Ridge({
     daily: string;
     world?: TWorld;
 }) {
-    const { locale: lang, changeLanguage, t } = useMenuLanguage(language);
+    const { locale: lang, t } = useMenuLanguage(language);
     const look = usePlayerSettings((s) => s.look);
     const level = usePlayerSettings((s) => s.botLevel);
     const view = resolveBattleLook(look);
@@ -127,6 +127,7 @@ export function Ridge({
             <div ref={host} aria-hidden="true" className={styles.frame} />
             <header className={styles.header}>
                 <MusicPlayer />
+                {!menu && <LanguageSwitch className={styles.language} />}
                 <button
                     type="button"
                     className={`${styles.plate} ${styles.menu}`}
@@ -256,17 +257,7 @@ export function Ridge({
             >
                 <div className={styles.lang}>
                     {TEXT.language[lang]}
-                    {(['ru', 'en'] as const).map((item) => (
-                        <ArmorButton
-                            size="icon"
-                            type="button"
-                            key={item}
-                            aria-pressed={lang === item}
-                            onClick={() => changeLanguage(item)}
-                        >
-                            {item.toUpperCase()}
-                        </ArmorButton>
-                    ))}
+                    <LanguageSwitch />
                 </div>
                 <div className={styles.setting}>
                     <span>{t(MAIN_TEXT.view)}</span>

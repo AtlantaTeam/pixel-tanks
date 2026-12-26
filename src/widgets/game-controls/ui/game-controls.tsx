@@ -97,7 +97,7 @@ function FireButton({
     const subtitle = disabled
         ? t(outOfAmmo ? TEXT.empty : TEXT.wait)
         : hint === 'desktop'
-          ? 'space'
+          ? t(TEXT.space)
           : t(TEXT.repeat, { angle: angleDeg, power: String(power).padStart(3, '0') });
 
     return (

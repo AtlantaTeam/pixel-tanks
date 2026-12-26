@@ -1,4 +1,6 @@
-import type { Viewport } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { pageMetadata } from '../page-metadata';
+import { gamePage } from '../page.messages';
 import { resolveBattleLook } from '@/shared/lib/player-settings';
 import { battleChallenge, parseSeedParam } from '@/features/game-engine';
 import { KidsPage } from '@/views/kids-page';
@@ -9,6 +11,7 @@ import { DAILY_SEED_PATTERN } from '@/shared/config';
 type TPageProps = {
     searchParams: Promise<{
         seed?: string | string[];
+        preview?: string | string[];
         challenge?: string | string[];
         look?: string | string[];
         mode?: string | string[];
@@ -16,6 +19,11 @@ type TPageProps = {
         world?: string | string[];
     }>;
 };
+
+export async function generateMetadata({ searchParams }: TPageProps): Promise<Metadata> {
+    const { mode, seed, preview } = await searchParams;
+    return pageMetadata(gamePage(mode, seed), preview);
+}
 
 export async function generateViewport({ searchParams }: TPageProps): Promise<Viewport> {
     return (await searchParams).mode === 'kids'

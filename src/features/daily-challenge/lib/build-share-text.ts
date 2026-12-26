@@ -5,8 +5,8 @@ import { getI18n, type TDictionary } from '@/shared/lib/i18n';
 const TEXT = {
     title: { ru: '{name} — Бой дня', en: '{name} — daily battle' },
     invitation: {
-        ru: 'Мой результат в «Бое дня» {name} — {points} {unit}! Повтори с тем же ветром и террейном:',
-        en: 'I scored {points} {unit} in the {name} daily battle! Try the same wind and terrain.',
+        ru: 'В «Бое дня» {name} у меня {points} {unit}! Та же карта, тот же ветер. Побьёшь?',
+        en: 'I scored {points} {unit} in the {name} daily battle. Same hills, same wind. Your shot!',
     },
 } satisfies TDictionary;
 
@@ -29,10 +29,10 @@ export function buildDailyShareText({
     points,
     seed,
     origin,
-    locale = 'ru',
+    locale,
     wow,
 }: TBuildDailyShareTextInput): TDailySharePayload {
-    const { t, plural } = getI18n(locale);
+    const { t, plural } = getI18n(locale ?? 'ru');
     const unit = plural(points, {
         ru: { one: 'очко', few: 'очка', many: 'очков' },
         en: { one: 'point', other: 'points' },
@@ -40,6 +40,6 @@ export function buildDailyShareText({
     return {
         title: t(TEXT.title, { name: APP_NAME }),
         text: t(TEXT.invitation, { name: APP_NAME, points, unit }),
-        url: `${origin}/game?seed=${seed}${wow === undefined ? '' : wow ? '&look=wow' : '&look=classic'}`,
+        url: `${origin}/game?seed=${seed}${wow === undefined ? '' : wow ? '&look=wow' : '&look=classic'}${locale ? '&preview=' + locale : ''}`,
     };
 }

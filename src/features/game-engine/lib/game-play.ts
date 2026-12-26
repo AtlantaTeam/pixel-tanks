@@ -1485,6 +1485,7 @@ export class GamePlay {
     private presentScene(now: number) {
         const { ctx, scene, ground, leftTank, rightTank } = this;
         if (!scene || !ctx || !ground || !leftTank || !rightTank) return;
+        scene.locale = this.callbacks.getLocale?.() ?? 'ru';
         const dpr = getDevicePixelRatio();
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, this.camera.offsetX * dpr, this.camera.offsetY * dpr);
@@ -1522,7 +1523,14 @@ export class GamePlay {
             const target = this.simulation.targetTank;
             if (this.simulation.pilot !== undefined)
                 scene.marker(ctx, active, this.simulation.pilot);
-            scene.sight.drawCorrection(ctx, scene.view, active, target, this.simulation.pilot);
+            scene.sight.drawCorrection(
+                ctx,
+                scene.view,
+                active,
+                target,
+                scene.locale,
+                this.simulation.pilot,
+            );
             scene.sight.draw(
                 ctx,
                 active,
@@ -1773,14 +1781,13 @@ export class GamePlay {
         // Свой промах/самострел бот не комментирует — resolve вернёт null.
         if (!category) return;
         const locale = this.callbacks.getLocale?.() ?? 'ru';
-        const reply =
-            this.versus?.mode === 'team' && result
-                ? {
-                      category,
-                      text: teamGrumble(result.shot, this.simulation?.pilot, result.dealt)[locale],
-                  }
-                : pickBotReply(category, this.random, locale);
+        if (this.versus?.mode === 'team' && result) {
+            const message = teamGrumble(result.shot, this.simulation?.pilot, result.dealt);
+            this.transmit({ category, text: message[locale], message });
+            return;
+        }
         // Сначала обычная выборка. Воспоминание не сдвигает случайные числа боя.
+        const reply = pickBotReply(category, this.random, locale);
         const answer =
             result?.dealt && !shooterIsBot
                 ? this.callbacks.rival?.answer(result.weapon, locale)
@@ -1943,12 +1950,7 @@ export class GamePlay {
                         ...(mode ? { mode, winner } : {}),
                     });
                 }
-                this.scene.sight.remember(
-                    result,
-                    this.leftTank.scale,
-                    this.callbacks.getLocale?.() ?? 'ru',
-                    this.simulation?.pilot,
-                );
+                this.scene.sight.remember(result, this.leftTank.scale, this.simulation?.pilot);
             }
             this.callbacks.onResult?.({ ...result, hp: { ...result.hp } });
             this.playEffect(result.dealt || result.self ? 'hit' : 'miss');

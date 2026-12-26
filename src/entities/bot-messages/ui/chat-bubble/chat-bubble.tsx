@@ -9,6 +9,7 @@ import { Icon } from '@/shared/ui';
 import { EBotReplyCategory, type TBotReply } from '../../t-bot-reply';
 import styles from './chat-bubble.module.css';
 
+const CALL_SIGN = { ru: 'Терминатор', en: BOT_NAME };
 const DEFAULT_DURATION_MS = 3000;
 /** Печать реплики (handoff «Чат-бабл бота»): ~35 мс/символ. */
 const TYPING_MS_PER_CHAR = 35;
@@ -81,11 +82,19 @@ function useTypedText(text: string, durationMs: number): string {
     return reducedMotion ? text : text.slice(0, state.visibleChars);
 }
 
-function BubbleText({ text, durationMs }: { text: string; durationMs: number }) {
+function BubbleText({
+    text,
+    translation,
+    durationMs,
+}: {
+    text: string;
+    translation?: string;
+    durationMs: number;
+}) {
     const typed = useTypedText(text, durationMs);
     return (
         <p className="font-ui text-[10px] leading-[1.35] text-text sm:text-[12px] sm:leading-[1.45]">
-            {typed}
+            {translation ?? typed}
         </p>
     );
 }
@@ -127,7 +136,7 @@ function Transmission({
             )}
             <div>
                 <Icon name="skull" size={14} />
-                <span>{t({ ru: 'Терминатор', en: BOT_NAME })}</span>
+                <span>{t(CALL_SIGN)}</span>
             </div>
             <p key={text}>
                 {line(text.slice(0, cut), 0)}
@@ -151,6 +160,13 @@ export function ChatBubble({
     dimmed = false,
     className,
 }: TChatBubbleProps) {
+    const { t } = useI18n();
+    const text = reply.message ? t(reply.message) : reply.text;
+    // При возврате на исходный язык уже прочитанная фраза не печатается с начала.
+    const [translatedReply, setTranslatedReply] = useState<TBotReply>();
+    const translated = text !== reply.text || translatedReply === reply;
+    if (translated && translatedReply !== reply) setTranslatedReply(reply);
+    if (!translated && translatedReply) setTranslatedReply(undefined);
     const radio = className?.split(' ').includes('battle-reply');
     const color = CATEGORY_COLOR[reply.category];
 
@@ -197,16 +213,24 @@ export function ChatBubble({
             }
         >
             {radio ? (
-                <Transmission text={reply.text} durationMs={durationMs} portrait={portrait} />
+                <Transmission
+                    text={text}
+                    durationMs={translated ? 0 : durationMs}
+                    portrait={portrait}
+                />
             ) : (
                 <>
                     <div className="mb-1 flex items-center justify-center gap-1.5 text-enemy">
                         <Icon name="skull" size={14} />
                         <span className="font-ui text-[10px] font-bold tracking-[0.12em] uppercase">
-                            {BOT_NAME}
+                            {t(CALL_SIGN)}
                         </span>
                     </div>
-                    <BubbleText text={reply.text} durationMs={durationMs} />
+                    <BubbleText
+                        text={reply.text}
+                        translation={translated ? text : undefined}
+                        durationMs={durationMs}
+                    />
                     {/* Хвост — треугольник, центрирован по низу бабла: указывает на танк,
                 над которым бабл заякорен (см. докблок компонента). */}
                     <span

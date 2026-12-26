@@ -33,6 +33,8 @@ describe('ShareReplayButton', () => {
         await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
         const payload = share.mock.calls[0][0];
         expect(payload.url).toContain('/replay/');
+        expect(new URL(payload.url).searchParams.get('preview')).toBe('ru');
+        expect(new URL(payload.url).searchParams.has('lang')).toBe(false);
     });
 
     it('показывает подтверждение при откате на копирование в буфер', async () => {

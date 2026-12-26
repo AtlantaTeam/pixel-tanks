@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect } from 'react';
+import { APP_NAME } from '@/shared/config';
 import { PilotTank } from '@/features/game-engine';
 import { TankEmblem } from '@/entities/tank-skins';
-import { ArmorButton, armorButtonClass, ArmorLoader, Icon } from '@/shared/ui';
-import { useI18n } from '@/shared/lib/i18n';
+import { ArmorButton, armorButtonClass, ArmorLoader, Icon, LanguageSwitch } from '@/shared/ui';
+import { useI18n, type TMessage } from '@/shared/lib/i18n';
 import { BattleBackdrop } from './battle-backdrop';
 import { STATUS as TEXT } from './status.messages';
 import styles from './battle-status.module.css';
@@ -12,7 +14,7 @@ import styles from './battle-status.module.css';
 type TStatusProps =
     | { kind: 'missing' }
     | { kind: 'error'; retry: () => void }
-    | { kind: 'replay'; title: string; description: string; start: string };
+    | { kind: 'replay'; title: TMessage; description: TMessage; start: TMessage };
 
 function Reel() {
     return (
@@ -64,9 +66,14 @@ export function BattleStatus(props: TStatusProps) {
     const { t } = useI18n();
     const film = props.kind === 'replay';
     const broken = props.kind === 'error';
+    const title = t(film ? props.title : broken ? TEXT.repair : TEXT.lost);
+    useEffect(() => {
+        document.title = APP_NAME + ' — ' + title;
+    }, [title]);
     return (
         <main className={'battle-theme battle-fault ' + styles.page} data-sky="night">
             <BattleBackdrop />
+            <LanguageSwitch floating />
             <section className={styles.notice}>
                 <div className={styles.mishap}>
                     {film ? (
@@ -87,11 +94,9 @@ export function BattleStatus(props: TStatusProps) {
                 </div>
                 <div className={'armor-plate ' + styles.card}>
                     <i className="armor-studs" aria-hidden />
-                    <h1 className="armor-title">
-                        {film ? props.title : t(broken ? TEXT.repair : TEXT.lost)}
-                    </h1>
+                    <h1 className="armor-title">{title}</h1>
                     <p role={broken || film ? 'alert' : undefined}>
-                        {film ? props.description : t(broken ? TEXT.broken : TEXT.lostHint)}
+                        {t(film ? props.description : broken ? TEXT.broken : TEXT.lostHint)}
                     </p>
                     <div className={styles.buttons}>
                         {broken ? (
@@ -101,7 +106,7 @@ export function BattleStatus(props: TStatusProps) {
                         ) : (
                             <Link className={armorButtonClass('primary')} href="/game">
                                 <Icon name="play" size={20} />
-                                {film ? props.start : t(TEXT.battle)}
+                                {t(film ? props.start : TEXT.battle)}
                             </Link>
                         )}
                         <Link href="/" className={armorButtonClass()}>

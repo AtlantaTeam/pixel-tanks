@@ -12,6 +12,8 @@ export const TEXT = {
     },
     play: { ru: 'Играть', en: 'Play' },
     together: { ru: 'Вдвоём', en: 'Two players' },
+    against: { ru: '×', en: 'VS' },
+    caption: { ru: 'угол · сила · ветер · БАХ!', en: 'angle · power · wind · BOOM' },
     playLocal: { ru: 'На одном телефоне', en: 'On one device' },
     inviteLink: { ru: 'Позвать по ссылке', en: 'Invite by link' },
     opening: { ru: 'Создаём бой…', en: 'Setting up…' },
@@ -23,7 +25,6 @@ export const TEXT = {
         ru: 'Слишком много приглашений. Подожди немного.',
         en: 'Too many invitations. Try again soon.',
     },
-    oneScreen: { ru: 'Один экран на двоих', en: 'One screen, two players' },
     team: { ru: 'Вместе против Терминатора', en: 'Team up against Terminator' },
     duel: { ru: 'Друг против друга', en: 'Head to head' },
     togetherTeam: {
@@ -37,7 +38,7 @@ export const TEXT = {
     assist: { ru: 'Помочь прицелу', en: 'Aim assist' },
     assisted: {
         ru: 'Видно весь полёт. Прицел слегка поправит выстрел.',
-        en: 'See the full path and get a little help with your shot.',
+        en: 'See the full arc. We’ll fine-tune your aim.',
     },
     togetherPlay: { ru: 'В бой!', en: 'Let’s go!' },
     target: { ru: 'Выстрелить по логотипу и играть', en: 'Shoot the logo and play' },

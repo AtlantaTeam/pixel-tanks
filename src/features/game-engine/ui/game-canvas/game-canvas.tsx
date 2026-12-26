@@ -1,13 +1,6 @@
 'use client';
 
-import {
-    forwardRef,
-    useEffect,
-    useEffectEvent,
-    useImperativeHandle,
-    useRef,
-    useState,
-} from 'react';
+import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 import { SkyBackground } from '../sky-background';
 import { PrecipitationLayer } from '../precipitation-layer';
 import { WindDustLayer } from '../wind-dust-layer';
@@ -119,6 +112,7 @@ const GESTURE_ZONE_INSET =
     'top-[242px] right-[10px] bottom-[196px] left-[10px] md:top-[128px] md:bottom-[168px] lg:bottom-[124px] xl:top-[98px]';
 
 type TGameCanvasProps = {
+    ref?: Ref<TGameCanvasHandle>;
     network?: TRoomPort;
     world?: TWorld;
     versus?: TVersus;
@@ -144,25 +138,25 @@ export type TGameCanvasHandle = {
     moveRight: () => void;
 };
 
-export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(function GameCanvas(
-    {
-        seed,
-        network,
-        world,
-        versus,
-        field,
-        wow,
-        onBattleEvent,
-        onPauseChange,
-        onResult,
-        onBestShot,
-        onRisk,
-        botLevel,
-        onRematch,
-        paused = false,
-    }: TGameCanvasProps,
+// Передаём ref как обычный проп React 19. В обёртке forwardRef колбэки
+// useEffectEvent здесь читали язык первого кадра до конца боя.
+export function GameCanvas({
     ref,
-) {
+    seed,
+    network,
+    world,
+    versus,
+    field,
+    wow,
+    onBattleEvent,
+    onPauseChange,
+    onResult,
+    onBestShot,
+    onRisk,
+    botLevel,
+    onRematch,
+    paused = false,
+}: TGameCanvasProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const zoneRef = useRef<HTMLDivElement>(null);
     const gameRef = useRef<GamePlay | null>(null);
@@ -845,4 +839,4 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             )}
         </div>
     );
-});
+}

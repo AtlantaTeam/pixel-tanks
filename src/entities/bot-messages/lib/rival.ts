@@ -73,11 +73,15 @@ export class Rival {
         const last = this.previous;
         if (!last) return;
         const { battles, best, losses, outcome } = last;
-        const line = (message: TMessage, category = EMood.Sarcasm): TBotReply => ({
-            text: getI18n(locale).t(message, { damage: best?.damage ?? 0 }),
-            category,
-            opening: true,
-        });
+        const line = (template: TMessage, category = EMood.Sarcasm): TBotReply => {
+            // Голос сохраняет исходный текст, рация может сменить язык до конца фразы.
+            const values = { damage: best?.damage ?? 0 };
+            const message = {
+                ru: getI18n('ru').t(template, values),
+                en: getI18n('en').t(template, values),
+            };
+            return { text: message[locale], message, category, opening: true };
+        };
         if (losses === 3) return line(this.level === this.preferred ? RIVAL.wind : RIVAL.loose);
         if (outcome === 'draw') return line(battles % 2 ? RIVAL.draw : RIVAL.drawAgain);
         const won = outcome === 'victory';
@@ -105,12 +109,16 @@ export class Rival {
         this.answered = true;
         const { battles, best } = last;
         const same = best?.weapon === weapon;
+        const line = (message: TMessage, category: EMood): TBotReply => ({
+            text: message[locale],
+            message,
+            category,
+        });
         if (battles >= 6) {
             const message = same ? RIVAL.repeat : battles % 2 ? RIVAL.teach : RIVAL.good;
-            return { text: message[locale], category: EMood.Happy };
+            return line(message, EMood.Happy);
         }
-        if (same || battles >= 3)
-            return { text: (same ? RIVAL.weld : RIVAL.mad)[locale], category: EMood.Angry };
-        return { text: RIVAL.lucky[locale], category: EMood.Sarcasm };
+        if (same || battles >= 3) return line(same ? RIVAL.weld : RIVAL.mad, EMood.Angry);
+        return line(RIVAL.lucky, EMood.Sarcasm);
     }
 }

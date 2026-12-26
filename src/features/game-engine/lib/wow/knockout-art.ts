@@ -1,5 +1,3 @@
-import { resolveLocale } from '@/shared/lib/i18n';
-import { getPlayerSettings } from '@/shared/lib/player-settings';
 import type { Tank } from '../tank';
 import { FIELD } from './field.messages';
 import { halo, stamp, surface } from './pixel-art';
@@ -82,14 +80,14 @@ export class KnockoutArt {
     private readonly star = star();
     private readonly light = halo('#ffb324');
     private readonly flags = { ru: banner('ru'), en: banner('en') };
-    locale: TLocale = 'ru';
 
-    begin() {
-        // Язык могли сменить в паузе уже после создания сцены.
-        this.locale = resolveLocale(getPlayerSettings().locale, navigator.languages);
-    }
-
-    draw(ctx: CanvasRenderingContext2D, tank: Readonly<Tank>, enemy: boolean, actor: TankMotion) {
+    draw(
+        ctx: CanvasRenderingContext2D,
+        tank: Readonly<Tank>,
+        enemy: boolean,
+        actor: TankMotion,
+        locale: TLocale,
+    ) {
         const age = actor.finale;
         if (age < 680) return;
         const w = hullWidth(tank.tankWidth);
@@ -145,7 +143,7 @@ export class KnockoutArt {
                 ctx.fillStyle = '#e3ece1';
                 ctx.fillRect(0, -h, 1, h);
                 ctx.imageSmoothingEnabled = true;
-                ctx.drawImage(this.flags[this.locale], 0, -h, width, width * 0.37);
+                ctx.drawImage(this.flags[locale], 0, -h, width, width * 0.37);
             }
         }
         ctx.restore();

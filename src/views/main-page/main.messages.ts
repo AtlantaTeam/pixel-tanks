@@ -3,7 +3,7 @@ import type { TDictionary } from '@/shared/lib/i18n';
 export const MAIN_TEXT = {
     live: { ru: 'Новая главная', en: 'New home' },
     mouse: {
-        ru: 'Мышь задаёт угол, колесо меняет силу, клик выпускает снаряд. Стрелки уточняют угол и силу. Ctrl со стрелками меняет оружие или двигает танк. Enter или Space — огонь.',
+        ru: 'Мышь задаёт угол, колесо меняет силу, клик выпускает снаряд. Стрелки уточняют угол и силу. Ctrl со стрелками меняет оружие или двигает танк. Enter или пробел — огонь.',
         en: 'Aim with the mouse, scroll to set power and click to fire. Fine-tune with the arrow keys. Hold Ctrl and press an arrow to switch weapons or move. Press Enter or Space to fire.',
     },
     touch: {

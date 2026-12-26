@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { patchPlayerSettings } from '@/shared/lib/player-settings';
 import { vi } from 'vitest';
 import type { TReplay, TReplayV6 } from '@/entities/replays';
 import { WEAPON_KIND_ORDER } from '@/shared/model';
@@ -82,6 +83,26 @@ describe('ReplayCanvas (воспроизведение реплея)', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('смена языка на паузе не перезапускает запись и не повторяет ход', () => {
+        const view = render(<ReplayCanvas replay={REPLAY} />);
+        const game = captured.current!;
+        const callbacks = game.callbacks as TGamePlayCallbacks;
+        act(() => vi.advanceTimersByTime(REPLAY_MOVE_DELAY_MS + 300));
+        view.rerender(<ReplayCanvas replay={REPLAY} paused />);
+        try {
+            act(() => patchPlayerSettings({ locale: 'en' }));
+            act(() => vi.advanceTimersByTime(2000));
+            expect(captured.current).toBe(game);
+            expect(callbacks.getLocale?.()).toBe('en');
+            expect(game.isPaused).toBe(true);
+            expect(game.onFire).toHaveBeenCalledOnce();
+            expect(game.destroy).not.toHaveBeenCalled();
+        } finally {
+            view.unmount();
+            patchPlayerSettings({ locale: 'auto' });
+        }
     });
 
     it('проигрывает записанный ход через движок без ввода игрока', () => {

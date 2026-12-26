@@ -120,7 +120,7 @@ function HpCaption({ clamped, max }: { clamped: number; max: number }) {
 }
 
 const HP_TEXT = {
-    ru: '{label}: HP {value} из {max}',
+    ru: '{label}, броня {value} из {max}',
     en: '{label}: HP {value} of {max}',
 } satisfies TMessage;
 

@@ -73,7 +73,7 @@ export function PassTurn({ pilot, versus, onContinue, onHighFive }: TProps) {
                 if (e.code === 'KeyA' || e.code === 'KeyL') {
                     e.preventDefault();
                     if (!e.repeat) change(e.code, e.code === 'KeyL');
-                } else if (e.repeat || e.key === 'Tab') e.preventDefault();
+                } else if (e.repeat) e.preventDefault();
             }}
             onKeyUp={(e) => {
                 if (e.code === 'KeyA' || e.code === 'KeyL') change(e.code);

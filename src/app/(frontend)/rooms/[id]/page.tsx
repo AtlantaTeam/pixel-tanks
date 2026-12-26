@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
     const locale = await getRequestLocale();
     const { t } = getI18n(locale);
     const meta: Metadata = { robots: { index: false, follow: false }, referrer: 'no-referrer' };
-    if (!invitation) return { ...meta, title: t(TEXT.expired) };
+    if (!invitation) return { ...meta, title: APP_NAME + ' — ' + t(TEXT.expired) };
     const { mode, world } = invitation;
     const host = (await headers()).get('host');
     const site =
@@ -33,6 +33,7 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
             description,
             url: site + '/rooms/' + id,
             siteName: APP_NAME,
+            locale: locale === 'ru' ? 'ru_RU' : 'en_US',
             images: [{ url: image, alt: t(TEXT[mode]) }],
         },
         twitter: { card: 'summary_large_image', title, description, images: [image] },

@@ -5,18 +5,18 @@ import { EBotReplyCategory, type TBotReply } from './t-bot-reply';
 // У обоих языков одни и те же категории, порядок и число вариантов для данного сида.
 const LINES = [
     {
-        ru: 'Хаха, ты решил самоуничтожиться от страха?',
+        ru: 'Так я же во-о-он там!',
         en: 'Hey, taking you out is my job!',
         category: EBotReplyCategory.Sarcasm,
     },
     {
-        ru: 'Это что, харакири? :D',
+        ru: 'Зачем ты за меня стреляешь?',
         en: 'Wrong tank, champ!',
         category: EBotReplyCategory.Sarcasm,
     },
     {
-        ru: 'Hasta la vista, baby',
-        en: 'That one had your name on it.',
+        ru: 'Вам посылка. Распишитесь гусеницей!',
+        en: 'Special delivery! Sign with a tread.',
         category: EBotReplyCategory.Happy,
     },
     {
@@ -25,12 +25,12 @@ const LINES = [
         category: EBotReplyCategory.Happy,
     },
     {
-        ru: 'Как тебе такое?',
-        en: 'How do you like that?',
+        ru: 'Тук-тук! Броня дома?',
+        en: 'Knock knock. Anybody in that tin can?',
         category: EBotReplyCategory.Happy,
     },
     {
-        ru: 'Как я хорош! :)',
+        ru: 'Запиши, а то сам не повторю!',
         en: 'Autographs after the match!',
         category: EBotReplyCategory.Happy,
     },
@@ -60,34 +60,34 @@ const LINES = [
         category: EBotReplyCategory.Angry,
     },
     {
-        ru: 'Не честно!',
+        ru: 'Эй, я ещё не досчитал до трёх!',
         en: 'I demand a replay!',
         category: EBotReplyCategory.Angry,
     },
     {
-        ru: 'Ах, вот ты как?',
+        ru: 'А по горе нельзя было?',
         en: 'Oh, now it’s personal.',
         category: EBotReplyCategory.Angry,
     },
     {
-        ru: 'Меня подбили!',
+        ru: 'Моя любимая гайка!',
         en: 'My favorite bolt!',
         category: EBotReplyCategory.Angry,
     },
     {
-        ru: 'Не так сильно!',
+        ru: 'Я ж только покрасился!',
         en: 'I just waxed that!',
         category: EBotReplyCategory.Angry,
     },
     {
-        ru: 'Да как так то?',
+        ru: 'Кто подкрутил ветер?!',
         en: 'Who moved the wind?',
         category: EBotReplyCategory.Angry,
     },
 ] satisfies (TMessage & Pick<TBotReply, 'category'>)[];
 
 const repliesFor = (locale: TLocale): TBotReply[] =>
-    LINES.map((line) => ({ text: line[locale], category: line.category }));
+    LINES.map((line) => ({ text: line[locale], category: line.category, message: line }));
 
 export const BOT_REPLIES = repliesFor('ru');
 export const BOT_REPLIES_BY_LOCALE = { ru: BOT_REPLIES, en: repliesFor('en') };

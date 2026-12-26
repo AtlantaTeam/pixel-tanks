@@ -54,8 +54,8 @@ export const ROOM_TEXT = {
     },
     retry: { ru: 'Возвращаем связь…', en: 'Reconnecting…' },
     cookies: {
-        ru: 'Для места в танке нужны cookie. Открой ссылку в браузере с включёнными cookie.',
-        en: 'Your seat needs cookies. Open this link in a browser with cookies enabled.',
+        ru: 'Чтобы занять место в танке, разреши браузеру сохранять файлы куки и открой ссылку снова.',
+        en: 'Enable cookies in your browser and open the link again to take your seat.',
     },
     busy: { ru: 'Много сигналов. Пробуем ещё…', en: 'Busy airwaves. Trying again…' },
     rejected: { ru: 'Ход не принят', en: 'Move not accepted' },

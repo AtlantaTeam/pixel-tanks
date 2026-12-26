@@ -15,7 +15,7 @@ import { RESULT_TEXT as TEXT } from './result.messages';
 import { ShareReplayButton } from '@/features/replays';
 import { encodeReplayV6 } from '@/entities/replays';
 import { ThemeScope, type TOutcome } from '@/shared/lib/theme';
-import { Button, Dialog, buttonClasses } from '@/shared/ui';
+import { Button, Dialog, LanguageSwitch, buttonClasses } from '@/shared/ui';
 
 type TGameOverDialogProps = {
     seed?: string;
@@ -117,6 +117,9 @@ export function GameOverDialog({
                 className="max-w-[340px] text-center"
                 aria-labelledby={titleId}
             >
+                {showBattleBound && (
+                    <LanguageSwitch variant="classic" className="float-right ml-2" />
+                )}
                 {/* Fluid-размер вместо фиксированного text-h1 (40px): длинное русское
                     слово «ПОРАЖЕНИЕ» одним неразрывным токеном при 40px шире контейнера
                     диалога на узком телефоне (390px) — переноситься ему негде, и он даёт
@@ -125,7 +128,7 @@ export function GameOverDialog({
                     десктопе (mobile-first, как fluid --text-display). */}
                 <h2
                     id={titleId}
-                    className="font-display text-[clamp(1.75rem,7vw,2.5rem)] leading-[1.05] text-[var(--accent)] uppercase [text-shadow:var(--glow-text)]"
+                    className="font-display min-h-11 content-center text-[clamp(1.25rem,6.6vw,1.9rem)] leading-[1.05] text-[var(--accent)] uppercase [text-shadow:var(--glow-text)]"
                 >
                     {winnerText}
                 </h2>

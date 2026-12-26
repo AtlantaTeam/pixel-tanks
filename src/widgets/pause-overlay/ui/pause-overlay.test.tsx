@@ -40,7 +40,7 @@ describe('PauseOverlay', () => {
         expect(screen.getByRole('switch', { name: 'Общий звук' })).toBeInTheDocument();
         expect(screen.getByRole('switch', { name: /^Музыка/ })).toBeInTheDocument();
         expect(screen.getByRole('switch', { name: /^Эффекты/ })).toBeInTheDocument();
-        expect(screen.getByRole('switch', { name: /^Спокойный HUD/ })).toBeInTheDocument();
+        expect(screen.getByRole('switch', { name: /^Спокойная подсветка/ })).toBeInTheDocument();
         expect(screen.getByRole('radiogroup', { name: 'Язык' })).toBeInTheDocument();
         expect(screen.getByRole('radiogroup', { name: 'Сложность' })).toBeInTheDocument();
     });
@@ -144,7 +144,7 @@ describe('PauseOverlay', () => {
 
         expect(container.querySelector('[data-intensity="calm"]')).toBeNull();
 
-        await user.click(screen.getByRole('switch', { name: /^Спокойный HUD/ }));
+        await user.click(screen.getByRole('switch', { name: /^Спокойная подсветка/ }));
 
         expect(container.querySelector('[data-intensity="calm"]')).not.toBeNull();
     });
@@ -153,7 +153,7 @@ describe('PauseOverlay', () => {
         const user = userEvent.setup();
         const { container } = renderOverlay();
 
-        const calmSwitch = screen.getByRole('switch', { name: /^Спокойный HUD/ });
+        const calmSwitch = screen.getByRole('switch', { name: /^Спокойная подсветка/ });
         await user.click(calmSwitch);
         expect(container.querySelector('[data-intensity="calm"]')).not.toBeNull();
 

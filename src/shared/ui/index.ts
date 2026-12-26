@@ -4,6 +4,7 @@ export { ShareButton } from './share-button/share-button';
 export { Panel } from './panel';
 export { Select } from './select';
 export { SegmentedControl } from './segmented-control';
+export { LanguageSwitch } from './language-switch';
 export type { TSegmentedControlOption } from './segmented-control';
 export { TextInput } from './text-input';
 export { Toggle } from './toggle';

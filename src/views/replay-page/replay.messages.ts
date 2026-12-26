@@ -5,6 +5,7 @@ export const REPLAY_TEXT = {
     shot: { ru: 'Выстрел', en: 'Shot' },
     power: { ru: 'Сила', en: 'Power' },
     angle: { ru: 'Угол', en: 'Angle' },
+    against: { ru: '×', en: 'VS' },
     field: { ru: 'Карта', en: 'Map' },
     ready: { ru: 'На позиции', en: 'Ready' },
     result: { ru: 'Результат', en: 'Result' },
@@ -15,8 +16,8 @@ export const REPLAY_TEXT = {
     restart: { ru: 'Смотреть снова', en: 'Replay again' },
     missing: { ru: 'Реплей не найден', en: 'Replay not found' },
     invalid: {
-        ru: 'Ссылка повреждена или записана несовместимой версией игры — воспроизвести этот бой не получилось.',
-        en: 'We couldn’t play this battle. The link is damaged or uses an unsupported version.',
+        ru: 'Ссылка обрезана или бой записан в другой версии игры. Попроси новую ссылку.',
+        en: 'This link is incomplete or from an unsupported version. Ask for a fresh one.',
     },
     start: { ru: 'Сыграть самому', en: 'Play a battle' },
     over: { ru: 'Бой завершён', en: 'Battle over' },

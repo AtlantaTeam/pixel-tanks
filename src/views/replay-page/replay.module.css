@@ -485,11 +485,15 @@
 }
 @media (min-width: 1000px) and (min-height: 541px) {
     .tools > a {
-        flex: 0 0 auto;
+        /* Обе подписи помещаются, соседняя кнопка языка не уезжает из-под пальца. */
+        flex: 0 0 132px;
         padding-inline: 16px;
     }
     .music aside {
         max-width: none;
         padding-inline: 9px;
     }
+}
+.tools > button.language {
+    height: 100%;
 }

@@ -35,6 +35,7 @@ import {
     ArmorSwitch,
     Button as ClassicButton,
     Icon,
+    LanguageSwitch,
     Toggle as ClassicToggle,
 } from '@/shared/ui';
 import { Meter, TrackArt, SoundBooth } from './track-art';
@@ -131,7 +132,7 @@ function RecordRow({ id, choice, steel }: { id: TTrack; choice: TMusicChoice; st
                 <h3 className="text-sm font-bold text-text">
                     {title}
                     <span className="ml-2 inline-block text-[10px] font-normal text-primary">
-                        {track.bpm} BPM
+                        {track.bpm} {t(TEXT.tempo)}
                     </span>
                 </h3>
                 <p className="font-sans mt-1 text-xs text-text-muted">{t(MOODS[id])}</p>
@@ -260,13 +261,13 @@ export function MusicScreen({ close, classic = false }: { close?: () => void; cl
         <header
             className={clsx(
                 'sticky top-0 z-10 flex items-center justify-between gap-2 border-b-2 border-border bg-surface px-3 py-3 sm:px-6',
-                scene.classic && 'max-[410px]:flex-wrap max-[410px]:py-2',
+                !steel && 'max-[410px]:flex-wrap max-[410px]:py-2',
             )}
         >
             <div
                 className={clsx(
                     'min-w-0',
-                    scene.classic &&
+                    !steel &&
                         'max-[410px]:flex max-[410px]:w-full max-[410px]:items-baseline max-[410px]:justify-between max-[410px]:gap-3',
                 )}
             >
@@ -274,7 +275,7 @@ export function MusicScreen({ close, classic = false }: { close?: () => void; cl
                     <Meter active={!isMuted && !paused && settings.musicOn && !record.label} />
                 )}
                 <h2 className="font-display text-xl uppercase text-primary max-[359px]:text-base">
-                    {t(TEXT.heading)}
+                    {t(TEXT.playerTitle)}
                 </h2>
                 <p className="truncate text-[11px] text-text-muted" aria-live="polite">
                     {record.label ?? record.author} · {record.title}
@@ -283,11 +284,11 @@ export function MusicScreen({ close, classic = false }: { close?: () => void; cl
             <div
                 className={clsx(
                     'flex items-center',
-                    scene.classic &&
+                    !steel &&
                         'max-[410px]:w-full max-[410px]:justify-between max-[410px]:[&_input]:w-1/3',
                 )}
             >
-                {scene.classic && (
+                {!steel && (
                     <Button
                         size="icon"
                         variant="ghost"
@@ -298,6 +299,7 @@ export function MusicScreen({ close, classic = false }: { close?: () => void; cl
                         <Icon name="arrow-r" size={16} />
                     </Button>
                 )}
+                <LanguageSwitch variant={steel ? 'steel' : 'classic'} />
                 <Volume steel={steel} />
                 {close ? (
                     <Button
@@ -358,12 +360,12 @@ export function MusicScreen({ close, classic = false }: { close?: () => void; cl
                     <section
                         className={clsx(
                             'border-2 border-border bg-surface p-4 sm:order-none',
-                            !scene.classic && 'order-first',
+                            steel && 'order-first',
                         )}
                     >
                         <h3 className="text-sm font-bold">{t(TEXT.auto)}</h3>
                         <p className="font-sans my-2 text-xs leading-relaxed text-text-muted">
-                            {t(scene.classic ? TEXT.classic : TEXT.about)}
+                            {t(!steel ? TEXT.classic : TEXT.about)}
                         </p>
                         <div className="flex gap-2 sm:flex-col">
                             <Button
@@ -443,7 +445,7 @@ export function MusicScreen({ close, classic = false }: { close?: () => void; cl
                     ? clsx('battle-theme armor-dialog', styles.overlay)
                     : clsx(
                           'font-ui m-auto max-w-3xl overflow-y-auto overscroll-contain border-2 border-border-strong bg-bg text-text backdrop:bg-bg/85 sm:max-h-[92dvh]',
-                          scene.classic
+                          !steel
                               ? 'max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] shadow-drop'
                               : 'max-h-dvh w-full',
                       )

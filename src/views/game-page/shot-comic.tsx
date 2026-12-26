@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArmorButton, ArmorDialog, Icon } from '@/shared/ui';
+import { ArmorButton, ArmorDialog, Icon, LanguageSwitch } from '@/shared/ui';
 import styles from './shot-comic.module.css';
 import { APP_NAME } from '@/shared/config';
 import { activateOnTouch } from '@/shared/lib/interaction';
@@ -178,6 +178,7 @@ export function ShotComic({
                 onDismiss={() => setOpened(false)}
                 title={t(highFive ? TEXT.five : TEXT.best)}
                 closeLabel={t(TEXT.closeComic)}
+                tools={<LanguageSwitch />}
                 className={styles.reader}
             >
                 <div className={styles.sheet}>

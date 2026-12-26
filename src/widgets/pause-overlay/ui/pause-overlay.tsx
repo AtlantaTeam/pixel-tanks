@@ -12,6 +12,7 @@ import {
     buttonClasses,
     Dialog,
     Icon,
+    LanguageSwitch,
     SegmentedControl,
     Toggle,
     type TSegmentedControlOption,
@@ -101,6 +102,7 @@ export function PauseOverlay({
                     >
                         {t(TEXT.title)}
                     </h2>
+                    {settings && <LanguageSwitch variant="classic" className="ml-auto mr-2" />}
                     <button
                         type="button"
                         aria-label={t(TEXT.close)}

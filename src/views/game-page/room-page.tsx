@@ -7,7 +7,8 @@ import { encodeReplayV6 } from '@/entities/replays';
 import { duelMusic, PILOTS, PilotTank, PixelHeart, useGameStore } from '@/features/game-engine';
 import { battleMusic } from '@/shared/lib/audio';
 import { useI18n } from '@/shared/lib/i18n';
-import { Icon } from '@/shared/ui';
+import { Icon, LanguageSwitch } from '@/shared/ui';
+import { APP_NAME } from '@/shared/config';
 import type { TBattleEvent } from '@/shared/model';
 import { BattlePage } from './battle-page';
 import { RoomSession, type TConnection } from './room-session';
@@ -159,6 +160,13 @@ export function RoomPage({ id }: { id: string }) {
         return session.start();
     }, [session, id]);
     const terminal = problem === 'expired' || problem === 'cookies' || problem === 'invalid';
+    const title =
+        room && !terminal
+            ? t(TEXT.invitation, { world: t(TEXT[room.game.setup.world]), name: APP_NAME })
+            : APP_NAME + ' — ' + t(problem ? TEXT[problem] : TEXT.connecting);
+    useEffect(() => {
+        document.title = title;
+    }, [title]);
     if (room?.joined && !terminal)
         return (
             <LinkedBattle
@@ -174,6 +182,7 @@ export function RoomPage({ id }: { id: string }) {
             data-sky="night"
             data-room="lobby"
         >
+            <LanguageSwitch floating />
             {room && !terminal ? (
                 <>
                     <Invitation id={id} room={room} />

@@ -23,6 +23,7 @@ import {
 } from '@/shared/model';
 import type { TReplayInsets } from '@/entities/replays';
 import { themeAttrs } from '@/shared/lib/theme';
+import { LanguageSwitch } from '@/shared/ui';
 import {
     AmmoEmptyToast,
     GameControls,
@@ -126,6 +127,15 @@ export function GamePage({
     };
     if (wow) return <BattlePage key={battle.id} game={canvas} />;
 
+    // На телефоне пульт вверху, на планшете и компьютере внизу.
+    // Язык занимает часть его ширины, оставляя место именам и счёту.
+    const tools = (
+        <div className="flex min-w-[92px] max-w-xs flex-1 items-center gap-1">
+            <MusicPlayer compact />
+            <LanguageSwitch variant="classic" />
+        </div>
+    );
+
     return (
         <main
             className="safe-area-inset relative h-dvh overflow-hidden"
@@ -139,14 +149,14 @@ export function GamePage({
             <div key={battle.id} className="contents" inert={isPaused}>
                 <GameCanvas ref={gameApiRef} {...canvas} />
                 <TopHud
-                    music={<MusicPlayer compact />}
+                    music={tools}
                     onPauseClick={() => dispatch({ type: 'pause' })}
                     dispatch={dispatch}
                 />
                 <AmmoEmptyToast />
                 <WindShiftBanner />
                 <SoundHintToast />
-                <GameControls gameApiRef={gameApiRef} music={<MusicPlayer compact />} />
+                <GameControls gameApiRef={gameApiRef} music={tools} />
                 <GameOverDialog
                     seed={typeof battle.seed === 'string' ? battle.seed : undefined}
                     onRematch={(map) => dispatch({ type: 'rematch', map })}

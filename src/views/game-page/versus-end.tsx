@@ -9,7 +9,7 @@ import {
 import { encodeReplayV6 } from '@/entities/replays';
 import { useI18n } from '@/shared/lib/i18n';
 import { otherPilot, type TVersus } from '@/shared/model';
-import { Dialog, Icon } from '@/shared/ui';
+import { Dialog, Icon, LanguageSwitch } from '@/shared/ui';
 import { BATTLE_TEXT as TEXT } from './battle.messages';
 import { ShotComic } from './shot-comic';
 import { RoomControls, type TRoomView } from './room-controls';
@@ -50,6 +50,7 @@ export function VersusEnd({ versus, best, rightBest, highFive, restart, room }: 
             className={'battle-result battle-dialog armor-plate ' + styles.result}
         >
             <div className="battle-summary">
+                <LanguageSwitch />
                 <h2
                     className={'armor-title ' + styles.heading}
                     id="game-over-title"

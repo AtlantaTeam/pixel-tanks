@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
 import { usePlayerSettings, patchPlayerSettings } from '@/shared/lib/player-settings';
 import { BOT_LEVELS, type TVersus } from '@/shared/model';
-import { Dialog, Icon, ArmorSwitch } from '@/shared/ui';
+import { ArmorSwitch, Dialog, Icon, LanguageSwitch } from '@/shared/ui';
 import { TEXT } from './battle-pause.messages';
 
 const LEVEL_NAMES = [TEXT.rookie, TEXT.marksman, TEXT.expert];
@@ -25,7 +25,7 @@ export function BattlePause({
     soundControls,
     versus,
 }: TBattlePauseProps) {
-    const { t, locale } = useI18n();
+    const { t } = useI18n();
     const level = usePlayerSettings((s) => s.botLevel);
     const calm = usePlayerSettings((s) => s.calmHud);
     return (
@@ -39,6 +39,7 @@ export function BattlePause({
                 <h2 className="armor-title" id="battle-pause-title">
                     {t(TEXT.pause)}
                 </h2>
+                <LanguageSwitch className="ml-auto" />
                 <button
                     type="button"
                     className="armor-key"
@@ -95,20 +96,6 @@ export function BattlePause({
                     </div>
                 </div>
             )}
-            <div className="battle-locales">
-                <strong>{t(TEXT.language)}</strong>
-                {(['ru', 'en'] as const).map((id) => (
-                    <button
-                        className="armor-key"
-                        key={id}
-                        type="button"
-                        aria-pressed={id === locale}
-                        onClick={() => patchPlayerSettings({ locale: id })}
-                    >
-                        {id.toUpperCase()}
-                    </button>
-                ))}
-            </div>
             <button type="button" className="armor-fire" onClick={onResume}>
                 {t(TEXT.resume)}
             </button>

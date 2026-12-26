@@ -1,6 +1,8 @@
 import type { TDictionary } from '@/shared/lib/i18n';
 
 export const HUD_TEXT = {
+    commander: { ru: 'Командир Рекс', en: 'Rex Commander' },
+    terminator: { ru: 'Терминатор', en: 'Terminator' },
     firing: { ru: 'ВЫСТРЕЛ', en: 'FIRING' },
     enemy: { ru: 'ХОД СОПЕРНИКА', en: 'ENEMY TURN' },
     player: { ru: 'ТВОЙ ХОД', en: 'YOUR TURN' },
@@ -21,8 +23,8 @@ export const HUD_TEXT = {
         en: 'Storm! Wind now blows {direction}, strength {value} of {max}',
     },
     freezeNote: {
-        ru: 'Твои числа заморожены до конца хода соперника',
-        en: 'Your aim and power stay locked until your turn.',
+        ru: 'Угол и сила закреплены до твоего хода',
+        en: 'Aim and power locked until your turn',
     },
     frozen: { ru: 'Заморожено', en: 'Locked' },
     frozenShort: { ru: 'Замор.', en: 'Locked' },

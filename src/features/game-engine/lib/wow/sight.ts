@@ -29,10 +29,11 @@ export class Sight {
     private danger = false;
     private visible = 0;
     private readonly previous: (TShotResult | undefined)[] = [];
-    private readonly correction = ['', ''];
+    // Оба варианта считаем один раз после промаха. На кадре остаётся только чтение.
+    private readonly correction = { ru: ['', ''], en: ['', ''] };
     private full = false;
 
-    remember(result: TShotResult, scale: number, locale: TLocale, pilot?: TPilot) {
+    remember(result: TShotResult, scale: number, pilot?: TPilot) {
         if (result.side !== 'player' && pilot === undefined) return;
         const index = pilot ?? 0;
         this.previous[index] = result.dealt || result.self ? undefined : result;
@@ -41,7 +42,9 @@ export class Sight {
         const horizontal = Math.abs(result.offset) >= Math.abs(dy);
         const direction = horizontal ? (result.targetX > result.x ? '→' : '←') : dy > 0 ? '↓' : '↑';
         const distance = Math.abs(horizontal ? result.offset : dy);
-        this.correction[index] = direction + ' ' + distance + ' ' + FIELD.meter[locale];
+        const prompt = direction + ' ' + distance + ' ';
+        this.correction.ru[index] = prompt + FIELD.meter.ru;
+        this.correction.en[index] = prompt + FIELD.meter.en;
     }
 
     drawCorrection(
@@ -49,6 +52,7 @@ export class Sight {
         view: ArenaView,
         tank: Tank,
         enemy: Tank,
+        locale: TLocale,
         pilot: TPilot = 0,
     ) {
         const last = this.previous[pilot];
@@ -69,9 +73,9 @@ export class Sight {
         ctx.lineWidth = 4;
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#090912';
-        ctx.strokeText(this.correction[pilot], 0, 0);
+        ctx.strokeText(this.correction[locale][pilot], 0, 0);
         ctx.fillStyle = '#c9ff55';
-        ctx.fillText(this.correction[pilot], 0, 0);
+        ctx.fillText(this.correction[locale][pilot], 0, 0);
         ctx.restore();
     }
 

@@ -18,7 +18,7 @@ import { encodeReplayV6 } from '@/entities/replays';
 import { useDailySubmission } from '@/widgets/game-over-dialog';
 import { usePlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
-import { ArmorButton, armorButtonClass, Dialog, Icon } from '@/shared/ui';
+import { ArmorButton, armorButtonClass, Dialog, Icon, LanguageSwitch } from '@/shared/ui';
 import { BattleDeck } from '@/widgets/game-controls';
 import { BattleHud } from '@/widgets/top-hud';
 import { BattleLoading, BattleBackdrop } from '@/widgets/battle-status';
@@ -74,7 +74,7 @@ function ImpactNote({ result, duel }: { result: TShotResult; duel?: boolean }) {
 }
 
 function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: TShotStrip }) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const hp = useGameStore((s) => s.finalHp);
     const seed = useGameStore((s) => s.battleSeed);
     const replay = useGameStore((s) => s.replayV6);
@@ -87,6 +87,7 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
     async function challenge() {
         if (!playback) return;
         const url = new URL(playback, window.location.origin);
+        url.searchParams.set('preview', locale);
         try {
             await navigator.clipboard.writeText(url.href);
             setCopy('');
@@ -112,6 +113,7 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
             className="battle-result battle-dialog armor-plate"
         >
             <div className="battle-summary" data-outcome={outcome}>
+                <LanguageSwitch />
                 <h2 className="armor-title" id="game-over-title">
                     {t(
                         outcome === 'victory'
@@ -276,6 +278,7 @@ export function BattlePage({
                 )}
                 {room && !over && <RoomControls {...room} />}
             </div>
+            {handoff && !paused && <LanguageSwitch className="pass-language" />}
             {handoff && !paused && versus && pilot !== undefined && (
                 <PassTurn
                     pilot={pilot}
