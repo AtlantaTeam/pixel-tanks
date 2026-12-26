@@ -6,7 +6,7 @@ import { SkyBackground } from '@/features/game-engine';
 import { getAudioEngine, useMuteState } from '@/shared/lib/audio';
 import { useI18n } from '@/shared/lib/i18n';
 import { TEXT } from './kids.messages';
-import { Icon } from '@/shared/ui';
+import { Icon, LanguageSwitch } from '@/shared/ui';
 import { MINUTES, type TMinutes, type TPlayers, type TKidsWorld } from './model/kids-game';
 import { attachKidsControls } from './lib/kids-controls';
 import { KidsScene } from './lib/kids-scene';
@@ -158,7 +158,10 @@ export function KidsPage() {
             {phase === 'setup' && (
                 <div className={styles.setup}>
                     <section className={styles.card}>
-                        <h1>{t(TEXT.title)}</h1>
+                        <div className={styles.title}>
+                            <h1>{t(TEXT.title)}</h1>
+                            <LanguageSwitch variant="kids" />
+                        </div>
                         <WorldChoice world={world} choose={choose} />
                         <div className={styles.modes} role="group" aria-label={t(TEXT.players)}>
                             <button
@@ -246,6 +249,7 @@ export function KidsPage() {
                             </svg>
                             {t(TEXT.home)}
                         </button>
+                        <small className={styles.exitTip}>{t(TEXT.exitTip)}</small>
                     </section>
                 </div>
             )}

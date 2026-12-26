@@ -1,5 +1,6 @@
 import { createRef } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
+import { patchPlayerSettings } from '@/shared/lib/player-settings';
 import { vi } from 'vitest';
 import { EBotReplyCategory, type TBotReply } from '@/entities/bot-messages';
 import { AIM_HINT_STORAGE_KEY } from '../../lib/aim-hint';
@@ -8,6 +9,7 @@ import { GameCanvas, type TGameCanvasHandle } from './game-canvas';
 
 type TBotReplyCb = (reply: TBotReply) => void;
 type TCapturedCallbacks = {
+    getLocale: () => 'ru' | 'en';
     onBotReply: TBotReplyCb;
     onWindInit?: (wind: number) => void;
     onTurnChange?: (turn: 'player' | 'enemy') => void;
@@ -86,6 +88,29 @@ describe('GameCanvas', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('меняет язык у действующего боя без перезапуска, отмены выстрела или потери запаса', () => {
+        const { unmount } = render(<GameCanvas seed={939} wow />);
+        const game = gameInstance.current!;
+        const callbacks = captured.current!;
+        game.isFireMode = true;
+        act(() => {
+            callbacks.onShotStart?.();
+        });
+        const before = useGameStore.getState();
+        expect(callbacks.getLocale()).toBe('ru');
+        try {
+            act(() => patchPlayerSettings({ locale: 'en' }));
+            expect(gameInstance.current).toBe(game);
+            expect(callbacks.getLocale()).toBe('en');
+            expect(game.isFireMode).toBe(true);
+            expect(game.stop).not.toHaveBeenCalled();
+            expect(useGameStore.getState()).toBe(before);
+        } finally {
+            unmount();
+            patchPlayerSettings({ locale: 'auto' });
+        }
     });
 
     it('не останавливает новую арену при переходе из завершённого реплея', () => {

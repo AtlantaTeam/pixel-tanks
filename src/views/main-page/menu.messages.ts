@@ -12,7 +12,9 @@ export const TEXT = {
     },
     play: { ru: 'Играть', en: 'Play' },
     together: { ru: 'Вдвоём', en: 'Two players' },
-    oneScreen: { ru: 'Один экран на двоих', en: 'One screen, two players' },
+    against: { ru: '×', en: 'VS' },
+    oneScreen: { ru: 'Один экран', en: 'Share a screen' },
+    caption: { ru: 'угол · сила · ветер · БАХ!', en: 'angle · power · wind · BOOM' },
     team: { ru: 'Вместе против Терминатора', en: 'Team up against Terminator' },
     duel: { ru: 'Друг против друга', en: 'Head to head' },
     togetherTeam: {

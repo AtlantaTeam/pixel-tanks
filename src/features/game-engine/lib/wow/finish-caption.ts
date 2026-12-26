@@ -16,10 +16,11 @@ export class FinishCaption {
     private readonly frame = surface(WIDTH, HEIGHT);
     private readonly portrait = surface(336, 216);
     private expression?: TExpression;
-    private ready = false;
+    private printedLocale?: TLocale;
 
     private print(enemy: boolean, locale: TLocale, draw: boolean) {
         const ctx = this.frame;
+        ctx.clearRect(0, 0, WIDTH, HEIGHT);
         const color = enemy ? '#b54bff' : '#89e742';
         ctx.save();
         ctx.beginPath();
@@ -74,7 +75,7 @@ export class FinishCaption {
         ctx.fillText(upper, 0, -9, 287);
         ctx.fillText(lower, 0, 38, 287);
         ctx.restore();
-        this.ready = true;
+        this.printedLocale = locale;
     }
 
     draw(
@@ -91,7 +92,7 @@ export class FinishCaption {
         const space = height - zone.top - zone.height;
         if (space < 76) return;
         const { enemy } = art;
-        if (!this.ready) this.print(enemy, locale, draw);
+        if (this.printedLocale !== locale) this.print(enemy, locale, draw);
         const expression = age < 1580 ? 'dazed' : enemy ? 'alarm' : age < 2020 ? 'glance' : 'aim';
         if (expression !== this.expression) {
             paintPortrait(this.portrait, art, expression);

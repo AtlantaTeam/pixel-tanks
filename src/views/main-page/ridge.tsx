@@ -7,7 +7,7 @@ import { MusicPlayer } from '@/features/music-player';
 import { TANK_SKINS, useTankSkinPreference } from '@/entities/tank-skins';
 import { APP_NAME } from '@/shared/config';
 import { markSoundHintSeen } from '@/shared/lib/audio';
-import { Icon } from '@/shared/ui';
+import { Icon, LanguageSwitch } from '@/shared/ui';
 import { TEXT } from './menu.messages';
 import { DEFAULT_WORLD, type TLocale, type TWorld } from '@/shared/model';
 import { VersusMenu } from './versus-menu';
@@ -128,6 +128,7 @@ export function Ridge({
             <div ref={host} aria-hidden="true" className={styles.frame} />
             <header className={styles.header}>
                 <MusicPlayer />
+                <LanguageSwitch className={styles.language} />
                 <button
                     type="button"
                     className={`${styles.plate} ${styles.menu}`}

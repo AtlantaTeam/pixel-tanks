@@ -8,7 +8,9 @@ describe('bot-messages', () => {
         expect(english).toHaveLength(BOT_REPLIES.length);
         BOT_REPLIES.forEach((reply, index) => {
             expect(english[index].category).toBe(reply.category);
+            expect(reply.text).not.toMatch(/\p{Script=Latin}/u);
             expect(english[index].text).toMatch(/[a-z]/i);
+            expect(english[index].text).not.toMatch(/\p{Script=Cyrillic}/u);
             expect(english[index].text).not.toBe(reply.text);
         });
     });

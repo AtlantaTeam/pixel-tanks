@@ -1,6 +1,8 @@
 import { TRACKS, type TMusicMessage, type TTrack } from '@/shared/lib/audio';
 
 export const TEXT = {
+    tempo: { ru: 'уд/мин', en: 'BPM' },
+    playerTitle: { ru: 'Пульт', en: 'Music' },
     heading: { ru: 'Музыка', en: 'Music' },
     chooseMusic: { ru: 'Выбрать музыку', en: 'Choose music' },
     choose: { ru: 'Выбрать', en: 'Choose' },
@@ -27,8 +29,8 @@ export const TEXT = {
     resume: { ru: 'Музыка заиграет после паузы.', en: 'Music will play when you resume.' },
     auto: { ru: 'Автовыбор', en: 'Automatic selection' },
     about: {
-        ru: 'Диджей подбирает тему по миру и небу. Выберите трек, чтобы оставить его в новом виде игры. В классике свой выбор.',
-        en: 'The DJ follows the world and sky. Pick a track to keep it in the new look. Classic has its own selection.',
+        ru: 'Диджей меняет музыку вместе с погодой и миром. Выберите любимый трек, чтобы он играл всегда. В классике свой выбор.',
+        en: 'The DJ reads the skies and picks a track for each world. Pick your own to keep it playing. Classic remembers a separate choice.',
     },
     classic: {
         ru: 'Выбор для классики хранится отдельно на этом устройстве. В бою треки звучат целиком.',

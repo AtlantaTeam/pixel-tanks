@@ -123,7 +123,7 @@ describe('GameControls (палуба)', () => {
         // Подсказка присутствует только в десктопном составе (`xl:flex`) — она
         // всегда одна на дерево (не дублируется в мобильном/планшетном составах).
         expect(
-            getByText('Space выстрел').closest('[data-testid="game-deck-desktop"]'),
+            getByText('Пробел выстрел').closest('[data-testid="game-deck-desktop"]'),
         ).not.toBeNull();
     });
 

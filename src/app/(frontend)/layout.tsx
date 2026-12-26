@@ -1,4 +1,5 @@
 import { MENU_TEXT } from '@/views/main-page';
+import { LivePageInfo } from './live-page-info';
 import { LocaleProvider } from '@/shared/lib/i18n';
 import { getRequestLocale } from './request-locale';
 import { Suspense } from 'react';
@@ -83,6 +84,7 @@ export default async function FrontendLayout({
                     <QueryProvider>
                         <AudioUnlock />
                         <Suspense fallback={null}>
+                            <LivePageInfo />
                             <MusicSession />
                         </Suspense>
                         {children}

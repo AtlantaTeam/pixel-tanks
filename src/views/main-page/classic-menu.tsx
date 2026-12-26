@@ -9,7 +9,8 @@ import { MusicPlayer } from '@/features/music-player';
 import { TankSkinPicker } from '@/features/tank-skin-select';
 import { APP_NAME } from '@/shared/config';
 import { SoundPrompt } from '@/shared/lib/audio';
-import { SegmentedControl, buttonClasses } from '@/shared/ui';
+import { LanguageSwitch, SegmentedControl, buttonClasses } from '@/shared/ui';
+import styles from './classic-menu.module.css';
 
 export function ClassicMenu({ language }: { language?: TLocale }) {
     const { locale, t, changeLanguage } = useMenuLanguage(language);
@@ -23,8 +24,12 @@ export function ClassicMenu({ language }: { language?: TLocale }) {
 
             {/* Заголовок уже нарисован в hero-арте — дублируем текстом только для скринридеров и SEO */}
             <h1 className="sr-only">{APP_NAME}</h1>
+            <LanguageSwitch variant="classic" floating />
 
-            <div className="border-[length:var(--border-w-thick)] border-border relative w-full max-w-3xl overflow-hidden lg:max-w-[clamp(32rem,88dvh,48rem)] shadow-[0_0_40px_-8px_rgba(0,228,54,0.35)]">
+            <div
+                data-caption={locale === 'ru' ? t(TEXT.caption) : undefined}
+                className={`${styles.cover} border-[length:var(--border-w-thick)] border-border relative w-full max-w-3xl overflow-hidden lg:max-w-[clamp(32rem,88dvh,48rem)] shadow-[0_0_40px_-8px_rgba(0,228,54,0.35)]`}
+            >
                 {/* Оживлённый hero: клип из Kling (image→video). muted-видео браузеры
                     проигрывают без жеста, poster — первый кадр на время загрузки. */}
                 <video

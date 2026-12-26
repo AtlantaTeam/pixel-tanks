@@ -650,3 +650,9 @@
         right: min(var(--side), calc(30% - min(12.5%, 120px)));
     }
 }
+
+.header > button.language {
+    width: 48px;
+    height: 48px;
+    margin-left: auto;
+}

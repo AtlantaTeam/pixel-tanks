@@ -23,7 +23,7 @@ describe('KeyboardSchemeHint', () => {
     it('renders fire hint', () => {
         const { getByText } = render(<KeyboardSchemeHint />);
 
-        expect(getByText(/Space.*выстрел/)).toBeInTheDocument();
+        expect(getByText(/Пробел.*выстрел/)).toBeInTheDocument();
     });
 
     it('renders with muted text color', () => {

@@ -3,7 +3,7 @@
 import { pauseOnTouch } from '../lib/pause-on-touch';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Icon } from '@/shared/ui';
+import { Icon, LanguageSwitch } from '@/shared/ui';
 import { useI18n } from '@/shared/lib/i18n';
 import { useSoundButton } from '@/shared/lib/audio';
 import { otherPilot, type TPilot, type TVersus } from '@/shared/model';
@@ -196,6 +196,7 @@ export function BattleHud({
                 </div>
                 {music && <div className="hud-music armor-plate">{music}</div>}
                 <ArmorGauge hp={hp.enemy} active={right} enemy pilot={rightPilot} />
+                <LanguageSwitch />
                 <button
                     type="button"
                     className="armor-key pause-key"

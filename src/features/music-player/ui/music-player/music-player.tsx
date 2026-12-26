@@ -27,7 +27,7 @@ import {
     patchPlayerSettings,
     subscribePlayerSettings,
 } from '@/shared/lib/player-settings';
-import { Button, Icon, Toggle } from '@/shared/ui';
+import { Button, Icon, LanguageSwitch, Toggle } from '@/shared/ui';
 
 const PLACES: Record<string, TMusicPlace> = {
     '/': 'hero',
@@ -116,7 +116,7 @@ function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
                 <h3 className="text-sm font-bold text-text">
                     {title}
                     <span className="ml-2 inline-block text-[10px] font-normal text-primary">
-                        {track.bpm} BPM
+                        {track.bpm} {t(TEXT.tempo)}
                     </span>
                 </h3>
                 <p className="font-sans mt-1 text-xs text-text-muted">{t(MOODS[id])}</p>
@@ -252,7 +252,7 @@ export function MusicScreen({ close }: { close?: () => void }) {
                     )}
                 >
                     <h2 className="font-display text-xl uppercase text-primary max-[359px]:text-base">
-                        {t(TEXT.heading)}
+                        {t(TEXT.playerTitle)}
                     </h2>
                     <p className="truncate text-[11px] text-text-muted" aria-live="polite">
                         {record.label ?? record.author} · {record.title}
@@ -265,6 +265,10 @@ export function MusicScreen({ close }: { close?: () => void }) {
                             'max-[410px]:w-full max-[410px]:justify-between max-[410px]:[&_input]:w-1/3',
                     )}
                 >
+                    <LanguageSwitch
+                        variant={scene.classic ? 'classic' : 'steel'}
+                        className="mr-1"
+                    />
                     {scene.classic && (
                         <Button
                             size="icon"

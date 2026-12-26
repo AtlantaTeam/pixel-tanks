@@ -1,26 +1,22 @@
 'use client';
 
 import { useEffect } from 'react';
-import { APP_NAME } from '@/shared/config';
 import { useI18n } from '@/shared/lib/i18n';
 import { getPlayerSettings, patchPlayerSettings } from '@/shared/lib/player-settings';
 import type { TLocale } from '@/shared/model';
-import { TEXT } from './menu.messages';
 
 export function useMenuLanguage(language?: TLocale) {
     const i18n = useI18n();
     useEffect(() => {
-        if (language && language !== getPlayerSettings().locale)
-            patchPlayerSettings({ locale: language });
-    }, [language]);
-    useEffect(() => {
-        document.title = APP_NAME + ' — ' + i18n.t(TEXT.title);
-    }, [i18n]);
-    function changeLanguage(locale: TLocale) {
-        patchPlayerSettings({ locale });
+        if (!language) return;
         const url = new URL(location.href);
-        url.searchParams.set('lang', locale);
+        if (url.searchParams.get('lang') !== language) return;
+        if (language !== getPlayerSettings().locale) patchPlayerSettings({ locale: language });
+        // Ссылка на перевод действует при входе. «Назад» из боя не должно
+        // возвращать старый язык из закешированных параметров главной.
+        url.searchParams.delete('lang');
         window.history.replaceState(window.history.state, '', url);
-    }
-    return { ...i18n, changeLanguage };
+    }, [language]);
+
+    return { ...i18n, changeLanguage: (locale: TLocale) => patchPlayerSettings({ locale }) };
 }

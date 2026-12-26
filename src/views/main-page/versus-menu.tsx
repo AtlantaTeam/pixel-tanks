@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { PILOTS, PilotTank, PixelHeart } from '@/features/game-engine';
 import { DEFAULT_WORLD, type TLocale, type TVersusMode, type TWorld } from '@/shared/model';
-import { Icon } from '@/shared/ui';
+import { Icon, LanguageSwitch } from '@/shared/ui';
 import { TEXT } from './menu.messages';
 import ridge from './ridge.module.css';
 import styles from './versus-menu.module.css';
@@ -50,6 +50,7 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                 {opened && (
                     <div className={ridge.plate + ' ' + styles.plate}>
                         <header className={styles.header}>
+                            <LanguageSwitch className={styles.language} />
                             <h2>{TEXT.oneScreen[lang]}</h2>
                             <button
                                 type="button"
@@ -67,7 +68,9 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                                     onClick={() => setMode(item)}
                                     aria-pressed={mode === item}
                                 >
-                                    <span aria-hidden="true">{item === 'team' ? '+' : 'VS'}</span>
+                                    <span aria-hidden="true">
+                                        {item === 'team' ? '+' : TEXT.against[lang]}
+                                    </span>
                                     {TEXT[item][lang]}
                                 </button>
                             ))}
@@ -105,7 +108,7 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                                 </button>
                             ))}
                             <div className={styles.symbol} aria-hidden="true">
-                                {mode === 'team' ? <PixelHeart /> : 'VS'}
+                                {mode === 'team' ? <PixelHeart /> : TEXT.against[lang]}
                             </div>
                         </div>
                         <p className={styles.tip}>{TEXT.assisted[lang]}</p>

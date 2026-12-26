@@ -8,6 +8,7 @@ import {
     DEFAULT_WORLD,
     otherPilot,
     type EWeaponKind,
+    type TLocale,
     type TPilot,
     type TVersus,
     type TWorld,
@@ -66,6 +67,7 @@ type TSceneOptions = {
 };
 
 export class WowScene {
+    locale: TLocale = 'ru';
     readonly world: TWorld;
     private readonly duel: boolean;
     private pilot?: TPilot;
@@ -190,7 +192,6 @@ export class WowScene {
      * и в реплее тоже, где комикс не снимается. */
     report(result: TShotResult, now: number) {
         this.finish.begin(result, now);
-        if (this.finish.active) this.finale.begin();
         if (!this.duel) this.radio.receive(result, now);
         this.actors[0].react(result, false, now);
         this.actors[1].react(result, true, now);
@@ -316,7 +317,7 @@ export class WowScene {
             this.view.scale,
         );
         if (this.finish.active) {
-            this.finale.draw(ctx, tank, enemy, actor);
+            this.finale.draw(ctx, tank, enemy, actor, this.locale);
             if (enemy && this.zone) {
                 this.caption.draw(
                     ctx,
@@ -325,7 +326,7 @@ export class WowScene {
                     this.zone,
                     tank.innerWidth,
                     tank.innerHeight,
-                    this.finale.locale,
+                    this.locale,
                     actor.wrecked && this.actors[0].wrecked,
                 );
             }

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
+import { patchPlayerSettings } from '@/shared/lib/player-settings';
+import { pickBotReply } from '../../lib/pick-bot-reply';
 import { ChatBubble } from './chat-bubble';
 import { EBotReplyCategory, type TBotReply } from '../../t-bot-reply';
 
@@ -35,6 +37,38 @@ describe('ChatBubble', () => {
     afterEach(() => {
         vi.useRealTimers();
     });
+
+    it.each(['', 'battle-reply'])(
+        'переводит уже открытую реплику %s без нового выбора и продления',
+        (className) => {
+            const random = vi.fn(() => 0);
+            const reply = pickBotReply(EBotReplyCategory.Happy, random, 'ru');
+            const expire = vi.fn();
+            const { container, unmount } = render(
+                <ChatBubble
+                    className={className}
+                    reply={reply}
+                    x={100}
+                    y={200}
+                    onExpire={expire}
+                />,
+            );
+
+            try {
+                act(() => vi.advanceTimersByTime(2800));
+                expect(container.textContent).toContain('посылка');
+                act(() => patchPlayerSettings({ locale: 'en' }));
+                expect(container.textContent).toContain('Special delivery!');
+                expect(container.textContent).not.toMatch(/[а-яё]/i);
+                expect(random).toHaveBeenCalledOnce();
+                act(() => vi.advanceTimersByTime(200));
+                expect(expire).toHaveBeenCalledOnce();
+            } finally {
+                unmount();
+                patchPlayerSettings({ locale: 'auto' });
+            }
+        },
+    );
 
     it('types out the reply text over time, not all at once', () => {
         const { getByText, queryByText } = render(
@@ -76,7 +110,7 @@ describe('ChatBubble', () => {
     it('shows the bot name and a skull icon (identifies the speaker)', () => {
         const { getByText, container } = render(<ChatBubble reply={happyReply} x={100} y={200} />);
 
-        expect(getByText('Terminator')).toBeInTheDocument();
+        expect(getByText('Терминатор')).toBeInTheDocument();
         expect(container.querySelector('svg')).toBeInTheDocument();
     });
 

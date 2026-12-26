@@ -1,5 +1,6 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
+import { LanguageSwitch } from '@/shared/ui';
 import { TEXT } from '../kids.messages';
 import { HOLD_MS } from '../lib/kids-controls';
 import styles from './adult-menu.module.css';
@@ -20,6 +21,8 @@ export function MenuButton({ button, open }: { button: Ref<HTMLButtonElement>; o
             ref={button}
             aria-haspopup="dialog"
             aria-keyshortcuts="Escape"
+            aria-label={t(TEXT.lock) + '. ' + t(TEXT.exitTip)}
+            title={t(TEXT.lock) + ' · Esc'}
             onClick={(event) => {
                 // Указатели принимает общий обработчик игры. Здесь остаётся
                 // клавиатура и активация средствами доступности.
@@ -58,9 +61,6 @@ export function MenuButton({ button, open }: { button: Ref<HTMLButtonElement>; o
                 />
                 <path d="M18 20v2" stroke="#1b365a" strokeLinecap="round" />
             </svg>
-            {t(TEXT.lock)}
-            <span className={styles.hold}>{t(TEXT.hold)}</span>
-            <kbd>Esc</kbd>
         </button>
     );
 }
@@ -87,6 +87,7 @@ export function AdultMenu({
             aria-labelledby="adult-title"
             onCancel={back}
         >
+            <LanguageSwitch variant="kids" className={styles.language} />
             <h2 id="adult-title">{t(TEXT.parent)}</h2>
             <p>{current}</p>
             <div className={styles.actions}>

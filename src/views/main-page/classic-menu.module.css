@@ -1,0 +1,17 @@
+/* Английская строка на нижней чёрной полосе впечатана в исходный ролик. */
+.cover[data-caption] {
+    container-type: inline-size;
+}
+.cover[data-caption]::after {
+    content: attr(data-caption);
+    pointer-events: none;
+    position: absolute;
+    inset: auto 0 0;
+    height: 12.5%;
+    text-align: center;
+    font: 2.5cqw/7cqw var(--font-pixel);
+    color: transparent;
+    background:
+        linear-gradient(to right, #73ad2a 71%, #ff931a 71%) text,
+        linear-gradient(transparent, black 14%);
+}

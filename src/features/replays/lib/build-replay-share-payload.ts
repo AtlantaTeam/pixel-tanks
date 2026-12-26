@@ -14,15 +14,16 @@ const TEXT = {
 /** Собирает приглашение «Поделиться» с ссылкой на покадровый реплей боя. */
 export function buildReplaySharePayload({
     origin,
-    locale = 'ru',
+    locale,
     ...replay
 }: TBuildReplayShareInput): TSharePayload {
-    const { t } = getI18n(locale);
+    const { t } = getI18n(locale ?? 'ru');
     const code = encodeBattleReplay(replay);
     const look = replay.version === 6 && replay.rulesVersion === 2 ? '?look=wow' : '';
+    const preview = locale ? (look ? '&preview=' : '?preview=') + locale : '';
     return {
         title: t(TEXT.title, { name: APP_NAME }),
         text: t(TEXT.invitation, { name: APP_NAME }),
-        url: `${origin}/replay/${code}${look}`,
+        url: `${origin}/replay/${code}${look}${preview}`,
     };
 }

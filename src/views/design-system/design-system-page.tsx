@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { APP_NAME } from '@/shared/config';
 import { ThemeScope, type TFaction, type TIntensity } from '@/shared/lib/theme';
-import { SegmentedControl, type TSegmentedControlOption } from '@/shared/ui';
+import { LanguageSwitch, SegmentedControl, type TSegmentedControlOption } from '@/shared/ui';
 import { ArmorShowcase } from './armor-showcase';
 import { AtomicComponentsSection } from './atomic-components-section';
 import { BaseComponentsSection } from './base-components-section';
@@ -437,6 +437,14 @@ export function DesignSystemPage() {
                         <SectionHeading number="12" headline="Пауза / Настройки боя">
                             Новый экран
                         </SectionHeading>
+                        <div className="mb-4 flex flex-wrap items-center gap-4">
+                            <h3 className="font-ui text-hud text-text-muted uppercase">
+                                Язык игры
+                            </h3>
+                            <LanguageSwitch />
+                            <LanguageSwitch variant="classic" />
+                            <LanguageSwitch variant="kids" />
+                        </div>
                         <PauseSection />
                     </section>
 

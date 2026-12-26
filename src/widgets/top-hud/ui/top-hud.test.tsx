@@ -2,7 +2,7 @@ import { render, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_WIND, useGameStore } from '@/features/game-engine';
 import { EWeaponKind } from '@/shared/model';
-import { BOT_NAME, POWER_MAX, POWER_MIN } from '@/shared/config';
+import { POWER_MAX, POWER_MIN } from '@/shared/config';
 import { TopHud } from './top-hud';
 
 describe('TopHud', () => {
@@ -17,8 +17,8 @@ describe('TopHud', () => {
         const mobile = within(getByTestId('top-hud-mobile'));
         expect(mobile.getByText('72/100')).toBeInTheDocument();
         expect(mobile.getByText('38/100')).toBeInTheDocument();
-        expect(mobile.getByText('Rex Commander')).toBeInTheDocument();
-        expect(mobile.getByText(BOT_NAME)).toBeInTheDocument();
+        expect(mobile.getByText('Командир Рекс')).toBeInTheDocument();
+        expect(mobile.getByText('Терминатор')).toBeInTheDocument();
     });
 
     it('вспышка HP-полосы (#549): lastHit.target=player красит только карточку игрока', () => {
@@ -107,9 +107,7 @@ describe('TopHud', () => {
 
         const mobile = within(getByTestId('top-hud-mobile'));
         expect(mobile.getByText('Угол · заморожен')).toBeInTheDocument();
-        expect(
-            mobile.getByText('Твои числа заморожены до конца хода соперника'),
-        ).toBeInTheDocument();
+        expect(mobile.getByText('Угол и сила закреплены до твоего хода')).toBeInTheDocument();
     });
 
     it('не помечает угол замороженным и не гасит телеметрию на ходе игрока', () => {
@@ -118,9 +116,7 @@ describe('TopHud', () => {
 
         const mobile = within(getByTestId('top-hud-mobile'));
         expect(mobile.getByText('Угол')).toBeInTheDocument();
-        expect(
-            mobile.queryByText('Твои числа заморожены до конца хода соперника'),
-        ).not.toBeInTheDocument();
+        expect(mobile.queryByText('Угол и сила закреплены до твоего хода')).not.toBeInTheDocument();
     });
 
     it('бейдж «Заморожено» скрыт во время полёта снаряда (даже если это полёт снаряда бота)', () => {
@@ -371,7 +367,7 @@ describe('TopHud', () => {
         useGameStore.setState({ turn: 'enemy' });
         rerender(<TopHud />);
         expect(getByTestId('freeze-live')).toHaveTextContent(
-            'Твои числа заморожены до конца хода соперника',
+            'Угол и сила закреплены до твоего хода',
         );
     });
 
@@ -409,7 +405,7 @@ describe('TopHud', () => {
         const { getByTestId } = render(<TopHud />);
 
         const note = within(getByTestId('top-hud-mobile')).getByText(
-            'Твои числа заморожены до конца хода соперника',
+            'Угол и сила закреплены до твоего хода',
         );
         // absolute + pointer-events-none: узел не занимает места в колонке (высота
         // HUD одинакова с ходом игрока) и не перехватывает тач по арене.
@@ -423,7 +419,7 @@ describe('TopHud', () => {
 
         expect(
             within(getByTestId('top-hud-mobile')).queryByText(
-                'Твои числа заморожены до конца хода соперника',
+                'Угол и сила закреплены до твоего хода',
             ),
         ).not.toBeInTheDocument();
     });

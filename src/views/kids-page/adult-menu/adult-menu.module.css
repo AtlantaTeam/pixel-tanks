@@ -10,39 +10,18 @@
     cursor: pointer;
     display: flex;
     align-items: center;
-    font: 800 14px/1.1 var(--font-sans);
-    gap: 5px;
-    padding: 6px 13px 6px 6px;
+    padding: 6px;
 }
 .door > * {
     pointer-events: none;
 }
-.hold {
-    border-left: 1px solid #fff6;
-    padding-left: 7px;
-    margin-left: 2px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #e0f2ff;
-}
-.door kbd {
-    display: none;
+.language {
+    float: right;
+    margin-left: 6px;
 }
 @media (pointer: fine) and (hover: hover) {
     .door:hover {
         background: #163761;
-    }
-    .door .hold {
-        display: none;
-    }
-    .door kbd {
-        font-size: 12px;
-        font-weight: 650;
-        display: block;
-        border: 1px solid #b7d9ffab;
-        border-radius: 5px;
-        padding: 3px 4px;
-        margin-left: 4px;
     }
 }
 .progress {
@@ -131,17 +110,5 @@ canvas[data-holding] + .door .progress {
     .actions {
         grid-template-columns: repeat(2, 1fr);
         margin: 13px 0;
-    }
-}
-@media (max-height: 580px), (max-width: 364px) {
-    .door {
-        font-size: 13px;
-        padding: 6px 10px 6px 6px;
-        top: max(4px, env(safe-area-inset-top));
-        gap: 4px;
-    }
-    .hold {
-        font-size: 12px;
-        padding-left: 6px;
     }
 }

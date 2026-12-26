@@ -249,3 +249,9 @@
         padding: 3px;
     }
 }
+
+.header button.language {
+    left: -6px;
+    right: auto;
+    padding: 0;
+}
