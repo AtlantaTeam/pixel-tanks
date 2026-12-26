@@ -11,7 +11,9 @@ import {
 } from '@/features/game-engine';
 import { HUD_SURFACE } from '@/shared/config';
 import { Icon, WeaponSelector, type TIconName, type TWeaponSelectorWeapon } from '@/shared/ui';
-import { EWeaponKind, type TWeapon } from '@/shared/model';
+import { EWeaponKind } from '@/shared/model';
+import { useI18n } from '@/shared/lib/i18n';
+import { CONTROL_TEXT as TEXT, WEAPON_TEXT } from './controls.messages';
 import { KeyboardSchemeHint } from './keyboard-scheme-hint';
 
 /** GDD §9-E: тип оружия → иконка. Связь по `kind`-enum, а не по строке имени
@@ -50,12 +52,13 @@ function ManeuverButton({
      *  Планшет/десктоп остаются 56×64 (handoff «Кнопки манёвра»). */
     compact?: boolean;
 }) {
+    const { t } = useI18n();
     return (
         <button
             type="button"
             onClick={onClick}
             disabled={disabled}
-            aria-label={direction === 'left' ? 'Сдвинуть влево' : 'Сдвинуть вправо'}
+            aria-label={t(TEXT[direction])}
             className={clsx(
                 'flex shrink-0 cursor-pointer items-center justify-center border-[length:var(--border-w)] border-border-strong bg-panel-raised text-text transition-colors hover:border-[color:var(--accent)] focus-visible:outline-none focus-visible:border-[color:var(--accent)] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-muted disabled:text-text-dim',
                 // compact: 44×44 (h-11 w-11) — минимальная тач-цель компактной палубы
@@ -88,12 +91,14 @@ function FireButton({
     compact?: boolean;
     className?: string;
 }) {
+    const { t } = useI18n();
+    const outOfAmmo = useGameStore((state) => state.weapons.length === 0);
     const angleDeg = formatAngle(angle);
     const subtitle = disabled
-        ? 'нет снарядов'
+        ? t(outOfAmmo ? TEXT.empty : TEXT.wait)
         : hint === 'desktop'
           ? 'space'
-          : `повторить ${angleDeg}° · ${String(power).padStart(3, '0')}`;
+          : t(TEXT.repeat, { angle: angleDeg, power: String(power).padStart(3, '0') });
 
     return (
         <button
@@ -101,7 +106,9 @@ function FireButton({
             onClick={onClick}
             disabled={disabled}
             aria-label={
-                disabled ? 'Огонь — нет снарядов' : `Огонь: угол ${angleDeg}°, сила ${power}`
+                disabled
+                    ? `${t(TEXT.fire)} — ${subtitle}`
+                    : t(TEXT.fireAim, { angle: angleDeg, power })
             }
             className={clsx(
                 'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 uppercase transition-[filter] active:translate-y-0.5 disabled:cursor-not-allowed',
@@ -119,7 +126,7 @@ function FireButton({
                     compact ? 'text-[15px]' : 'text-[20px]',
                 )}
             >
-                Огонь
+                {t(TEXT.fire)}
             </span>
             <span className="text-[9px] tracking-normal opacity-75">{subtitle}</span>
         </button>
@@ -130,6 +137,7 @@ function FireButton({
  *  не постоянная строка (см. `selectShowGestureHint`), поэтому не нужен вариант
  *  под другие брейкпоинты. */
 function GestureHint({ className }: { className?: string }) {
+    const { t } = useI18n();
     return (
         <p
             className={clsx(
@@ -138,18 +146,9 @@ function GestureHint({ className }: { className?: string }) {
                 className,
             )}
         >
-            Тяни по арене — отпусти, чтобы выстрелить
+            {t(TEXT.gesture)}
         </p>
     );
-}
-
-/** Единый ключ смены выбранного оружия (стрелки селектора палубы): та же
- *  циклическая логика, что и `Ctrl+↑/↓` на клавиатуре (`resolveKeyboardIntent`) —
- *  два входа не должны разойтись в поведении. */
-function stepWeapon(weapons: TWeapon[], current: TWeapon, direction: 1 | -1): TWeapon | null {
-    const index = weapons.findIndex((w) => w.id === current.id);
-    if (index < 0) return null;
-    return weapons[(index + direction + weapons.length) % weapons.length];
 }
 
 /**
@@ -160,9 +159,9 @@ function stepWeapon(weapons: TWeapon[], current: TWeapon, direction: 1 | -1): TW
  * движок через `gameApiRef` (см. `TGameCanvasHandle`) — сам стор их не хранит.
  */
 export function GameControls({ gameApiRef, music }: TGameControlsProps) {
+    const { t } = useI18n();
     const weapons = useGameStore((s) => s.weapons);
     const selectedWeapon = useGameStore((s) => s.selectedWeapon);
-    const selectWeapon = useGameStore((s) => s.selectWeapon);
     const moves = useGameStore((s) => s.moves);
     const angle = useGameStore((s) => s.angle);
     const power = useGameStore((s) => s.power);
@@ -180,25 +179,20 @@ export function GameControls({ gameApiRef, music }: TGameControlsProps) {
 
     // Ход соперника/снаряд в полёте — палуба не должна принимать ввод (движок сам
     // отбрасывает такие вызовы, но кнопки обязаны выглядеть недоступными).
-    const isPlayerTurn = turn === 'player' && phase !== 'flight' && phase !== 'over';
+    const isPlayerTurn = turn === 'player' && phase === 'aiming';
     const canManeuver = isPlayerTurn && moves > 0;
     const canFire = isPlayerTurn && weapons.length > 0;
 
     const currentSlot: TWeaponSelectorWeapon | null = selectedWeapon
         ? {
-              name: selectedWeapon.name,
+              name: t(WEAPON_TEXT[selectedWeapon.kind]),
               icon: weaponIcon(selectedWeapon.kind),
               ammo: weapons.filter((w) => w.kind === selectedWeapon.kind).length,
           }
         : null;
     const weaponSlots = currentSlot ? [currentSlot] : [];
 
-    const cycleWeapon = (direction: 1 | -1) => {
-        if (!isPlayerTurn || !selectedWeapon) return;
-        const next = stepWeapon(weapons, selectedWeapon, direction);
-        if (next) selectWeapon(next);
-    };
-
+    const cycleWeapon = (step: 1 | -1) => gameApiRef.current?.dispatch({ type: 'weapon', step });
     const fire = () => gameApiRef.current?.fire();
     const moveLeft = () => gameApiRef.current?.moveLeft();
     const moveRight = () => gameApiRef.current?.moveRight();
@@ -207,6 +201,9 @@ export function GameControls({ gameApiRef, music }: TGameControlsProps) {
         <div
             ref={insetRef}
             data-testid="game-hud"
+            onMouseDown={(e) => {
+                if (e.button === 0) e.preventDefault();
+            }}
             // Всего снарядов у игрока (всех типов): стабильный монотонный сигнал для
             // e2e (issue #483) — селектор палубы показывает боезапас ВЫБРАННОГО типа,
             // который скачет при авто-переключении оружия после выстрела, а этот

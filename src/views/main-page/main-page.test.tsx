@@ -8,7 +8,10 @@ it('прежняя главная предлагает отдельный вхо
         'href',
         '/game?mode=kids',
     );
-    expect(screen.getByRole('link', { name: /начать игру/i })).toHaveAttribute('href', '/game');
+    expect(screen.getByRole('link', { name: /начать игру/i })).toHaveAttribute(
+        'href',
+        '/game?look=classic',
+    );
 });
 
 it('с гребня игра и выстрел по логотипу ведут в новый бой, малыш остаётся на отдельном маршруте', () => {

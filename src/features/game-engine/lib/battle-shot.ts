@@ -1,3 +1,4 @@
+import { battleSqrt } from './battle-math';
 import { advanceProjectile } from './bullet-physics';
 import type { TArmorBox } from './weapon-rules';
 import { WORLD_UNITS } from './world-scale';
@@ -43,6 +44,37 @@ export function insideArmor(x: number, y: number, box: TArmorBox): boolean {
     );
 }
 
+/**
+ * Стены и грунт v2 общие для снаряда и пристрелки. Координаты после шага
+ * целые, радиус бывает дробным. У потолка усечение может снова вынести
+ * центр за край, хотя снаряд уже летит вниз. Возвращаем его на границу,
+ * а скорость отражаем только при движении наружу.
+ */
+export function hitBattleTerrain(
+    shot: Pick<TLanding, 'x' | 'y' | 'dx' | 'dy' | 'bounces'>,
+    radius: number,
+    width: number,
+    height: number,
+    heights: readonly number[],
+): boolean {
+    if (shot.x < radius || shot.x + radius > width) {
+        const left = shot.x < radius;
+        shot.x = left ? radius : width - radius;
+        if (left ? shot.dx < 0 : shot.dx > 0) {
+            shot.dx *= -1;
+            shot.bounces++;
+        }
+    }
+    if (shot.y < radius) {
+        shot.y = radius;
+        if (shot.dy < 0) {
+            shot.dy *= -1;
+            shot.bounces++;
+        }
+    }
+    return shot.y > height || height - shot.y - radius <= heights[shot.x | 0];
+}
+
 /** Виртуальная пристрелка без Canvas. Шаг и порядок отражения те же, что
  * в Bullet. Один буфер на весь поиск. Угадывать будущее осыпание не нужно,
  * бот принимает решение только после остановки грунта. */
@@ -74,17 +106,7 @@ export function traceShot(
         if (insideArmor(out.x, out.y, target)) out.direct = 'target';
         if (insideArmor(out.x, out.y, shooter)) out.direct = 'self';
         if (out.direct) return;
-        if (out.x + radius > width || out.x - radius < 0) {
-            out.x = out.x < radius ? radius : width - radius;
-            out.dx *= -1;
-            out.bounces++;
-        } else if (out.y > height) return;
-        if (out.y - radius < 0) {
-            out.y = radius;
-            out.dy *= -1;
-            out.bounces++;
-        }
-        if (height - out.y - radius <= heights[out.x | 0]) return;
+        if (hitBattleTerrain(out, radius, width, height, heights)) return;
     }
 }
 
@@ -139,7 +161,7 @@ export function settlePose(
         -0.67,
         Math.min(0.67, (heights[left] - heights[right]) / Math.max(1, right - left)),
     );
-    const u = 1 / Math.sqrt(1 + slope * slope);
+    const u = 1 / battleSqrt(1 + slope * slope);
     const v = u * slope;
     let y = height;
     const track = half * u;

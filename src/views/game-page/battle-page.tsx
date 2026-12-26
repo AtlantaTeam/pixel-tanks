@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import Link from 'next/link';
 import {
     GameCanvas,
     computeBattleStats,
+    computeLeaderboardPoints,
     deriveOutcome,
     pickSkyPreset,
     useGameStore,
@@ -13,8 +14,9 @@ import {
     type TShotStrip,
 } from '@/features/game-engine';
 import { MusicPlayer, PauseSound } from '@/features/music-player';
-import { battleMusic } from '@/shared/lib/audio';
-import { getPlayerSettings, usePlayerSettings } from '@/shared/lib/player-settings';
+import { encodeReplayV6 } from '@/entities/replays';
+import { useDailySubmission } from '@/widgets/game-over-dialog';
+import { usePlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
 import { Dialog, Icon } from '@/shared/ui';
 import { BattleDeck } from '@/widgets/game-controls';
@@ -70,12 +72,16 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
     const { t } = useI18n();
     const hp = useGameStore((s) => s.finalHp);
     const seed = useGameStore((s) => s.battleSeed);
+    const replay = useGameStore((s) => s.replayV6);
+    const daily = replay?.mode === 'daily';
+    useDailySubmission(daily ? replay.seed : undefined, replay);
+    const playback = replay ? '/replay/' + encodeReplayV6(replay) + '?look=wow' : undefined;
     const [copy, setCopy] = useState('');
     const [copied, setCopied] = useState(false);
 
     async function challenge() {
-        const url = new URL('/game?look=wow', window.location.origin);
-        url.searchParams.set('seed', String(seed));
+        if (!playback) return;
+        const url = new URL(playback, window.location.origin);
         try {
             await navigator.clipboard.writeText(url.href);
             setCopied(true);
@@ -86,11 +92,12 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
     const stats = useGameStore((s) => s.finalStats);
     if (!hp || !stats) return null;
     const outcome = deriveOutcome(hp.player, hp.enemy);
-    const { damage, accuracy } = computeBattleStats({
+    const summary = computeBattleStats({
         playerHp: hp.player,
         enemyHp: hp.enemy,
         ...stats,
     });
+    const { damage, accuracy } = summary;
     return (
         <Dialog
             open
@@ -108,6 +115,11 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
                     )}
                 </h2>
                 {best && <ShotComic shot={best} seed={seed} />}
+                {daily && (
+                    <p className="font-ui text-xs text-warning">
+                        {t(TEXT.daily, { points: computeLeaderboardPoints(summary) })}
+                    </p>
+                )}
                 <dl>
                     <div>
                         <dt>{t(TEXT.damage)}</dt>
@@ -134,10 +146,18 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
                         {t(TEXT.home)}
                     </Link>
                 </div>
-                <button type="button" className="battle-share" onClick={challenge}>
-                    <Icon name="share" size={18} />
-                    {t(copied ? TEXT.copied : TEXT.share)}
-                </button>
+                {playback && (
+                    <div className="flex flex-wrap justify-center gap-x-5">
+                        <Link href={playback} prefetch={false} className="battle-share">
+                            <Icon name="play" size={18} />
+                            {t(TEXT.watch)}
+                        </Link>
+                        <button type="button" className="battle-share" onClick={challenge}>
+                            <Icon name="share" size={18} />
+                            {t(copied ? TEXT.copied : TEXT.share)}
+                        </button>
+                    </div>
+                )}
                 {copy && (
                     <input
                         readOnly
@@ -151,12 +171,8 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
     );
 }
 
-export function BattlePage({ initialSeed }: { initialSeed?: string }) {
-    const { locale } = useI18n();
-    const [match, setMatch] = useState(0);
-    const [seed, setSeed] = useState<string | number | undefined>(initialSeed);
-    const [level, setLevel] = useState(() => getPlayerSettings().botLevel);
-    const [paused, setPaused] = useState(false);
+export function BattlePage({ game }: { game: ComponentPropsWithoutRef<typeof GameCanvas> }) {
+    const paused = game.paused ?? false;
     const [risk, setRisk] = useState(false);
     const [best, setBest] = useState<TShotStrip>();
     const calm = usePlayerSettings((s) => s.calmHud);
@@ -164,28 +180,11 @@ export function BattlePage({ initialSeed }: { initialSeed?: string }) {
     const ref = useRef<TGameCanvasHandle>(null);
     const current = useGameStore((s) => s.battleSeed);
     const turn = useGameStore((s) => s.turn);
-    const over = useGameStore((s) => s.isGameOver);
-    const sky = pickSkyPreset(current ?? initialSeed ?? '42').id;
-
-    useEffect(() => {
-        battleMusic({ type: 'pause', paused });
-        return () => battleMusic({ type: 'pause', paused: false });
-    }, [paused]);
-
-    function restart(same: boolean) {
-        const next = same && current !== null ? current : String(Date.now());
-        const url = new URL(window.location.href);
-        url.searchParams.set('seed', String(next));
-        window.history.replaceState(window.history.state, '', url);
-        setSeed(next);
-        setMatch((n) => n + 1);
-        setLevel(getPlayerSettings().botLevel);
-        setPaused(false);
-        setResult(undefined);
-        setRisk(false);
-        setBest(undefined);
-        useGameStore.getState().resetGame();
-    }
+    // У просмотра нет собственной записи. Его итог не должен открывать финал новой арены.
+    const over = useGameStore((s) => s.isGameOver && s.replayV6?.rulesVersion === 2);
+    const sky = pickSkyPreset(current ?? game.seed ?? '42').id;
+    const restart = (same: boolean) =>
+        ref.current?.dispatch({ type: 'rematch', map: same ? 'same' : 'new' });
 
     return (
         <main
@@ -196,25 +195,23 @@ export function BattlePage({ initialSeed }: { initialSeed?: string }) {
         >
             <div className="relative h-full" inert={paused || over}>
                 <GameCanvas
-                    key={`battle-${match}`}
+                    {...game}
                     wow
                     ref={ref}
-                    seed={seed}
-                    botLevel={level}
-                    locale={locale}
-                    paused={paused}
                     onResult={setResult}
                     onBestShot={setBest}
                     onRisk={setRisk}
-                    onBattleEvent={battleMusic}
                 />
-                <BattleHud music={<MusicPlayer compact />} onPause={() => setPaused(true)} />
+                <BattleHud
+                    music={<MusicPlayer compact />}
+                    onPause={() => ref.current?.dispatch({ type: 'pause' })}
+                />
                 <BattleDeck gameApiRef={ref} risk={risk} />
                 {result && <ImpactNote key={`impact-${result.shot}`} result={result} />}
             </div>
             <BattlePause
                 open={paused}
-                onResume={() => setPaused(false)}
+                onResume={() => ref.current?.dispatch({ type: 'resume' })}
                 onRestart={() => restart(true)}
                 soundControls={<PauseSound />}
             />

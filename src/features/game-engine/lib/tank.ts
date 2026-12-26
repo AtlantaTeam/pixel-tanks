@@ -1,4 +1,3 @@
-import { settlePose, type TBattlePose } from './battle-shot';
 import { floor, rotateFigure, rotateFigureByAngle, transformPoint } from '@/shared/lib/canvas';
 import type { TCoords, TWeapon } from '@/shared/model';
 import { ENGINE_COLORS } from './engine-palette';
@@ -15,6 +14,8 @@ import {
     windFlagSide,
 } from './wind-flag';
 import { WORLD_UNITS } from './world-scale';
+import { BattlePose } from './battle-pose';
+import { launchDirection, type TBattlePose } from './battle-shot';
 
 /**
  * Тень танка от светила (#545): эллипс под корпусом на поверхности рельефа, смещённый
@@ -78,7 +79,6 @@ export function drawTankWheels(
 }
 
 export class Tank {
-    pose?: TBattlePose;
     /**
      * Коэффициент масштаба мира, которым посчитаны все размеры танка (issue #455).
      * `scale === 1` — канон прежних пиксельных констант (60×30, ствол 35×5). Меняется
@@ -111,9 +111,18 @@ export class Tank {
     gunpointY: number;
     isActive = false;
     canHarmYourself = true;
-    tankHitArea: Path2D;
+    private hitPath?: Path2D;
+    // Path2D нужен только прежним правилам. Серверный бой к нему не обращается.
+    get tankHitArea(): Path2D {
+        return (this.hitPath ??= new Path2D());
+    }
+    set tankHitArea(path: Path2D) {
+        this.hitPath = path;
+    }
     tankHitAreaCtx: CanvasRenderingContext2D | undefined;
-    currentTransformer: DOMMatrix | undefined;
+    currentTransformer: DOMMatrix | BattlePose | undefined;
+    pose?: TBattlePose;
+    private battlePose?: BattlePose;
     innerWidth: number;
     innerHeight: number;
     dx = 0;
@@ -178,7 +187,6 @@ export class Tank {
         this.gunpointWidth = WORLD_UNITS.gunpointWidth * scale;
         this.gunpointHeight = WORLD_UNITS.gunpointHeight * scale;
         this.gunpointAngle = gunpointAngle;
-        this.tankHitArea = new Path2D();
         this.weapons = weapons;
         this.tankBodyImg = tankBodyImg;
         this.gunpointImg = gunpointImg;
@@ -246,12 +254,14 @@ export class Tank {
         };
     }
 
-    calcBulletStartPos(vector?: { cos: number; sin: number }) {
-        if (vector)
+    calcBulletStartPos(direction?: { cos: number; sin: number }) {
+        if (this.pose) {
+            const vector = direction ?? launchDirection(this.gunpointAngle);
             return {
                 x: this.gunpointX + this.gunpointWidth * vector.cos,
                 y: this.gunpointY + this.gunpointWidth * vector.sin,
             };
+        }
         const { y: scrollY } = document.querySelector('.game-canvas')?.getBoundingClientRect() || {
             y: 0,
         };
@@ -264,6 +274,39 @@ export class Tank {
     fire = (weaponType: TWeapon) => {
         this.weapons = this.weapons.filter((weapon) => weapon !== weaponType);
     };
+
+    /** В v2 только шаг модели двигает танк. Перерисовка, hover и resize читают готовую позу. */
+    stepBattle(ground: Ground) {
+        const pose = (this.battlePose ??= new BattlePose(this.scale));
+        const limit = this.innerWidth - this.tankWidth;
+        if (this.dx && !this.dy) {
+            const step = Math.sign(this.dx) * Math.min(2, Math.abs(this.dx));
+            const next = Math.max(0, Math.min(limit, this.x + step));
+            this.updateWheelRotation(next - this.x);
+            this.x = next;
+            this.dx = next === 0 || next === limit ? 0 : this.dx - step;
+        }
+        pose.settle(ground.heights, this.x, this.innerHeight);
+        this.pose = pose.armor;
+        this.y = this.pose.bottom;
+        this.gunpointX = this.pose.gunX;
+        this.gunpointY = this.pose.gunY;
+        this.currentTransformer = pose;
+    }
+
+    attachSkin(
+        hull: HTMLImageElement | undefined,
+        barrel: HTMLImageElement | undefined,
+        wheel: HTMLImageElement | undefined,
+        wheels: readonly TTankWheelSpec[],
+        rotate: boolean,
+    ) {
+        this.tankBodyImg = hull;
+        this.gunpointImg = barrel;
+        this.wheelImg = wheel;
+        this.wheels = wheels;
+        this.wheelRotationEnabled = rotate;
+    }
 
     move = () => {
         const step = 2;
@@ -414,26 +457,6 @@ export class Tank {
     }
 
     recalcPosition(ctx: CanvasRenderingContext2D, ground: Ground) {
-        if (this.pose) {
-            if (this.dx) this.move();
-            settlePose(ground.heights, this.innerHeight, this.x, this.scale, this.pose);
-            const { bottom, gunX, gunY, axisX: u, axisY: v } = this.pose;
-            this.y = bottom;
-            this.gunpointX = gunX;
-            this.gunpointY = gunY;
-            // Матрица служит только рисунку. Попадания проверяются по pose.
-            const m = (this.currentTransformer ??= new DOMMatrix());
-            const cx = floor(this.x) + this.tankWidth / 2;
-            const cy = floor(this.y - this.tankHeight) + this.tankHeight;
-            m.a = m.d = u;
-            m.b = v;
-            m.c = -v;
-            m.e = this.pose.x - v * this.pose.halfHeight - u * cx + v * cy;
-            m.f = bottom - v * cx - u * cy;
-            ctx.save();
-            ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
-            return;
-        }
         const { highestPointUnderTank, ...rest } = this.getGroundUnderTankData(ground);
         if (this.dx && !this.dy) {
             this.move();
@@ -599,18 +622,14 @@ export class Tank {
     // положение корпуса, прямоугольник попадания и угол ствола.
     draw(ctx: CanvasRenderingContext2D, mousePos: TCoords | null, ground: Ground, paint = true) {
         if (paint) this.drawShadow(ctx, ground);
-        this.recalcPosition(ctx, ground);
-        if (!paint && this.pose) {
-            // Сцена получает матрицу и координаты из pose. Ей не нужны
-            // второй Path2D и два синхронных замера DOM на каждом тике.
-            ctx.restore();
-            if (mousePos && this.isActive) {
-                this.gunpointAngle = Math.atan2(
-                    floor(mousePos.y) - this.gunpointY,
-                    floor(mousePos.x) - this.gunpointX,
-                );
-            }
-            return;
+        // Позу и угол ведёт расчёт, танк рисует сцена: здесь делать нечего.
+        if (!paint && this.battlePose) return;
+        if (this.battlePose) {
+            const { a, b, c, d, e, f } = this.battlePose;
+            ctx.save();
+            ctx.transform(a, b, c, d, e, f);
+        } else {
+            this.recalcPosition(ctx, ground);
         }
         const body = this.bodyRect();
         if (paint && this.tankBodyImg) {
@@ -619,14 +638,16 @@ export class Tank {
         // Под тем же наклонным трансформом корпуса (rotateFigure выше в
         // recalcPosition), чтобы катки тоже «сидели» на склоне, не только тело.
         if (paint) drawTankWheels(ctx, this.wheelImg, this.wheels, body, this.wheelRotation);
-        this.tankHitArea = new Path2D();
-        this.tankHitArea.rect(body.x, body.y, body.width, body.height);
-        this.tankHitAreaCtx = ctx;
+        if (!this.pose) {
+            this.tankHitArea = new Path2D();
+            this.tankHitArea.rect(body.x, body.y, body.width, body.height);
+            this.tankHitAreaCtx = ctx;
+        }
         ctx.restore();
         // Мировые координаты (наклон склона уже снят restore()) — как ствол ниже.
         if (paint) this.drawWindFlag(ctx);
 
-        if (mousePos && this.isActive) {
+        if (!this.pose && mousePos && this.isActive) {
             const { x, y } = mousePos;
             const { angle } = rotateFigure(ctx, floor(x), floor(y), this.gunpointX, this.gunpointY);
             this.gunpointAngle = angle;
@@ -643,9 +664,10 @@ export class Tank {
             );
         }
         ctx.restore();
+        if (this.pose) return;
         const { y: scrollY } = document.querySelector('.game-canvas')?.getBoundingClientRect() || {
             y: 0,
         };
-        if (!this.pose) this.gunpointY += scrollY;
+        this.gunpointY += scrollY;
     }
 }

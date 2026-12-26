@@ -1,0 +1,22 @@
+import type { TDictionary } from '@/shared/lib/i18n';
+
+export const REPLAY_TEXT = {
+    pause: { ru: 'Пауза', en: 'Pause' },
+    resume: { ru: 'Продолжить', en: 'Resume' },
+    challenge: { ru: 'Побей мой бой', en: 'Beat my score' },
+    restart: { ru: 'Смотреть снова', en: 'Replay again' },
+    missing: { ru: 'Реплей не найден', en: 'Replay not found' },
+    invalid: {
+        ru: 'Ссылка повреждена или записана несовместимой версией игры — воспроизвести этот бой не получилось.',
+        en: 'We couldn’t play this battle. The link is damaged or uses an unsupported version.',
+    },
+    start: { ru: 'Сыграть самому', en: 'Play a battle' },
+    over: { ru: 'Бой завершён', en: 'Battle over' },
+    replay: { ru: 'Реплей', en: 'Replay' },
+    player: { ru: 'Игрок', en: 'Player' },
+    verified: { ru: 'Очки: {points}', en: 'Score: {points}' },
+    mismatch: {
+        ru: 'Итог не совпал с проверкой',
+        en: 'Replay result does not match the verified score',
+    },
+} satisfies TDictionary;

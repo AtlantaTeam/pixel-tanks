@@ -1,8 +1,18 @@
 import { HUD_SURFACE } from '@/shared/config';
 
-/** Факт, который несёт подсказка — единственный в своём роде носитель для AT. */
-const AIM_HINT_FACT =
-    'Прицел показывает только направление выстрела, не точку падения — доводи силу сам.';
+import { useI18n, type TDictionary } from '@/shared/lib/i18n';
+
+const TEXT = {
+    heading: { ru: 'Прицел — только направление', en: 'The arc shows your aim' },
+    hint: {
+        ru: 'точку падения не показываем — доводи сам',
+        en: 'Adjust the power to reach your target',
+    },
+    fact: {
+        ru: 'Прицел показывает только направление выстрела, не точку падения — доводи силу сам.',
+        en: 'The arc shows the direction of your shot. Adjust power to reach the target.',
+    },
+} satisfies TDictionary;
 
 /**
  * Разовая подсказка прицеливания (issue #565): показывается один раз (флаг
@@ -30,22 +40,29 @@ const AIM_HINT_FACT =
  */
 type TAimHintProps = {
     visible: boolean;
+    top?: number;
 };
 
-export function AimHint({ visible }: TAimHintProps) {
+export function AimHint({ visible, top }: TAimHintProps) {
+    const { t } = useI18n();
     if (!visible) return null;
 
     return (
         <div
             data-testid="aim-hint"
+            style={
+                top === undefined
+                    ? undefined
+                    : { top, width: 'max-content', maxWidth: 'calc(100% - 32px)' }
+            }
             aria-hidden
             className={`pointer-events-none absolute top-[252px] left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 border-2 border-accent px-3 py-2 text-center md:top-[138px] xl:top-[108px] ${HUD_SURFACE}`}
         >
             <span className="font-ui text-[11px] font-bold tracking-[0.12em] text-accent uppercase [text-shadow:var(--glow-text)]">
-                Прицел — только направление
+                {t(TEXT.heading)}
             </span>
             <span className="font-ui text-[9px] leading-tight tracking-[0.06em] text-text-dim">
-                точку падения не показываем — доводи сам
+                {t(TEXT.hint)}
             </span>
         </div>
     );
@@ -69,9 +86,10 @@ type TAimHintAnnouncerProps = {
 };
 
 export function AimHintAnnouncer({ active }: TAimHintAnnouncerProps) {
+    const { t } = useI18n();
     return (
         <span data-testid="aim-hint-live" aria-live="polite" aria-atomic="true" className="sr-only">
-            {active ? AIM_HINT_FACT : ''}
+            {active ? t(TEXT.fact) : ''}
         </span>
     );
 }

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useStore } from 'zustand';
-import { musicSet } from './music-set';
+import { useI18n } from '@/shared/lib/i18n';
 import { AUDIO_TEXT } from './audio.messages';
 import { clsx } from 'clsx';
 import { Icon } from '@/shared/ui';
@@ -28,7 +27,7 @@ type TSoundPromptProps = {
  * У главной и SoundHintToast общий флаг, чтобы не повторять подсказку.
  */
 export function SoundPrompt({ className }: TSoundPromptProps) {
-    const locale = useStore(musicSet.panel, (s) => s.locale);
+    const { locale } = useI18n();
     const seen = useSoundHintSeen();
 
     useEffect(() => {

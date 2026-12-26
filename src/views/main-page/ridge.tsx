@@ -1,19 +1,26 @@
 'use client';
 
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent } from 'react';
 import Link from 'next/link';
 import { mountMenuScene, type MenuScene } from '@/features/game-engine';
 import { MusicPlayer } from '@/features/music-player';
 import { TANK_SKINS, useTankSkinPreference } from '@/entities/tank-skins';
 import { APP_NAME } from '@/shared/config';
-import { musicSet, markSoundHintSeen } from '@/shared/lib/audio';
+import { markSoundHintSeen } from '@/shared/lib/audio';
 import { Icon } from '@/shared/ui';
 import { TEXT } from './menu.messages';
-import { rememberMenuLocale, type TMenuLocale } from './menu-locale';
+import type { TLocale } from '@/shared/model';
+import { useMenuLanguage } from './use-menu-language';
+import {
+    resolveBattleLook,
+    usePlayerSettings,
+    patchPlayerSettings,
+} from '@/shared/lib/player-settings';
+import { MAIN_TEXT } from './main.messages';
+import { SegmentedControl } from '@/shared/ui';
 import styles from './ridge.module.css';
 import fallback from './first-frame.module.css';
 
-const GAME = '/game?look=wow';
 const DESTINATIONS = [
     ['battles', '/battles'],
     ['leaders', '/leaders'],
@@ -21,8 +28,12 @@ const DESTINATIONS = [
     ['profile', '/profile'],
 ] as const;
 
-export function Ridge({ locale, daily }: { locale: TMenuLocale; daily: string }) {
-    const [lang, setLang] = useState(locale);
+export function Ridge({ language, daily }: { language?: TLocale; daily: string }) {
+    const { locale: lang, changeLanguage, t } = useMenuLanguage(language);
+    const look = usePlayerSettings((s) => s.look);
+    const level = usePlayerSettings((s) => s.botLevel);
+    const view = resolveBattleLook(look);
+    const game = '/game?look=' + view;
     const { skinId, setSkinId } = useTankSkinPreference();
     const index = Math.max(
         0,
@@ -74,19 +85,6 @@ export function Ridge({ locale, daily }: { locale: TMenuLocale; daily: string })
             scene.current = null;
         };
     }, []);
-    useEffect(() => {
-        document.documentElement.lang = lang;
-        document.title = `${APP_NAME} — ${TEXT.title[lang]}`;
-        musicSet.panel.setState({ locale: lang });
-    }, [lang]);
-
-    function changeLanguage(value: TMenuLocale) {
-        rememberMenuLocale(value);
-        const url = new URL(location.href);
-        url.searchParams.set('lang', value);
-        window.history.replaceState(null, '', url);
-        setLang(value);
-    }
     function cycle(dir: number) {
         const next = TANK_SKINS[(index + dir + TANK_SKINS.length) % TANK_SKINS.length];
         scene.current?.select(next.id, dir);
@@ -127,7 +125,7 @@ export function Ridge({ locale, daily }: { locale: TMenuLocale; daily: string })
                 </button>
             </header>
             <Link
-                href={GAME}
+                href={game}
                 className={styles.sign}
                 aria-label={TEXT.target[lang]}
                 draggable={false}
@@ -196,7 +194,7 @@ export function Ridge({ locale, daily }: { locale: TMenuLocale; daily: string })
             </div>
             <nav className={styles.actions} aria-label={TEXT.play[lang]}>
                 <Link
-                    href={GAME}
+                    href={game}
                     prefetch
                     className={`${styles.plate} ${styles.play}`}
                     onNavigate={() => scene.current?.depart()}
@@ -207,7 +205,7 @@ export function Ridge({ locale, daily }: { locale: TMenuLocale; daily: string })
                     {TEXT.play[lang]}
                 </Link>
                 <Link
-                    href={`${GAME}&seed=${daily}`}
+                    href={`${game}&seed=${daily}`}
                     className={`${styles.plate} ${styles.small}`}
                     onNavigate={() => scene.current?.depart()}
                 >
@@ -259,7 +257,39 @@ export function Ridge({ locale, daily }: { locale: TMenuLocale; daily: string })
                             </button>
                         ))}
                     </div>
-                    <Link href="/game">
+                    <div className={styles.setting}>
+                        <span>{t(MAIN_TEXT.view)}</span>
+                        <SegmentedControl
+                            label={t(MAIN_TEXT.view)}
+                            value={look}
+                            options={[
+                                { value: 'auto', label: t(MAIN_TEXT.auto) },
+                                { value: 'wow', label: t(MAIN_TEXT.wow) },
+                                { value: 'classic', label: t(MAIN_TEXT.classic) },
+                            ]}
+                            onChange={(look) => patchPlayerSettings({ look })}
+                        />
+                    </div>
+                    {view === 'wow' && (
+                        <div className={styles.setting}>
+                            <span>{t(MAIN_TEXT.difficulty)}</span>
+                            <SegmentedControl
+                                label={t(MAIN_TEXT.difficulty)}
+                                value={String(level)}
+                                options={[
+                                    { value: '1', label: t(MAIN_TEXT.rookie) },
+                                    { value: '3', label: t(MAIN_TEXT.shooter) },
+                                    { value: '5', label: t(MAIN_TEXT.expert) },
+                                ]}
+                                onChange={(id) =>
+                                    patchPlayerSettings({
+                                        botLevel: id === '5' ? 5 : id === '3' ? 3 : 1,
+                                    })
+                                }
+                            />
+                        </div>
+                    )}
+                    <Link href="/game?look=classic">
                         {TEXT.classicGame[lang]}
                         <Icon name="arrow-r" size={14} />
                     </Link>

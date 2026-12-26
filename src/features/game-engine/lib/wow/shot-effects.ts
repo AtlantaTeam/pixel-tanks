@@ -440,6 +440,11 @@ export class ShotEffects {
         this.wake.add(bullet.x, bullet.y);
     }
 
+    // Запоминаем и промежуточные позиции, когда за один кадр прошло несколько тактов.
+    track(x: number, y: number) {
+        this.wake.add(x, y);
+    }
+
     impact(bullet: Readonly<Bullet>, now: number) {
         const f = this.foci[this.next];
         this.next = (this.next + 1) % this.foci.length;
@@ -630,7 +635,9 @@ export class ShotEffects {
             this.spec,
             this.duration && this.spec.foci.length > 1
                 ? clamp(
-                      1 - (this.duration - this.wake.steps + 1) / Math.min(24, this.duration * 0.4),
+                      1 -
+                          (this.duration - (bullet?.flightTicks ?? 0)) /
+                              Math.min(24, this.duration * 0.4),
                   )
                 : 0,
         );

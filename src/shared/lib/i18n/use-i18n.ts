@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { usePlayerSettings } from '@/shared/lib/player-settings';
 import type { TLocale } from '@/shared/model';
 import { getI18n, resolveLocale } from './i18n';
@@ -13,15 +13,20 @@ function subscribe(onChange: () => void) {
 function browserLocale(): TLocale {
     return resolveLocale(
         'auto',
-        navigator.languages.length ? navigator.languages : [navigator.language],
+        navigator.languages?.length
+            ? navigator.languages
+            : navigator.language
+              ? [navigator.language]
+              : [],
     );
 }
 
-// До гидратации используем тот же язык, что и у серверного html.
-const serverLocale = (): TLocale => 'ru';
+// Один снимок на запрос, общий для серверного HTML и первого рендера в браузере.
+export const InitialLocale = createContext<TLocale>('en');
 
 export function useI18n() {
+    const initial = useContext(InitialLocale);
     const choice = usePlayerSettings((settings) => settings.locale);
-    const browser = useSyncExternalStore(subscribe, browserLocale, serverLocale);
+    const browser = useSyncExternalStore(subscribe, browserLocale, () => initial);
     return getI18n(choice === 'auto' ? browser : choice);
 }

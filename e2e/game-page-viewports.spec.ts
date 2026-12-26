@@ -33,7 +33,7 @@ for (const viewport of VIEWPORTS) {
             page.on('pageerror', (err) => consoleErrors.push(String(err)));
 
             // Относительный путь — подтягивает baseURL из playwright.config (в CI это порт 3051).
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             // Ссылка переехала в паузу (#423, handoff «Что делать в кодовой базе»):
             // плавающая иконка поверх арены перекрывала верхний HUD. Верхний HUD

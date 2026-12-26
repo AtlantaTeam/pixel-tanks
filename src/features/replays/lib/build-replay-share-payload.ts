@@ -1,22 +1,28 @@
-import { encodeReplay, type TReplay } from '@/entities/replays';
+import { encodeBattleReplay, type TReplay, type TReplayV6 } from '@/entities/replays';
+import { getI18n, type TDictionary } from '@/shared/lib/i18n';
+import type { TLocale } from '@/shared/model';
 import { APP_NAME } from '@/shared/config';
 import type { TSharePayload } from '@/shared/lib/share';
 
-export type TBuildReplayShareInput = TReplay & { origin: string };
+export type TBuildReplayShareInput = (TReplay | TReplayV6) & { origin: string; locale?: TLocale };
+
+const TEXT = {
+    title: { ru: '{name} — Реплей боя', en: '{name} — battle replay' },
+    invitation: { ru: 'Смотри мой бой в {name}!', en: 'Watch my battle in {name}!' },
+} satisfies TDictionary;
 
 /** Собирает приглашение «Поделиться» с ссылкой на покадровый реплей боя. */
 export function buildReplaySharePayload({
-    seed,
-    width,
-    height,
-    insets,
-    moves,
     origin,
+    locale = 'ru',
+    ...replay
 }: TBuildReplayShareInput): TSharePayload {
-    const code = encodeReplay({ seed, width, height, insets, moves });
+    const { t } = getI18n(locale);
+    const code = encodeBattleReplay(replay);
+    const look = replay.version === 6 && replay.rulesVersion === 2 ? '?look=wow' : '';
     return {
-        title: `${APP_NAME} — Реплей боя`,
-        text: `Смотри мой бой в ${APP_NAME}!`,
-        url: `${origin}/replay/${code}`,
+        title: t(TEXT.title, { name: APP_NAME }),
+        text: t(TEXT.invitation, { name: APP_NAME }),
+        url: `${origin}/replay/${code}${look}`,
     };
 }

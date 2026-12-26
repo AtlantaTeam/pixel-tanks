@@ -32,5 +32,7 @@ export const BATTLE_TEXT = {
     shot: { ru: 'Выстрел', en: 'Shot' },
     health: { ru: 'броня', en: 'armor' },
     share: { ru: 'Вызвать друга', en: 'Challenge a friend' },
-    copied: { ru: 'Ссылка на карту скопирована', en: 'Map link copied' },
+    watch: { ru: 'Смотреть бой', en: 'Watch replay' },
+    daily: { ru: 'Бой дня · очки {points}', en: 'Daily battle · score {points}' },
+    copied: { ru: 'Ссылка на бой скопирована', en: 'Replay link copied' },
 } satisfies TDictionary;

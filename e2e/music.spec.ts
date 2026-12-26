@@ -60,7 +60,7 @@ test('пульт поверх боя возвращает к паузе и со�
     await page.keyboard.press('Escape');
     await expect(pause).toBeVisible();
     await expect(root).toHaveAttribute('data-audio-state', 'suspended');
-    await pause.getByRole('link', { name: 'Выйти в меню' }).click();
+    await pause.getByRole('link', { name: 'В меню', exact: true }).click();
     await expect(root).toHaveAttribute('data-audio-state', 'running');
     await expect(root).toHaveAttribute('data-contexts', '1');
     expect(await starts()).toEqual(before);

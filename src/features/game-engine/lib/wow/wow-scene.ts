@@ -5,6 +5,7 @@ import { BattleRadio } from './battle-radio';
 import { TankMotion } from './tank-motion';
 import { ArenaView } from './arena-view';
 import type { EWeaponKind } from '@/shared/model';
+import type { TShotResult } from '../battle-round';
 import { Sight } from './sight';
 import { ShotStrip } from './shot-strip';
 import type { TTankSkin } from '@/entities/tank-skins';
@@ -51,13 +52,14 @@ type TSceneOptions = {
     enemy: TTankSkin;
     light?: TSceneLight;
     weather?: TPrecipPreset;
+    captureComic?: boolean;
 };
 
 export class WowScene {
     readonly wind: WindLayer;
     readonly sight = new Sight();
     readonly view: ArenaView;
-    readonly strip: ShotStrip;
+    readonly strip?: ShotStrip;
     readonly finish: Knockout;
     private readonly finale = new KnockoutArt();
     private readonly caption = new FinishCaption();
@@ -73,7 +75,7 @@ export class WowScene {
     private skyTime = -Infinity;
     private lastFlash = -Infinity;
     private zone?: TArenaZone;
-    private readonly terrain: TerrainLayer;
+    readonly terrain: TerrainLayer;
     private readonly grass: Grass;
     private readonly machines: TankLayer[];
     private readonly actors: TankMotion[];
@@ -81,11 +83,21 @@ export class WowScene {
     private aiming = false;
     private readonly radio: BattleRadio;
 
-    constructor({ seed, reduced, parts, player, enemy, light, weather }: TSceneOptions) {
+    constructor({
+        seed,
+        reduced,
+        parts,
+        player,
+        enemy,
+        light,
+        weather,
+        captureComic,
+    }: TSceneOptions) {
         this.seed = seed;
         this.finish = new Knockout(reduced);
         this.view = new ArenaView(reduced, this.finish);
         this.reduced = reduced;
+        if (captureComic) this.strip = new ShotStrip(this.view);
         this.light = light ?? computeSceneLight(seed);
         const id = this.light.preset.id;
         this.sky = new LivingSky(seed, this.light);
@@ -115,13 +127,17 @@ export class WowScene {
         this.radio = new BattleRadio(this.view, this.tanks[1], this.shots);
         this.machines = this.tanks.map((art) => new TankLayer(art));
         this.actors = [new TankMotion(this.wind), new TankMotion(this.wind)];
-        this.strip = new ShotStrip(this.view, (report, now) => {
-            this.finish.begin(report, now);
-            if (this.finish.active) this.finale.begin();
-            this.radio.receive(report, now);
-            this.actors[0].react(report, false, now);
-            this.actors[1].react(report, true, now);
-        });
+    }
+
+    /** Отчёт о выстреле один для всех очагов. На него реагируют обе машины,
+     * и в реплее тоже, где комикс не снимается. */
+    report(result: TShotResult, now: number) {
+        this.finish.begin(result, now);
+        if (this.finish.active) this.finale.begin();
+        this.radio.receive(result, now);
+        this.actors[0].react(result, false, now);
+        this.actors[1].react(result, true, now);
+        this.strip?.impact(result, now);
     }
 
     landscape(

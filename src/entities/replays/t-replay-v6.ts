@@ -16,20 +16,32 @@ export type TReplayMoveV6 = Readonly<
 >;
 
 type TReplayMode =
-    | { mode: 'daily'; seed: string; botLevel: 1; arsenal: TArsenal<TStockSlot> }
-    | { mode: 'standard'; botLevel: TBattleRules['botLevel']; arsenal: TArsenal<TStockSlot> }
+    | {
+          mode: 'daily';
+          seed: string;
+          botLevel: 1;
+          arsenal: TArsenal<TStockSlot>;
+          rulesVersion: 1 | TBattleRules['version'];
+      }
+    | { mode: 'standard'; botLevel: 1; arsenal: TArsenal<TStockSlot>; rulesVersion: 1 }
+    | {
+          mode: 'standard';
+          botLevel: TBattleRules['botLevel'];
+          arsenal: TArsenal<TStockSlot>;
+          rulesVersion: TBattleRules['version'];
+      }
     | {
           mode: 'workshop';
           botLevel: TBattleRules['botLevel'];
           arsenal: TArsenal<TStockSlot | TBattleBuild>;
+          rulesVersion: TBattleRules['version'];
       };
 
-/** Версия байтового формата независима от версии правил. Бот воспроизводится по сиду. */
+/** Версия байтового формата независима от правил. 1 — новая запись классики, 2 — единая симуляция. */
 export type TReplayV6 = Readonly<
     TReplayMode &
         Pick<TReplay, 'seed' | 'width' | 'height'> & {
             version: 6;
-            rulesVersion: TBattleRules['version'];
             insets: Readonly<TReplayInsets>;
             moves: readonly TReplayMoveV6[];
         }

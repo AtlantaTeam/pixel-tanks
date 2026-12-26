@@ -95,7 +95,7 @@ const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678
 
 const B64_VALUES = new Map([...B64_CHARS].map((char, index) => [char, index]));
 
-const toBase64Url = (bytes: Uint8Array): string => {
+export const toBase64Url = (bytes: Uint8Array): string => {
     let out = '';
     for (let i = 0; i < bytes.length; i += 3) {
         const b0 = bytes[i];
@@ -109,7 +109,7 @@ const toBase64Url = (bytes: Uint8Array): string => {
     return out;
 };
 
-const fromBase64Url = (code: string): Uint8Array | null => {
+export const fromBase64Url = (code: string): Uint8Array | null => {
     // Длина % 4 === 1 невозможна для base64 без padding: один символ — 6 бит,
     // а на байт нужно минимум 8.
     if (code.length === 0 || code.length % 4 === 1) return null;

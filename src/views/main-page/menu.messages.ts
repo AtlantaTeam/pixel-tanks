@@ -1,4 +1,4 @@
-import type { TMusicMessage } from '@/shared/lib/audio';
+import type { TDictionary } from '@/shared/lib/i18n';
 
 export const TEXT = {
     title: { ru: 'Танковая дуэль', en: 'Tank Duel' },
@@ -35,4 +35,4 @@ export const TEXT = {
     verdant: { ru: 'Изумруд', en: 'Emerald' },
     crimson: { ru: 'Багрянец', en: 'Crimson' },
     amber: { ru: 'Янтарь', en: 'Amber' },
-} satisfies Record<string, TMusicMessage>;
+} satisfies TDictionary;

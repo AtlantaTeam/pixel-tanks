@@ -3,6 +3,8 @@ import type { TReplayMove } from '@/entities/replays';
 import { EWeaponKind } from '@/shared/model';
 import {
     createReplayEngineAdapter,
+    createReplayDriverV6,
+    createClassicReplayDriver,
     ReplayDriver,
     REPLAY_MOVE_DELAY_MS,
     type TReplayEngine,
@@ -205,4 +207,48 @@ describe('createReplayEngineAdapter', () => {
 
         expect(game.onFire).not.toHaveBeenCalled();
     });
+});
+
+it('плеер v6 ждёт готовности и передаёт точный слот, не пропускает отвергнутый ход', () => {
+    const move = { kind: 'fire', slot: 4, angle: -0.65, power: 7 } as const;
+    const play = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    const game = { simulation: { ready: false, play } };
+    const driver = createReplayDriverV6([move], game, 0);
+    expect(driver.tick(0)).toBe(false);
+    expect(play).not.toHaveBeenCalled();
+    game.simulation.ready = true;
+    expect(driver.tick(1)).toBe(false);
+    expect(driver.isFinished).toBe(false);
+    expect(driver.tick(2)).toBe(true);
+    expect(play).toHaveBeenLastCalledWith(move);
+    expect(driver.isFinished).toBe(true);
+});
+
+it('после фугаса в классике v6 берёт второй фугас из слота 4, хотя первым остался мощный заряд', () => {
+    const heavy = { id: 2, name: 'Мощный', kind: EWeaponKind.Heavy };
+    const explosive = { id: 8, name: 'Фугас', kind: EWeaponKind.HighExplosive };
+    const game = {
+        leftTank: {
+            isActive: true,
+            dx: 0,
+            dy: 0,
+            weapons: [heavy, explosive],
+            gunpointAngle: 0,
+            power: 10,
+        },
+        rightTank: { dx: 0, dy: 0 },
+        ground: { isFalling: false },
+        isFireMode: false,
+        isMoveMode: false,
+        changeTankPosition: vi.fn(),
+        onFire: vi.fn(),
+    };
+    const driver = createClassicReplayDriver(
+        [{ kind: 'fire', slot: 4, angle: -0.65, power: 7 }],
+        game,
+        0,
+    );
+    expect(driver.tick(0)).toBe(true);
+    expect(game.onFire).toHaveBeenCalledWith(explosive);
+    expect(game.leftTank.power).toBe(7);
 });

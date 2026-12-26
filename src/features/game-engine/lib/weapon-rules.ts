@@ -1,3 +1,4 @@
+import { battleSqrt } from './battle-math';
 import {
     EWeaponKind,
     WEAPON_KIND_ORDER,
@@ -81,7 +82,7 @@ export function distanceToArmor(x: number, y: number, box: TArmorBox): number {
     const dy = y - box.y;
     const u = Math.max(0, Math.abs(dx * box.axisX + dy * box.axisY) - box.halfWidth);
     const v = Math.max(0, Math.abs(dy * box.axisX - dx * box.axisY) - box.halfHeight);
-    return Math.sqrt(u * u + v * v);
+    return battleSqrt(u * u + v * v);
 }
 
 /** Один выстрел разрешается по положению ДО осыпания. У кластера

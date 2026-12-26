@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SkyBackground } from '@/features/game-engine';
 import { getAudioEngine } from '@/shared/lib/audio';
+import { useI18n } from '@/shared/lib/i18n';
+import { TEXT } from './kids.messages';
 import { Icon } from '@/shared/ui';
 import { MINUTES, type TMinutes, type TPlayers } from './model/kids-game';
 import { attachKidsControls, HOLD_MS } from './lib/kids-controls';
@@ -40,6 +42,7 @@ function TinyTank({ right = false }: { right?: boolean }) {
 }
 
 export function KidsPage() {
+    const { t } = useI18n();
     const router = useRouter();
     const [players, setPlayers] = useState<TPlayers>(1);
     const [minutes, setMinutes] = useState<TMinutes>(5);
@@ -91,11 +94,7 @@ export function KidsPage() {
                 ref={canvas}
                 data-testid="kids-arena"
                 className={styles.arena}
-                aria-label={
-                    players === 2
-                        ? 'Танчики на песке. У каждого своя половина экрана.'
-                        : 'Танчики на песке'
-                }
+                aria-label={t(players === 2 ? TEXT.arenaTogether : TEXT.arena)}
             />
             <svg aria-hidden="true" className={styles.hold} viewBox="0 0 48 48">
                 <circle cx="24" cy="24" r="20" fill="#06284e80" stroke="#fff9" strokeWidth="3" />
@@ -114,14 +113,14 @@ export function KidsPage() {
             {phase === 'setup' && (
                 <div className={styles.setup}>
                     <section className={styles.card}>
-                        <h1>Танчики для малышей</h1>
-                        <div className={styles.modes} role="group" aria-label="Сколько игроков">
+                        <h1>{t(TEXT.title)}</h1>
+                        <div className={styles.modes} role="group" aria-label={t(TEXT.players)}>
                             <button
                                 type="button"
                                 aria-pressed={players === 1}
                                 onClick={() => setPlayers(1)}
                             >
-                                <TinyTank /> Один
+                                <TinyTank /> {t(TEXT.one)}
                             </button>
                             <button
                                 type="button"
@@ -132,16 +131,12 @@ export function KidsPage() {
                                     <TinyTank />
                                     <TinyTank right />
                                 </span>{' '}
-                                Вдвоём
+                                {t(TEXT.two)}
                             </button>
                         </div>
-                        <p>
-                            {players === 1
-                                ? 'Коснитесь экрана, и танчик сам выстрелит. Здесь никто не проиграет.'
-                                : 'Ловите мяч на своей половине. Держите палец — у друга появится светлячок. Коснитесь вместе для сюрприза!'}
-                        </p>
+                        <p>{t(players === 1 ? TEXT.hint : TEXT.hintTogether)}</p>
                         <fieldset>
-                            <legend>Время игры</legend>
+                            <legend>{t(TEXT.duration)}</legend>
                             <div className={styles.options}>
                                 {MINUTES.map((n) => (
                                     <button
@@ -150,18 +145,18 @@ export function KidsPage() {
                                         aria-pressed={minutes === n}
                                         onClick={() => setMinutes(n)}
                                     >
-                                        {n} мин
+                                        {t(TEXT.minutes, { n })}
                                     </button>
                                 ))}
                             </div>
                         </fieldset>
                         <label className={styles.sound}>
                             <input type="checkbox" ref={sound} defaultChecked />
-                            Тихие звуки
+                            {t(TEXT.soft)}
                         </label>
                         <button className={styles.start} type="button" onClick={start}>
                             <Icon name="play" size={18} />
-                            Начать игру
+                            {t(TEXT.start)}
                         </button>
                         <div className={styles.hint}>
                             <svg
@@ -175,7 +170,7 @@ export function KidsPage() {
                             >
                                 <path d="M3 20V3h17M9 17V9h8M9 9l15 15" />
                             </svg>
-                            <span>Для выхода удерживайте верхний левый угол 3 секунды.</span>
+                            <span>{t(TEXT.exit)}</span>
                         </div>
                     </section>
                 </div>

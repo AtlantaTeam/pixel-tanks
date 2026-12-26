@@ -3,7 +3,6 @@ import type { TTankWheelSpec as TSkinWheelSpec } from '@/entities/tank-skins';
 import { transformPoint } from '@/shared/lib/canvas';
 import { createSeededRandom } from '@/shared/lib/random';
 import { EWeaponKind, type TWeapon } from '@/shared/model';
-import { emptyPose } from './battle-shot';
 import { ENGINE_COLORS } from './engine-palette';
 import { Ground } from './ground';
 import { drawTankWheels, Tank, wheelRotationDelta, type TTankWheelSpec } from './tank';
@@ -118,7 +117,6 @@ class DrawCtxStub {
     save() {}
     restore() {}
     setTransform() {}
-    transform() {}
     beginPath() {}
     closePath() {}
     drawImage(_img: unknown, x: number, y: number, w: number, h: number) {
@@ -181,22 +179,6 @@ const slopedGround = (rise = 0.35) => {
 
 // Изображение корпуса, чтобы сработала ветка ctx.drawImage в Tank.draw.
 const bodyImg = {} as HTMLImageElement;
-
-describe('Наведение на склоне в новом бою', () => {
-    it('берёт угол от оси пушки после осадки и не уводит ствол на чужом ходу', () => {
-        const tank = new Tank(200, HEIGHT - 100, WIDTH, HEIGHT, 0, [WEAPON]);
-        const ground = slopedGround();
-        const { ctx } = makeRecordingCtx();
-        tank.pose = emptyPose();
-        tank.isActive = true;
-        tank.draw(ctx, { x: 620.5, y: 121.7 }, ground, false);
-        const angle = Math.atan2(121 - tank.pose.gunY, 620 - tank.pose.gunX);
-        expect(tank.gunpointAngle).toBe(angle);
-        tank.isActive = false;
-        tank.draw(ctx, { x: 33, y: 54 }, ground, false);
-        expect(tank.gunpointAngle).toBe(angle);
-    });
-});
 
 describe('Tank — масштаб мира (issue #455)', () => {
     it('без scale (дефолт) размеры равны канону прежних констант', () => {

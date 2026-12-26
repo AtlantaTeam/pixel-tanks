@@ -12,9 +12,7 @@ export const KNOCKOUT_MS = 2650;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const arc = (x: number) => 4 * x * (1 - x);
 
-type TLoop = Pick<GamePlay, 'paused' | 'rafTimerId'> & {
-    callbacks: Pick<GamePlay['callbacks'], 'onKnockout'>;
-};
+type TLoop = Pick<GamePlay, 'isPaused' | 'rafTimerId'>;
 
 /** Добивание в часах сцены. Ни одной записи в модель боя. В начале
  * короткий стоп-кадр, затем огонь и искры идут в треть скорости.
@@ -46,18 +44,18 @@ export class Knockout {
     /** Вызвать после stop() вместо немедленного открытия итога. Продлеваем
      * только показ сцены. Отменой кадра при размонтировании по-прежнему
      * владеет GamePlay.destroy, пауза не съедает остаток анимации. */
-    extend(loop: TLoop, now: number, draw: (at: number) => void): boolean {
+    extend(loop: TLoop, now: number, draw: (at: number) => void, done: () => void): boolean {
         if (!this.result || this.reduced || now - this.start >= KNOCKOUT_MS) return false;
         let previous = performance.now();
         const tick = (ts: number) => {
             const dt = Math.min(100, Math.max(0, ts - previous));
             previous = ts;
-            if (!loop.paused) {
+            if (!loop.isPaused) {
                 now += dt;
                 draw(now);
                 if (now - this.start >= KNOCKOUT_MS) {
                     loop.rafTimerId = undefined;
-                    loop.callbacks.onKnockout?.();
+                    done();
                     return;
                 }
             }

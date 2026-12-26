@@ -1,12 +1,18 @@
+'use client';
 import Link from 'next/link';
+import type { TLocale } from '@/shared/model';
+import { useMenuLanguage } from './use-menu-language';
+import { MAIN_TEXT } from './main.messages';
+import { TEXT } from './menu.messages';
 import { DailyChallengeLink } from '@/features/daily-challenge';
 import { MusicPlayer } from '@/features/music-player';
 import { TankSkinPicker } from '@/features/tank-skin-select';
 import { APP_NAME } from '@/shared/config';
 import { SoundPrompt } from '@/shared/lib/audio';
-import { buttonClasses } from '@/shared/ui';
+import { SegmentedControl, buttonClasses } from '@/shared/ui';
 
-export function ClassicMenu() {
+export function ClassicMenu({ language }: { language?: TLocale }) {
+    const { locale, t, changeLanguage } = useMenuLanguage(language);
     return (
         <main className="relative flex min-h-dvh flex-col items-center justify-center gap-5 overflow-hidden px-4 py-6 sm:px-6 lg:gap-4 lg:py-4">
             {/* Пульсирующее радиальное свечение в тон арта */}
@@ -48,22 +54,18 @@ export function ClassicMenu() {
                 на десктопе — всё ещё мышь, а планшет в альбомной — всё ещё палец. На тач-
                 устройствах прежний текст обещал мышь и колесо, которых там нет вовсе (#521). */}
             <p className="max-w-prose text-center text-text-muted lg:max-w-3xl lg:text-sm pointer-coarse:hidden">
-                Танковая дуэль на Canvas. Управление: мышь — угол, колесо — мощность, клик —
-                выстрел. Стрелки — точная настройка угла/мощности, Ctrl+стрелки — смена оружия /
-                перемещение танка, Enter или Space — выстрел.
+                {t(MAIN_TEXT.mouse)}
             </p>
             <p className="hidden max-w-prose text-center text-text-muted lg:max-w-3xl lg:text-sm pointer-coarse:block">
-                Танковая дуэль на Canvas. Управление: тяни пальцем по арене — направление и длина
-                оттяжки задают угол и силу, отпусти — выстрел. Стрелки на палубе — точная настройка,
-                там же смена оружия и перемещение танка.
+                {t(MAIN_TEXT.touch)}
             </p>
 
             <div className="flex w-full flex-col items-center gap-8 sm:flex-col-reverse lg:gap-5">
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Link href="/game" className={buttonClasses('primary', 'md')}>
-                        Начать игру
+                    <Link href="/game?look=classic" className={buttonClasses('primary', 'md')}>
+                        {t(MAIN_TEXT.start)}
                     </Link>
-                    <DailyChallengeLink />
+                    <DailyChallengeLink look="classic" />
                     {/* Полная загрузка нужна для отдельного viewport. При мягком переходе
                         Next может повторно использовать метаданные обычного /game. */}
                     {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- нужен новый документ с отдельным viewport */}
@@ -82,10 +84,24 @@ export function ClassicMenu() {
                             <path fill="#ff96ad" d="M6 0h4v3h3v2h1v3h-3v3H5V8H2V5h1V3h3z" />
                             <path fill="#ffdc54" d="M6 4h4v4H6z" />
                         </svg>
-                        Для малышей
+                        {t(TEXT.kids)}
                     </a>
                 </div>
 
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                    <Link href="/" className={buttonClasses('ghost', 'sm')}>
+                        {t(MAIN_TEXT.live)}
+                    </Link>
+                    <SegmentedControl
+                        label={t(TEXT.language)}
+                        value={locale}
+                        options={[
+                            { value: 'ru', label: 'RU' },
+                            { value: 'en', label: 'EN' },
+                        ]}
+                        onChange={changeLanguage}
+                    />
+                </div>
                 <TankSkinPicker />
             </div>
         </main>

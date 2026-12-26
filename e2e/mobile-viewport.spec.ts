@@ -10,7 +10,7 @@ for (const viewport of VIEWPORTS) {
         test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
         test(`нет горизонтального скролла и HUD виден целиком`, async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const hud = page.getByTestId('game-hud');
             await expect(hud).toBeVisible();
@@ -50,7 +50,7 @@ test.describe('Нижняя граница 320px — приоритет сбро
     test.use({ viewport: { width: 320, height: 640 } });
 
     test('панель влезает без переполнения, второстепенное схлопнуто', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('top-hud-mobile')).toBeVisible();
 
         const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -70,7 +70,7 @@ test.describe('390px — сброшенное на 320 возвращается'
     test.use({ viewport: { width: 390, height: 844 } });
 
     test('подписи ячеек и кнопки ± видны', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('top-hud-mobile')).toBeVisible();
 
         const label = page.getByTestId('top-hud-mobile').getByText('Угол', { exact: true });

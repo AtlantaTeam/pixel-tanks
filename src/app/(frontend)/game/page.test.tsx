@@ -11,11 +11,16 @@ describe('Выбор вида арены по адресу', () => {
         expect(page.props).toEqual({ seed: '42', wow: true });
     });
 
-    it.each([undefined, '', 'WOW', 'other', ['wow', 'wow']].map((look) => ({ look })))(
-        'оставляет обычную арену при значении %j',
+    it('включает классические правила только по явной ссылке', async () => {
+        const page = await Page({ searchParams: Promise.resolve({ look: 'classic', seed: '42' }) });
+        expect(page.props).toEqual({ seed: '42', wow: false });
+    });
+
+    it.each([undefined, 'auto', '', 'WOW', 'other', ['wow', 'wow']].map((look) => ({ look })))(
+        'показывает арену выпуска при значении %j',
         async ({ look }) => {
             const page = await Page({ searchParams: Promise.resolve({ look }) });
-            expect(page.props.wow).toBe(false);
+            expect(page.props.wow).toBe(true);
         },
     );
 });

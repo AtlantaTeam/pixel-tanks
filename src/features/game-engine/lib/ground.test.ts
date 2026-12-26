@@ -11,6 +11,25 @@ const SETTLE_CAP_FRAMES = 200;
 const WIDTH = 800;
 const HEIGHT = 600;
 
+it('полоса v2 и полный проход одинаково осаживают перекрывающиеся и крайние воронки', () => {
+    const original = new Ground(WIDTH, HEIGHT, createSeededRandom('4196'));
+    const simulated = new Ground(WIDTH, HEIGHT, createSeededRandom('4196'));
+    simulated.stepBattle();
+    for (let step = 0; step < 160; step++) {
+        if (step === 0 || step === 20 || step === 36 || step === 42) {
+            const x = step === 0 ? 0 : step === 42 ? WIDTH - 1 : 350 + step;
+            for (const ground of [original, simulated])
+                ground.fall(x, HEIGHT - ground.heights[x], 45);
+        }
+        original.beginFrame();
+        original.syncHeights();
+        simulated.stepBattle();
+        expect(simulated.isFalling).toBe(original.isFalling);
+        expect(simulated.heights.every((h, x) => h === original.heights[x])).toBe(true);
+    }
+    expect(simulated.isFalling).toBe(false);
+});
+
 describe('Ground.generate', () => {
     it('генерирует идентичный массив высот для одного seed', () => {
         const first = new Ground(WIDTH, HEIGHT, createSeededRandom(42));

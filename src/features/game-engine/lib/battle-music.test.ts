@@ -1,78 +1,76 @@
 import { battleMusic, musicSet } from '@/shared/lib/audio';
-import { createSeededRandom } from '@/shared/lib/random';
+import { EWeaponKind } from '@/shared/model';
+import { BattleEvents } from '../model/battle-events';
+import { BattleSimulation } from '../model/battle-simulation';
 import { useGameStore } from '../model/game.store';
-import { bindBattleMusic, scoreShot } from './battle-music';
-import { Bullet } from './bullet';
-import { Ground } from './ground';
-import { Tank } from './tank';
-import type { GamePlay } from './game-play';
+import { bindBattleMusic } from './battle-music';
 import { pickSkyPreset } from './sky-preset';
 
 afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
     useGameStore.getState().resetGame();
+    musicSet.panel.setState(musicSet.panel.getInitialState(), true);
 });
 
-it('связывает реальное небо и ход боя со звуком, отписывается при уходе', () => {
+it('берёт небо с карты и не озвучивает повторные проекции тех же событий в HUD', () => {
     const event = vi.spyOn(musicSet, 'event');
-    const off = bindBattleMusic(42, true, battleMusic);
+    const leave = bindBattleMusic(42, true);
     const store = useGameStore.getState();
     store.startGame();
     expect(musicSet.panel.getState().scene).toMatchObject({
         sky: pickSkyPreset(42).id,
         classic: false,
     });
+    const source = new BattleEvents(battleMusic);
+    source.turn('player', 0);
     store.setAngle(-0.7);
-    expect(event).toHaveBeenLastCalledWith({ type: 'aim' });
+    source.turn('enemy', -0.1);
     store.setTurn('enemy');
-    expect(event).toHaveBeenLastCalledWith({ type: 'bot' });
     store.applyDamage('player', 77);
-    expect(event).toHaveBeenLastCalledWith({ type: 'health', low: true });
     store.applyDamage('enemy', 100);
-    expect(event).toHaveBeenLastCalledWith({ type: 'victory' });
-    off?.();
-    event.mockClear();
-    store.setTurn('player');
-    expect(event).not.toHaveBeenCalled();
+    expect(event.mock.calls.map(([e]) => e.type)).toEqual(['aim', 'bot']);
+    leave();
+    expect(musicSet.world.active).toBe(false);
 });
 
-it('прогнозирует длительность штатными шагами, не сдвигая снаряд', () => {
-    vi.stubGlobal(
-        'Path2D',
-        class {
-            addPath() {}
-            rect() {}
+it('даёт ровно один звук выстрела и музыкальный акцент на три очага, длительность совпадает с полётом', () => {
+    const play = vi.spyOn(musicSet.world, 'shot');
+    const hit = vi.spyOn(musicSet.world, 'impact');
+    const move = vi.spyOn(musicSet.world, 'move');
+    const event = vi.spyOn(musicSet, 'event');
+    const leave = bindBattleMusic('42', true);
+    const battle = new BattleSimulation(
+        {
+            seed: '42',
+            width: 390,
+            height: 844,
+            insets: { top: 112, bottom: 208 },
+            mode: 'standard',
+            botLevel: 1,
         },
+        new BattleEvents(battleMusic),
     );
-    const ground = new Ground(800, 600, createSeededRandom(42));
-    const shooter = new Tank(100, 400, 800, 600, -Math.PI / 4, []);
-    const target = new Tank(600, 400, 800, 600, Math.PI, []);
-    shooter.power = 13;
-    const wind = 0.013;
-    const bullet = new Bullet(800, 600, ground, shooter, target, wind);
-    const ctx = {
-        save() {},
-        restore() {},
-        setTransform() {},
-        isPointInPath: () => false,
-    } as unknown as CanvasRenderingContext2D;
-    const game = { bullet, ctx, wind, callbacks: { onBattleEvent: battleMusic } } as GamePlay;
-    const event = vi.spyOn(musicSet, 'event');
-    vi.spyOn(musicSet, 'hasLayers').mockReturnValue(true);
-    const initial = [bullet.x, bullet.y, bullet.dx, bullet.dy];
-    scoreShot(game, shooter, ground);
-    expect([bullet.x, bullet.y, bullet.dx, bullet.dy]).toEqual(initial);
+    expect(battle.play({ kind: 'move', delta: 150 })).toBe(true);
+    for (let i = 0; i < 200 && !battle.ready; i++) battle.step();
+    expect(move).toHaveBeenCalledOnce();
+    expect(battle.play({ kind: 'fire', slot: 2, angle: -Math.PI / 4, power: 7 })).toBe(true);
     let ticks = 0;
-    do {
-        bullet.move();
-        ticks++;
-    } while (ticks < 1200 && !bullet.isHit(ctx));
-    expect(event).toHaveBeenCalledWith({ type: 'shot', seconds: expect.closeTo(ticks / 60, 10) });
+    while (battle.stage === 'flight' && ticks++ < 1200) battle.step();
+    expect(play).toHaveBeenCalledOnce();
+    expect(play).toHaveBeenCalledWith(
+        EWeaponKind.Cluster,
+        expect.closeTo(ticks * 0.015, 10),
+        expect.any(Number),
+    );
+    for (let i = 0; i < 400 && battle.bullet; i++) battle.step();
+    expect(hit.mock.calls.map((call) => call[2])).toEqual([0, 1, 2]);
+    expect(event.mock.calls.filter(([e]) => e.type === 'impact')).toHaveLength(1);
+    leave();
 });
 
-it('не считает прогноз при выключенном треке', () => {
-    const event = vi.spyOn(musicSet, 'event');
-    scoreShot({ bullet: {}, ctx: {} } as GamePlay, {} as Tank, {} as Ground);
-    expect(event).not.toHaveBeenCalled();
+it('плеер старой записи без погоды не получает дождь и звуки мира', () => {
+    const leave = bindBattleMusic('3', false, false);
+    expect(musicSet.panel.getState().scene).toMatchObject({ classic: true, weather: undefined });
+    expect(musicSet.world.active).toBe(false);
+    leave();
 });

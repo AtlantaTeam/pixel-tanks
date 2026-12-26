@@ -1,5 +1,6 @@
 import { POWER_MAX, POWER_MIN } from '@/shared/config';
 import type { TCoords } from '@/shared/model';
+import { battleAtan2, battleSqrt } from './battle-math';
 
 export type TDragAim = {
     angle: number;
@@ -7,6 +8,7 @@ export type TDragAim = {
 };
 
 export type TDragAimOptions = {
+    deterministic?: boolean;
     /** Порог в px, ниже которого жест считается случайным тапом, а не оттяжкой */
     minDragDistance: number;
     /** Сколько px оттяжки дают одну единицу мощности */
@@ -38,11 +40,13 @@ export function calculateDragAim(
     };
     const aimDx = start.x - current.x;
     const aimDy = start.y - current.y;
-    const distance = Math.hypot(aimDx, aimDy);
+    const distance = options.deterministic
+        ? battleSqrt(aimDx * aimDx + aimDy * aimDy)
+        : Math.hypot(aimDx, aimDy);
     if (distance < minDragDistance) return null;
 
     return {
-        angle: Math.atan2(aimDy, aimDx),
+        angle: (options.deterministic ? battleAtan2 : Math.atan2)(aimDy, aimDx),
         power: Math.min(powerMax, Math.max(powerMin, Math.round(distance / pixelsPerPowerUnit))),
     };
 }

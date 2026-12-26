@@ -1,17 +1,14 @@
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { APP_NAME } from '@/shared/config';
-import { MainPage, MENU_TEXT, menuLocale } from '@/views/main-page';
+import { MainPage, MENU_TEXT } from '@/views/main-page';
+
+import { getRequestLocale } from './request-locale';
 
 type TProps = { searchParams: Promise<{ look?: string; lang?: string; mode?: string }> };
 
-async function language({ searchParams }: TProps) {
-    const [{ lang }, jar, request] = await Promise.all([searchParams, cookies(), headers()]);
-    return menuLocale(lang ?? jar.get('pt-locale')?.value, request.get('accept-language'));
-}
-
-export async function generateMetadata(props: TProps): Promise<Metadata> {
-    const lang = await language(props);
+export async function generateMetadata(): Promise<Metadata> {
+    const lang = await getRequestLocale();
     const title = `${APP_NAME} — ${MENU_TEXT.title[lang]}`;
     const description = MENU_TEXT.description[lang];
     const host = (await headers()).get('host');
@@ -40,8 +37,11 @@ export async function generateMetadata(props: TProps): Promise<Metadata> {
 }
 
 export default async function Page(props: TProps) {
-    const { look, mode } = await props.searchParams;
+    const { look, lang } = await props.searchParams;
     return (
-        <MainPage locale={await language(props)} classic={look === 'classic' || mode === 'kids'} />
+        <MainPage
+            classic={look === 'classic'}
+            language={lang === 'ru' || lang === 'en' ? lang : undefined}
+        />
     );
 }

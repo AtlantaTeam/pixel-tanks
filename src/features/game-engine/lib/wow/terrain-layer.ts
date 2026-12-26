@@ -41,6 +41,8 @@ export class TerrainLayer {
     private scars = new Uint16Array(0);
     private zoom = 1;
     private nightEdge = 0;
+    private pendingFrom = -1;
+    private pendingTo = -1;
 
     constructor(
         sheet: HTMLImageElement,
@@ -68,6 +70,15 @@ export class TerrainLayer {
         this.phase = phase;
     }
 
+    /** Несколько тактов осыпания могут прийтись на один кадр. Не теряем
+     * столбцы, успевшие остановиться на промежуточном такте. */
+    includeFall({ fallingFrom, fallingTo }: TRelief) {
+        if (fallingFrom < 0) return;
+        this.pendingFrom =
+            this.pendingFrom < 0 ? fallingFrom : Math.min(this.pendingFrom, fallingFrom);
+        this.pendingTo = Math.max(this.pendingTo, fallingTo);
+    }
+
     draw(
         ctx: CanvasRenderingContext2D,
         width: number,
@@ -75,7 +86,11 @@ export class TerrainLayer {
         ground: TRelief,
         nightEdge = 0,
     ) {
-        const { heights, fallingFrom, fallingTo } = ground;
+        this.includeFall(ground);
+        const { heights } = ground;
+        const fallingFrom = this.pendingFrom;
+        const fallingTo = this.pendingTo;
+        this.pendingFrom = this.pendingTo = -1;
         let from = fallingFrom,
             to = fallingTo;
         if (

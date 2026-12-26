@@ -1,5 +1,6 @@
-import { headers, cookies } from 'next/headers';
-import { menuLocale, MENU_TEXT } from '@/views/main-page';
+import { MENU_TEXT } from '@/views/main-page';
+import { LocaleProvider } from '@/shared/lib/i18n';
+import { getRequestLocale } from './request-locale';
 import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { QueryProvider } from '@/shared/api';
@@ -8,13 +9,8 @@ import { MusicSession } from '@/features/music-player';
 import { AudioUnlock } from '@/shared/lib/audio';
 import '../globals.css';
 
-async function requestLanguage() {
-    const [jar, request] = await Promise.all([cookies(), headers()]);
-    return menuLocale(jar.get('pt-locale')?.value, request.get('accept-language'));
-}
-
 export async function generateMetadata(): Promise<Metadata> {
-    const lang = await requestLanguage();
+    const lang = await getRequestLocale();
     return {
         metadataBase: new URL('https://pixeltanks.ru'),
         title: `${APP_NAME} — ${MENU_TEXT.title[lang]}`,
@@ -42,8 +38,9 @@ export default async function FrontendLayout({
     music: React.ReactNode;
     children: React.ReactNode;
 }>) {
+    const locale = await getRequestLocale();
     return (
-        <html lang={await requestLanguage()} suppressHydrationWarning>
+        <html lang={locale} suppressHydrationWarning>
             {/* Preload основных woff2 — вернули автоматику next/font, потерянную при
                 самостоятельном хостинге шрифтов: без него браузер узнаёт о шрифтах только
                 после загрузки и парса CSS, старт загрузки позже и дольше FOUT при
@@ -82,14 +79,16 @@ export default async function FrontendLayout({
                 />
             </head>
             <body className="font-ui antialiased">
-                <QueryProvider>
-                    <AudioUnlock />
-                    <Suspense fallback={null}>
-                        <MusicSession />
-                    </Suspense>
-                    {children}
-                    {music}
-                </QueryProvider>
+                <LocaleProvider locale={locale}>
+                    <QueryProvider>
+                        <AudioUnlock />
+                        <Suspense fallback={null}>
+                            <MusicSession />
+                        </Suspense>
+                        {children}
+                        {music}
+                    </QueryProvider>
+                </LocaleProvider>
             </body>
         </html>
     );

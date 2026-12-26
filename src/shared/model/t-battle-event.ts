@@ -9,6 +9,8 @@ export type TBattleOutcome = 'victory' | 'defeat' | 'draw';
 /** Номер выстрела общий для сторон и всех очагов одного снаряда. */
 type TShot = TCoords & {
     shotId: number;
+    /** Ширина логического мира для панорамы звука. */
+    width?: number;
     side: TSide;
     weapon: EWeaponKind;
     slot: number;
@@ -21,7 +23,9 @@ type TAim = { angle: number; power: number };
 export type TBattleEvent = Readonly<
     | { type: 'turn'; side: TSide; wind: number }
     | ({ type: 'aim'; side: TSide; active: boolean; weapon: EWeaponKind; slot: number } & TAim)
-    | { type: 'move'; side: TSide; delta: number }
+    | { type: 'move'; side: TSide; delta: number; slope?: number }
+    | { type: 'settle'; slope: number; pan: number }
+    | { type: 'reply'; mood: 'happy' | 'angry' | 'sarcasm'; text: string }
     | ({ type: 'shot'; flightMs: number } & TShot & TAim)
     | ({ type: 'flight'; phase: 'start' | 'end' } & TShot)
     | ({ type: 'explosion'; focus: number; radius: number } & TShot)

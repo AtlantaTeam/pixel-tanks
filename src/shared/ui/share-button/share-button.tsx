@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { clsx } from 'clsx';
+import { useI18n, type TMessage } from '@/shared/lib/i18n';
 import { shareLink, type TSharePayload, type TShareStatus } from '@/shared/lib/share';
 import { Button, type TButtonVariant } from '../button';
 
@@ -21,9 +22,12 @@ type TShareButtonProps = {
     fullWidth?: boolean;
 };
 
-const STATUS_HINT: Partial<Record<TShareStatus, string>> = {
-    copied: 'Ссылка скопирована в буфер обмена',
-    unavailable: 'Не удалось поделиться — скопируйте ссылку из адресной строки',
+const STATUS_HINT: Partial<Record<TShareStatus, TMessage>> = {
+    copied: { ru: 'Ссылка скопирована в буфер обмена', en: 'Link copied to clipboard' },
+    unavailable: {
+        ru: 'Не удалось поделиться — скопируйте ссылку из адресной строки',
+        en: 'Sharing is unavailable. Copy the link from the address bar.',
+    },
 };
 
 /**
@@ -37,6 +41,7 @@ export function ShareButton({
     variant = 'ghost',
     fullWidth = false,
 }: TShareButtonProps) {
+    const { t } = useI18n();
     const [status, setStatus] = useState<TShareStatus | 'idle'>('idle');
 
     const handleShare = async () => {
@@ -71,7 +76,7 @@ export function ShareButton({
             </Button>
             {hint ? (
                 <p className="text-[10px] text-text-muted" aria-live="polite">
-                    {hint}
+                    {t(hint)}
                 </p>
             ) : null}
         </div>

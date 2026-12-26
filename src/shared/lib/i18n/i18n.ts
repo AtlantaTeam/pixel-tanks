@@ -13,7 +13,26 @@ export function resolveLocale(
         const language = tag.trim().split('-')[0].toLowerCase();
         if (language === 'ru' || language === 'en') return language;
     }
-    return 'ru';
+    return 'en';
+}
+
+/** Подсказка первому HTML. В куке только явный выбор языка, настройки живут в общем сторе. */
+export const LOCALE_COOKIE = 'pt-locale';
+
+export function requestLocale(choice: string | undefined, acceptLanguage: string | null): TLocale {
+    if (choice === 'ru' || choice === 'en') return choice;
+    const languages = (acceptLanguage ?? '')
+        .split(',')
+        .map((entry) => {
+            const [tag, weight] = entry.trim().split(/\s*;\s*q=/i);
+            return { tag, q: weight === undefined ? 1 : Number(weight) };
+        })
+        .filter(({ q }) => q > 0 && q <= 1)
+        .sort((a, b) => b.q - a.q);
+    return resolveLocale(
+        'auto',
+        languages.map(({ tag }) => tag),
+    );
 }
 
 function createI18n(locale: TLocale) {

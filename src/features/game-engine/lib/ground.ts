@@ -3,6 +3,7 @@ import type { TSeededRandom } from '@/shared/lib/random';
 import { computeTerrainHeights, EMPTY_ARENA_INSETS, type TArenaInsets } from './arena-insets';
 import { withAlpha } from './sky-celestial';
 import type { TGroundTintLayer } from './scene-light';
+import { battleSqrt } from './battle-math';
 
 type TExplosion = {
     bulletY: number;
@@ -132,6 +133,31 @@ export class Ground {
     private layerCanvas: HTMLCanvasElement | null = null;
     private layerCtx: CanvasRenderingContext2D | null = null;
     private layerDirty = true;
+    private simulated = false;
+    private snapshotDirty = true;
+    private dirtyFrom = Infinity;
+    private dirtyTo = -1;
+
+    /** В v2 осыпание идёт по тактам модели. Рисунок только обновляет кэш слоя. */
+    stepBattle() {
+        this.simulated = true;
+        this.beginFrame();
+        if (this.layerDirty) this.snapshotDirty = true;
+        this.syncHeights();
+    }
+
+    attachAppearance(
+        sand: HTMLImageElement | undefined,
+        tint: readonly TGroundTintLayer[],
+        edgeColor: string | undefined,
+        craterStyle?: TCraterStyle,
+    ) {
+        this.sandImage = sand;
+        this.tint = tint;
+        this.edgeColor = edgeColor;
+        this.craterStyle = craterStyle;
+        this.snapshotDirty = true;
+    }
 
     constructor(
         innerWidth: number,
@@ -259,10 +285,19 @@ export class Ground {
 
     fall = (x: number, y: number, radius: number) => {
         this.explosionHeights[x - radius] = { bulletY: y, delta: 2 };
-        this.explosionHeights[x + radius] = this.explosionHeights[x - radius];
+        // У каждого края свой счётчик. В v2 шаг обновляет его на месте.
+        this.explosionHeights[x + radius] = this.simulated
+            ? { bulletY: y, delta: 2 }
+            : this.explosionHeights[x - radius];
+        if (this.simulated) {
+            this.dirtyFrom = Math.max(0, Math.min(this.dirtyFrom, x - radius));
+            this.dirtyTo = Math.min(this.innerWidth - 1, Math.max(this.dirtyTo, x + radius));
+        }
         for (let i = 1; i <= radius; i++) {
             const katetNear = radius - i;
-            const katetOpposite = floor(Math.sqrt(radius * radius - katetNear * katetNear));
+            const katetOpposite = floor(
+                (this.simulated ? battleSqrt : Math.sqrt)(radius * radius - katetNear * katetNear),
+            );
             this.explosionHeights[x - radius + i] = { bulletY: y, delta: katetOpposite * 2 };
             this.explosionHeights[x + radius - i] = { bulletY: y, delta: katetOpposite * 2 };
         }
@@ -282,7 +317,7 @@ export class Ground {
     };
 
     draw = (ctx: CanvasRenderingContext2D, xStart = 0, xEnd = this.innerWidth) => {
-        if (this.layerDirty || !this.layerCanvas) {
+        if ((this.simulated ? this.snapshotDirty : this.layerDirty) || !this.layerCanvas) {
             this.renderLayer();
         }
         this.blitLayer(ctx, xStart, xEnd);
@@ -319,14 +354,22 @@ export class Ground {
         ctx.lineWidth = 2;
         ctx.translate(0, this.innerHeight);
         ctx.beginPath();
-        this.updateColumns(ctx);
+        if (this.simulated) {
+            for (let x = 0; x < this.innerWidth; x++) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, -this.heights[x]);
+            }
+        } else {
+            this.updateColumns(ctx);
+        }
         ctx.stroke();
         ctx.translate(0, -this.innerHeight);
         this.decorateWithSand(ctx, 0, this.innerWidth);
         this.applyTint(ctx);
         this.darkenCraters(ctx);
         this.highlightCrest(ctx);
-        this.layerDirty = false;
+        if (this.simulated) this.snapshotDirty = false;
+        else this.layerDirty = false;
     }
 
     /** Другой рендерер строит свою поверхность по heights. Ему нужен ровно
@@ -341,12 +384,16 @@ export class Ground {
         this.isFalling = false;
         this.fallingFrom = -1;
         this.fallingTo = -1;
-        for (let x = 0; x < this.innerWidth; x += 1) {
-            if (typeof this.explosionHeights[x] === 'object') {
+        // На сервере и в v2 работаем только в полосе активных воронок.
+        const from = this.simulated ? this.dirtyFrom : 0;
+        const to = this.simulated ? this.dirtyTo : this.innerWidth - 1;
+        for (let x = from; x <= to; x += 1) {
+            const column = this.explosionHeights[x];
+            if (typeof column === 'object') {
                 this.isFalling = true;
                 if (this.fallingFrom < 0) this.fallingFrom = x;
                 this.fallingTo = x;
-                const { bulletY, delta } = this.explosionHeights[x] as TExplosion;
+                const { bulletY, delta } = column;
                 const bottomY = this.innerHeight - bulletY - delta / 2;
                 if (delta) {
                     const h = -this.heights[x] + delta / 2;
@@ -355,7 +402,8 @@ export class Ground {
                     if (this.heights[x] > bottomY && bottomY > 0) {
                         this.heights[x] -= 1;
                     }
-                    this.explosionHeights[x] = { bulletY, delta: delta - 1 };
+                    if (this.simulated) column.delta--;
+                    else this.explosionHeights[x] = { bulletY, delta: delta - 1 };
                 } else {
                     this.explosionHeights[x] = 0;
                 }
@@ -366,6 +414,10 @@ export class Ground {
                 ctx?.moveTo(x, 0);
                 ctx?.lineTo(x, -this.heights[x]);
             }
+        }
+        if (this.simulated) {
+            this.dirtyFrom = this.isFalling ? this.fallingFrom : Infinity;
+            this.dirtyTo = this.fallingTo;
         }
     }
 

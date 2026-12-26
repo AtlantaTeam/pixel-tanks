@@ -1,6 +1,15 @@
+'use client';
+
+import { useI18n, type TDictionary } from '@/shared/lib/i18n';
 import { clsx } from 'clsx';
 import type { TIconName } from '../icon';
 import { Icon } from '../icon';
+
+const TEXT = {
+    previous: { ru: 'Предыдущее оружие', en: 'Previous weapon' },
+    next: { ru: 'Следующее оружие', en: 'Next weapon' },
+    weapon: { ru: 'Оружие', en: 'Weapon' },
+} satisfies TDictionary;
 
 export type TWeaponSelectorWeapon = {
     name: string;
@@ -45,6 +54,7 @@ export function WeaponSelector({
     className,
     size = 'default',
 }: TWeaponSelectorProps) {
+    const { t } = useI18n();
     const weapon = weapons[selectedIndex];
     // «Пусто» (handoff «Селектор оружия»): сигнал «стрелять нечем», не просто
     // низкий боезапас, поэтому контур глушится (муто-рамка без --accent/--glow),
@@ -64,7 +74,7 @@ export function WeaponSelector({
             <button
                 type="button"
                 onClick={onPrev}
-                aria-label="Предыдущее оружие"
+                aria-label={t(TEXT.previous)}
                 className={clsx(ARROW_BUTTON_BASE, compact ? 'size-11' : 'size-12')}
             >
                 <Icon name="arrow-l" />
@@ -142,7 +152,7 @@ export function WeaponSelector({
                                 compact ? 'text-[11px]' : 'text-[15px]',
                             )}
                         >
-                            Оружие
+                            {t(TEXT.weapon)}
                         </span>
                         <span
                             className={clsx(
@@ -158,7 +168,7 @@ export function WeaponSelector({
             <button
                 type="button"
                 onClick={onNext}
-                aria-label="Следующее оружие"
+                aria-label={t(TEXT.next)}
                 className={clsx(ARROW_BUTTON_BASE, compact ? 'size-11' : 'size-12')}
             >
                 <Icon name="arrow-r" />

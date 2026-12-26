@@ -52,7 +52,7 @@ test('тост «патроны кончились» — свой слой по�
 
     for (const viewport of VIEWPORTS) {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
 
         // Пристрелочный выстрел ПЕРЕД замером «до»: подсказка жеста (#451) живёт в
         // потоке деки только до первого выстрела боя, и её исчезновение меняло бы

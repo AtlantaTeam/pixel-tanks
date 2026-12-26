@@ -3,10 +3,12 @@
 import type { RefObject } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
 import { type EWeaponKind, WEAPON_KIND_ORDER } from '@/shared/model';
+import { useHoldRepeat } from '@/shared/lib/interaction';
 import { Icon } from '@/shared/ui';
 import { POWER_MIN, POWER_MAX } from '@/shared/config';
 import {
     useArenaInset,
+    weaponSlot,
     useGameStore,
     WeaponGlyph,
     WEAPON_RULES,
@@ -34,6 +36,7 @@ export function Magazine({ selected, counts, locked, onSelect }: TMagazineProps)
                         type="button"
                         className="charge"
                         data-hull={body}
+                        data-weapon-kind={kind}
                         key={kind}
                         aria-pressed={kind === selected}
                         aria-label={`${name} ×${counts[i]}`}
@@ -61,33 +64,35 @@ function Dial({
     onChange,
     disabled,
 }: {
-    label: string;
+    label: 'aim' | 'power';
     value: string;
     low?: boolean;
     high?: boolean;
     disabled: boolean;
-    onChange: (step: number) => void;
+    onChange: (step: -1 | 1) => void;
 }) {
     const { t } = useI18n();
+    const down = useHoldRepeat(() => onChange(-1));
+    const up = useHoldRepeat(() => onChange(1));
     return (
         <div className="battle-dial">
             <button
                 type="button"
-                aria-label={t(TEXT.left) + ' ' + label}
+                aria-label={t(TEXT[`${label}Less`])}
                 disabled={disabled || low}
-                onClick={() => onChange(-1)}
+                {...down}
             >
                 −
             </button>
             <div>
-                <small>{label}</small>
+                <small>{t(TEXT[label])}</small>
                 <strong>{value}</strong>
             </div>
             <button
                 type="button"
-                aria-label={t(TEXT.right) + ' ' + label}
+                aria-label={t(TEXT[`${label}More`])}
                 disabled={disabled || high}
-                onClick={() => onChange(1)}
+                {...up}
             >
                 +
             </button>
@@ -106,11 +111,8 @@ export function BattleDeck({
     const ref = useArenaInset<HTMLDivElement>('bottom');
     const weapons = useGameStore((s) => s.weapons);
     const selected = useGameStore((s) => s.selectedWeapon);
-    const select = useGameStore((s) => s.selectWeapon);
     const angle = useGameStore((s) => s.angle);
     const power = useGameStore((s) => s.power);
-    const changeAngle = useGameStore((s) => s.increaseAngle);
-    const changePower = useGameStore((s) => s.increasePower);
     const moves = useGameStore((s) => s.moves);
     const turn = useGameStore((s) => s.turn);
     const phase = useGameStore((s) => s.phase);
@@ -118,12 +120,12 @@ export function BattleDeck({
     const shots = useGameStore((s) => s.shotsFired);
     const ready = useGameStore((s) => !!s.battleField);
     const locked = !ready || turn !== 'player' || phase !== 'aiming';
-    const exhausted = ready && !weapons.length && phase !== 'flight';
-    const lastAction = useGameStore((s) => s.replayMoves.at(-1));
-    const firing = turn === 'player' && phase === 'flight' && lastAction?.kind === 'fire';
-    const active = firing
-        ? WEAPON_KIND_ORDER[lastAction.weaponId ?? 0]
-        : (selected?.kind ?? WEAPON_KIND_ORDER[0]);
+    // У кластера после первого касания впереди ещё два очага. До передачи
+    // хода на палубе остаётся выпущенный заряд, даже при нулевом остатке.
+    const firedWeapon = useGameStore((s) => s.firedWeapon);
+    const firing = turn === 'player' && firedWeapon !== null;
+    const exhausted = ready && !weapons.length && !firing;
+    const active = firing ? firedWeapon : (selected?.kind ?? WEAPON_KIND_ORDER[0]);
     const rule = WEAPON_RULES[active];
     const counts = WEAPON_KIND_ORDER.map((kind) => weapons.filter((w) => w.kind === kind).length);
     const action =
@@ -149,6 +151,9 @@ export function BattleDeck({
         <section
             ref={ref}
             data-testid="game-hud"
+            onMouseDown={(e) => {
+                if (e.button === 0) e.preventDefault();
+            }}
             data-weapons-remaining={weapons.length}
             className="battle-deck"
             data-risk={risk && !locked}
@@ -206,23 +211,29 @@ export function BattleDeck({
                     locked={locked}
                     onSelect={(kind) => {
                         const chosen = weapons.find((weapon) => weapon.kind === kind);
-                        if (chosen) select(chosen);
+                        if (chosen)
+                            gameApiRef.current?.dispatch({
+                                type: 'weapon',
+                                slot: weaponSlot(chosen),
+                            });
                     }}
                 />
                 <div className="battle-tuning" role="group" aria-label={t(TEXT.measure)}>
                     <Dial
-                        label={t(TEXT.aim)}
+                        label="aim"
                         value={formatAngle(angle) + '°'}
                         disabled={locked}
-                        onChange={(step) => changeAngle((-step * Math.PI) / 180)}
+                        onChange={(step) =>
+                            gameApiRef.current?.dispatch({ type: 'aim', step: step === 1 ? -1 : 1 })
+                        }
                     />
                     <Dial
-                        label={t(TEXT.power)}
+                        label="power"
                         value={String(power)}
                         low={power <= POWER_MIN}
                         high={power >= POWER_MAX}
                         disabled={locked}
-                        onChange={changePower}
+                        onChange={(step) => gameApiRef.current?.dispatch({ type: 'power', step })}
                     />
                 </div>
                 <button

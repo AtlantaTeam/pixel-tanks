@@ -76,7 +76,7 @@ for (const viewport of VIEWPORTS) {
             page,
         }) => {
             test.setTimeout(60_000);
-            await page.goto(`/game?seed=${SEED}`);
+            await page.goto(`/game?look=classic&seed=${SEED}`);
             await reachPlayerAim(page);
 
             await holdDragGesture(page, SHOT);
@@ -104,7 +104,7 @@ test.describe('Предпросмотр траектории — prefers-reduced
     test('дуга рисуется и при reduced-motion (без бегущего пунктира)', async ({ page }) => {
         test.setTimeout(60_000);
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.goto(`/game?seed=${SEED}`);
+        await page.goto(`/game?look=classic&seed=${SEED}`);
         await reachPlayerAim(page);
 
         await holdDragGesture(page, SHOT);

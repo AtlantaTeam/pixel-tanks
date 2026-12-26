@@ -98,7 +98,7 @@ for (const width of FRAMES) {
         test.use({ viewport: { width, height: 900 } });
 
         test('паддинг ячеек общий, ряд и полоса укладываются', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             if (PARITY_FRAMES.has(width)) {
                 await test.step('паддинг ячейки ресурсов совпадает с соседями', () =>

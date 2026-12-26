@@ -545,3 +545,20 @@
         font-size: 13px;
     }
 }
+
+.setting {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    border-top: 1px solid #37405b;
+    padding-block: 10px;
+}
+.setting > span {
+    font-weight: 750;
+}
+.setting button {
+    width: auto;
+    font-size: clamp(9px, 2.8vw, 11px);
+    padding-inline: 2px;
+    letter-spacing: 0;
+}

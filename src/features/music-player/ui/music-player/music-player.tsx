@@ -14,11 +14,17 @@ import {
     musicSet,
     pickTrack,
     useMuteState,
-    type TMusicMessage,
+    bindMusicSettings,
     type TMusicChoice,
     type TMusicPlace,
     type TTrack,
 } from '@/shared/lib/audio';
+import { useI18n } from '@/shared/lib/i18n';
+import {
+    getPlayerSettings,
+    patchPlayerSettings,
+    subscribePlayerSettings,
+} from '@/shared/lib/player-settings';
 import { Button, Icon, Toggle } from '@/shared/ui';
 
 const PLACES: Record<string, TMusicPlace> = {
@@ -28,13 +34,8 @@ const PLACES: Record<string, TMusicPlace> = {
     '/leaderboard': 'leaders',
 };
 
-function useMusicI18n() {
-    const locale = useStore(musicSet.panel, (s) => s.locale);
-    return { locale, t: (message: TMusicMessage) => message[locale] };
-}
-
 function useRecord() {
-    const { t } = useMusicI18n();
+    const { t } = useI18n();
     const { settings, files, scene, playing } = useStore(musicSet.panel);
     const key = playing ?? pickTrack(settings.choice, scene);
     if (key !== 'local')
@@ -49,7 +50,7 @@ function useRecord() {
 }
 
 function Volume() {
-    const { t } = useMusicI18n();
+    const { t } = useI18n();
     const { isMuted, toggle } = useMuteState();
     const settings = useStore(musicSet.panel, (s) => s.settings);
     return (
@@ -79,7 +80,7 @@ function Volume() {
 }
 
 function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
-    const { t } = useMusicI18n();
+    const { t } = useI18n();
     const { settings, paused } = useStore(musicSet.panel);
     const track = TRACKS[id];
     const selected = choice === settings.choice;
@@ -120,7 +121,7 @@ function RecordRow({ id, choice }: { id: TTrack; choice: TMusicChoice }) {
 }
 
 function LocalMusic() {
-    const { t } = useMusicI18n();
+    const { t } = useI18n();
     const { settings, files } = useStore(musicSet.panel);
     const input = useRef<HTMLInputElement>(null);
     const { setMuted } = useMuteState();
@@ -196,7 +197,7 @@ function LocalMusic() {
 }
 
 export function MusicScreen({ close }: { close?: () => void }) {
-    const { t, locale } = useMusicI18n();
+    const { t, locale } = useI18n();
     const ref = useRef<HTMLDialogElement>(null);
     const { scene, settings, paused, error } = useStore(musicSet.panel);
     const record = useRecord();
@@ -333,7 +334,7 @@ export function MusicScreen({ close }: { close?: () => void }) {
 }
 
 function MusicButton({ children }: { children?: ReactNode }) {
-    const { t } = useMusicI18n();
+    const { t } = useI18n();
     return (
         <Link
             href="/music"
@@ -356,7 +357,7 @@ function MusicButton({ children }: { children?: ReactNode }) {
 }
 
 export function PauseSound() {
-    const { t } = useMusicI18n();
+    const { t } = useI18n();
     const { isMuted, setMuted } = useMuteState();
     const settings = useStore(musicSet.panel, (s) => s.settings);
     const record = useRecord();
@@ -388,8 +389,15 @@ export function PauseSound() {
 
 export function MusicSession() {
     const path = usePathname();
-    const kids = useSearchParams().get('mode') === 'kids' && path === '/game';
+    const params = useSearchParams();
+    const kids = params.get('mode') === 'kids' && path === '/game';
+    const classic = path === '/' && params.get('look') === 'classic';
     useEffect(() => {
+        const unbind = bindMusicSettings({
+            getPlayerSettings,
+            patchPlayerSettings,
+            subscribePlayerSettings,
+        });
         const engine = getAudioEngine();
         const visibility = () => engine.setHidden(document.hidden);
         const language = () => musicSet.languageChanged();
@@ -402,6 +410,7 @@ export function MusicSession() {
         motion.addEventListener('change', preference);
         document.addEventListener('visibilitychange', visibility);
         return () => {
+            unbind();
             window.removeEventListener('languagechange', language);
             motion.removeEventListener('change', preference);
             document.removeEventListener('visibilitychange', visibility);
@@ -411,16 +420,20 @@ export function MusicSession() {
         musicSet.setKids(kids);
         if (path === '/music' || path === '/game' || path.startsWith('/replay/')) return;
         const place = path.startsWith('/workshop/') ? 'workshop' : (PLACES[path] ?? 'menu');
-        if (musicSet.panel.getState().scene.place !== place) musicSet.locate({ ...HOME, place });
-    }, [path, kids]);
-    if (kids || path === '/music' || path === '/game' || path === '/') return null;
+        const scene = musicSet.panel.getState().scene;
+        if (scene.place !== place || scene.classic !== classic)
+            musicSet.locate({ ...HOME, place, classic });
+    }, [path, kids, classic]);
+    if (
+        kids ||
+        path === '/music' ||
+        path === '/game' ||
+        path === '/' ||
+        path.startsWith('/replay/')
+    )
+        return null;
     return (
-        <div
-            className={clsx(
-                'w-[min(22rem,calc(100vw-2rem))]',
-                path.startsWith('/replay/') ? 'fixed top-3 right-3 z-30' : 'mx-auto my-3',
-            )}
-        >
+        <div className="mx-auto my-3 w-[min(22rem,calc(100vw-2rem))]">
             <MusicPlayer />
         </div>
     );
@@ -428,7 +441,7 @@ export function MusicSession() {
 
 /** Ширина зависит от свободного места в конкретном ряду HUD. */
 export function MusicPlayer({ compact = false }: { compact?: boolean }) {
-    const { t, locale } = useMusicI18n();
+    const { t, locale } = useI18n();
     const record = useRecord();
     const { settings, paused, error } = useStore(musicSet.panel);
     const { isMuted } = useMuteState();

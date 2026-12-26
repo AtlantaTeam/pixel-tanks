@@ -1304,6 +1304,20 @@
         width: 44px;
     }
 }
+@media (max-height: 536px) and (min-width: 550px) {
+    .battle .battle-hud:has(.hud-music) {
+        grid-template-columns: 44px minmax(0, 1fr) 126px minmax(0, 1fr) 44px 44px;
+        grid-template-areas: 'mute player crest enemy music pause';
+    }
+    .battle .hud-music {
+        position: static;
+        grid-area: music;
+        width: 44px;
+    }
+    .battle .battle-advice {
+        min-height: 22px;
+    }
+}
 @media (max-width: 380px) {
     .battle .battle-pause {
         padding-inline: 14px;

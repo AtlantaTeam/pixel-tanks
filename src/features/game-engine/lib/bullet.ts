@@ -1,7 +1,7 @@
-import { insideArmor, launchDirection } from './battle-shot';
 import { floor } from '@/shared/lib/canvas';
 import { EWeaponKind } from '@/shared/model';
 import { advanceProjectile, BULLET_GRAVITY } from './bullet-physics';
+import { hitBattleTerrain, insideArmor, launchDirection } from './battle-shot';
 import { explosionRedrawRange, type TExplosionRedrawRange } from './explosion-area';
 import { Ground } from './ground';
 import { Tank } from './tank';
@@ -49,7 +49,6 @@ export class Bullet {
      * многоочаговый кластер раздал бы урон и звук трижды.
      */
     focusIndex = 0;
-    bounces = 0;
     /**
      * Снаряд детонировал: разовая раздача урона/звука/slow-mo идёт по этому флагу,
      * а не по `explosionRadius === 0` (который сбрасывается на каждой смене очага).
@@ -63,6 +62,8 @@ export class Bullet {
     private color: string;
     innerWidth: number;
     innerHeight: number;
+    bounces = 0;
+    flightTicks = 0;
     isFinished = false;
     isTankHit = false;
     private ground: Ground;
@@ -180,7 +181,7 @@ export class Bullet {
      *  Через тот же `currentFocus`, что и `explosionCenterX`: оба геттера читаются из
      *  одного `draw()`, и клэмп только в одном из них не спасал ни от чего — падение
      *  просто переезжало строкой ниже. */
-    private get focusMaxRadius(): number {
+    get focusMaxRadius(): number {
         return this.currentFocus.radiusFactor * this.baseExplosionRadius;
     }
 
@@ -204,13 +205,14 @@ export class Bullet {
         // снаряд успел уползти (замер на main: 156 px при ветре −0.02). Для записанных
         // реплеев это ретроактивная правка физики — разбор в докблоке `TReplay`.
         if (this.detonated) return;
+        this.flightTicks++;
         // Единый шаг физики с предпросмотром прицела (`advanceProjectile`, #475).
         // Гейт гравитации у нижней стены сохранён прежним: снаряд не притягивается,
         // когда его низ уже за полом поля.
         advanceProjectile(this, this.wind, this.y + this.radius < this.innerHeight, this.gravity);
     }
 
-    isHit = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => {
+    isHit = (ctx?: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => {
         if (this.isTankHit) return true;
 
         this.checkTankHit(ctx, this.targetTank);
@@ -220,6 +222,15 @@ export class Bullet {
         }
 
         if (!this.isTankHit) {
+            if (this.activeTank.pose) {
+                return hitBattleTerrain(
+                    this,
+                    this.radius,
+                    this.innerWidth,
+                    this.innerHeight,
+                    this.ground.heights,
+                );
+            }
             if (
                 this.x + this.radius > this.innerWidth ||
                 this.x - this.radius < 0 ||
@@ -262,7 +273,7 @@ export class Bullet {
     };
 
     checkTankHit = (
-        ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+        ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | undefined,
         tank: Tank,
     ) => {
         if (tank.pose) {
@@ -272,6 +283,7 @@ export class Bullet {
             }
             return;
         }
+        if (!ctx) throw new Error('Для старого режима попаданий нужен Canvas');
         ctx.save();
         if (tank.currentTransformer) {
             ctx.setTransform(tank.currentTransformer);
@@ -295,19 +307,30 @@ export class Bullet {
      * (`craterYOffsetFactor`) идут через `floor` — дробный радиус ломает `ground.fall`.
      */
     drawExplosion = (ctx: CanvasRenderingContext2D | null) => {
+        if (ctx) this.paintExplosion(ctx);
+        return this.advanceExplosion();
+    };
+
+    paintExplosion(ctx: CanvasRenderingContext2D) {
+        paintExplosionFocus(
+            ctx,
+            this.explosionCenterX,
+            this.explosionCenterY,
+            this.explosionRadius,
+            this.spec.colors,
+            this.spec.silhouette,
+        );
+    }
+
+    /** Один шаг роста очага и разрушения рельефа. Не зависит от частоты рисования. */
+    advanceExplosion() {
         this.dx = 0;
         this.dy = 0;
         this.radius = 0;
 
         const cx = this.explosionCenterX;
         const cy = this.explosionCenterY;
-        const { colors, growthPerFrame, craterRadiusFactor, craterYOffsetFactor } = this.spec;
-
-        // Единый примитив кадра взрыва (общий с витриной): градиент до фронта плюс
-        // обод ударной волны РОВНО по фронту, ничего впереди него (ловушка #483).
-        // При внешнем рендере нужен только шаг очага, без стандартного спрайта.
-        if (ctx)
-            paintExplosionFocus(ctx, cx, cy, this.explosionRadius, colors, this.spec.silhouette);
+        const { growthPerFrame, craterRadiusFactor, craterYOffsetFactor } = this.spec;
 
         this.explosionRadius += growthPerFrame;
         if (this.explosionRadius >= this.focusMaxRadius) {
@@ -326,20 +349,20 @@ export class Bullet {
         }
 
         return true;
-    };
+    }
 
     isPositionChanged() {
         return this.lastX !== this.x || this.lastY !== this.y;
     }
 
-    draw(ctx: CanvasRenderingContext2D) {
-        if (this.isPositionChanged()) {
+    draw(ctx: CanvasRenderingContext2D, fullRedraw = false) {
+        if (fullRedraw || this.isPositionChanged()) {
             // Спрайт центрирован по x/y (issue #569) — та же конвенция, что и у
             // физики (отскоки, хит-детект) и следа (`BulletTrail.draw`): без
             // смещения на half след выходил из левого верхнего угла квадрата.
             const size = this.radius * 2 * this.spec.bulletSizeFactor;
             const half = size / 2;
-            ctx.clearRect(this.lastX - half, this.lastY - half, size, size);
+            if (!fullRedraw) ctx.clearRect(this.lastX - half, this.lastY - half, size, size);
 
             if (ctx.fillStyle !== this.color) {
                 ctx.fillStyle = this.color;

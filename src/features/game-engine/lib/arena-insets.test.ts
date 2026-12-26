@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    arenaProjection,
     computeArenaZone,
     computeTerrainHeights,
     EMPTY_ARENA_INSETS,
@@ -175,4 +176,18 @@ describe('computeTerrainHeights', () => {
             computeTerrainHeights(320, insets, 1000),
         );
     });
+});
+
+it('вписывает исходное поле целиком при смене ориентации и не сдвигает координаты без замера', () => {
+    expect(arenaProjection(1000, 500, { width: 400, height: 800 })).toEqual({
+        scale: 0.4,
+        x: 0,
+        y: 300,
+    });
+    expect(arenaProjection(500, 1000, { width: 800, height: 400 })).toEqual({
+        scale: 0.4,
+        x: 300,
+        y: 0,
+    });
+    expect(arenaProjection(500, 1000, { width: 0, height: 0 })).toEqual({ scale: 1, x: 0, y: 0 });
 });

@@ -7,7 +7,7 @@ test.use({
     isMobile: true,
 });
 
-test('проба на гребне и попадание в логотип оставляют все пять снарядов в настоящем бою', async ({
+test('проба на гребне и попадание в логотип оставляют все семь снарядов в настоящем бою', async ({
     page,
 }) => {
     await page.goto('/');
@@ -18,7 +18,7 @@ test('проба на гребне и попадание в логотип ос�
     await page.getByRole('link', { name: /выстрелить по логотипу/i }).tap();
     await expect(page).toHaveURL(/\/game\?look=wow$/);
     await expect(page.locator('body > canvas')).toHaveCount(0);
-    await expect(page.getByTestId('game-hud')).toHaveAttribute('data-weapons-remaining', '5');
+    await expect(page.getByTestId('game-hud')).toHaveAttribute('data-weapons-remaining', '7');
     await page.goBack();
     await expect(page.getByRole('button', { name: /классика · багрянец/i })).toBeVisible();
     await expect(page.locator('main canvas')).toHaveCount(1);
@@ -38,5 +38,5 @@ test('без движения по-прежнему можно выбрать т
     await page.getByRole('link', { name: 'Бой дня' }).tap();
     await expect(page).toHaveURL(/\/game\?look=wow&seed=daily-\d{4}-\d{2}-\d{2}$/);
     await expect(page.locator('body > canvas')).toHaveCount(0);
-    await expect(page.getByTestId('game-hud')).toHaveAttribute('data-weapons-remaining', '5');
+    await expect(page.getByTestId('game-hud')).toHaveAttribute('data-weapons-remaining', '7');
 });

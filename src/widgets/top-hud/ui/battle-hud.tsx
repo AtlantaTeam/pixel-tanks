@@ -1,5 +1,7 @@
 'use client';
 
+import { pauseOnTouch } from '../lib/pause-on-touch';
+
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '@/shared/ui';
 import { useI18n } from '@/shared/lib/i18n';
@@ -94,13 +96,13 @@ export function BattleHud({ onPause, music }: { onPause: () => void; music?: Rea
     const bar = useArenaInset<HTMLDivElement>('top');
     const hp = useGameStore((s) => s.hp);
     const turn = useGameStore((s) => s.turn);
-    const phase = useGameStore((s) => s.phase);
+    const firing = useGameStore((s) => s.firedWeapon !== null);
+    const over = useGameStore((s) => s.isGameOver);
     const shots = useGameStore((s) => s.shotsFired);
     const wind = useGameStore((s) => s.wind);
     const shift = useGameStore((s) => s.windShiftNonce);
     const hit = useGameStore((s) => s.lastHit);
     const bot = turn === 'enemy';
-    const firing = phase === 'flight';
     const end = hp.player === 0 || hp.enemy === 0 ? deriveOutcome(hp.player, hp.enemy) : undefined;
     const label = end ? TEXT[end] : firing ? TEXT.inFlight : bot ? TEXT.opponent : TEXT.acting;
     return (
@@ -127,7 +129,7 @@ export function BattleHud({ onPause, music }: { onPause: () => void; music?: Rea
                     <div className="turn-label" role="status">
                         <small>
                             {t(TEXT.round)}{' '}
-                            {String(shots + (bot || firing ? 0 : 1)).padStart(2, '0')}
+                            {String(shots + (bot || firing || over ? 0 : 1)).padStart(2, '0')}
                         </small>
                         <strong>{t(label)}</strong>
                     </div>
@@ -139,6 +141,7 @@ export function BattleHud({ onPause, music }: { onPause: () => void; music?: Rea
                     type="button"
                     className="armor-key pause-key"
                     aria-label={t(TEXT.pause)}
+                    onTouchEnd={(e) => pauseOnTouch(e, onPause)}
                     onClick={onPause}
                 >
                     <Icon name="pause" size={24} />
