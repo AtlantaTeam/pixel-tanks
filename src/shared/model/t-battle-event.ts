@@ -38,6 +38,8 @@ export type TBattleEvent = Readonly<
           hpAfter: number;
       } & TShot)
     | { type: 'pause'; paused: boolean }
+    /** Первый очаг добивания, пока сцена ещё показывает вылет башни. */
+    | { type: 'knockout'; outcome: TBattleOutcome }
     | { type: 'end'; outcome: TBattleOutcome; hp: Readonly<Record<TSide, number>> }
 >;
 

@@ -1,11 +1,12 @@
+import { EWeaponKind } from '@/shared/model';
 import type { TMusicEvent, TScene } from './music';
 import {
     AIR,
-    BOT,
+    AIM,
     BUILD,
     FULL,
     LIFT,
-    REST,
+    HIT,
     barMix,
     nextBeat,
     prepareLoop,
@@ -21,6 +22,14 @@ export function glide(param: AudioParam, to: number, at: number, smoothing = 0.0
     param.setTargetAtTime(to, at, smoothing);
 }
 
+/** Общий стоп для музыки и мира. Даже при потере кадра он не растянется до следующего хода. */
+export function heavyBreak(gain: AudioParam, start: number, seconds: number) {
+    if (seconds <= 0.26) return;
+    const end = start + Math.min(seconds, 20);
+    glide(gain, 0, end - 0.106, 0.006);
+    glide(gain, 1, end + 0.025, 0.024);
+}
+
 /** Один оборот петель идёт без таймера и без JS на каждом ударе.
  * Пополняем только длинную автоматизацию аранжировки между событиями. */
 export class MusicMixer implements TBeatGrid {
@@ -30,7 +39,7 @@ export class MusicMixer implements TBeatGrid {
     private readonly parts: GainNode[];
     private readonly sources: AudioBufferSourceNode[];
     private nextBar = 0;
-    private modernBattle = false;
+    private classic = false;
     private previous?: TMix;
     private mode: TMusicEvent['type'] | 'free' = 'free';
     private endRise?: (at: number) => void;
@@ -80,15 +89,18 @@ export class MusicMixer implements TBeatGrid {
     }
 
     scene({ place, classic, low, outcome }: TScene, now: number) {
-        this.modernBattle = place === 'battle' && !classic;
+        this.classic = classic;
         glide(this.output.gain, 1, now, 0.01);
         const at = nextBeat(this, now);
         this.endRise?.(now);
         this.endRise = undefined;
         this.mode = 'free';
-        this.filter(low, at);
+        this.filter(!classic && low, at);
         this.nextBar = Math.ceil((at - this.start) / (this.beat * 4)) + 1;
-        if (place === 'menu' || place === 'leaders' || place === 'workshop') {
+        if (classic || place === 'battle') {
+            this.mix(FULL, at);
+            this.nextBar = Infinity;
+        } else if (place === 'menu' || place === 'leaders' || place === 'workshop') {
             this.mix(place === 'workshop' ? LIFT : BUILD, at, 0.15);
             this.nextBar = Infinity;
         } else {
@@ -99,50 +111,47 @@ export class MusicMixer implements TBeatGrid {
     }
 
     private filter(low: boolean, at: number) {
-        glide(this.bass.frequency, low ? 105 : 14000, at, 0.09);
+        glide(this.bass.frequency, low ? 190 : 14000, at, 0.09);
     }
 
     event(event: TMusicEvent, now: number) {
+        if (this.classic) return;
         const at = nextBeat(this, now);
         if (event.type === 'health') return this.filter(event.low, at);
         if (event.type === 'drone' || event.type === 'cover') {
             return accent(this.output, event.type, at, this.beat);
         }
-        if (event.type === 'aim' && this.mode === 'aim') return;
+        if ((event.type === 'aim' || event.type === 'bot') && this.mode === 'aim') return;
         if (event.type === 'land' && this.mode !== 'shot') return;
-        if (this.mode === 'shot' && this.modernBattle) glide(this.output.gain, 1, now, 0.004);
-        this.mode = event.type;
+        if (this.mode === 'shot') glide(this.output.gain, 1, now, 0.004);
+        this.mode = event.type === 'bot' ? 'aim' : event.type;
         this.nextBar = Infinity;
         this.endRise?.(now);
         this.endRise = undefined;
         switch (event.type) {
             case 'aim':
-                this.mix(REST, at);
-                this.mix(BOT, at + this.beat * 2);
-                this.mix(BUILD, at + this.beat * 4);
-                this.mix(LIFT, at + this.beat * 8);
+            case 'bot':
+                this.mix(AIM, at, 0.12);
+                this.mix(FULL, at + this.beat * 4, 0.32);
                 break;
             case 'shot':
-                this.mix(AIR, now, Math.min(0.13, event.seconds / 6));
+                this.mix(AIR, now, Math.max(0.006, Math.min(0.07, event.seconds / 6)));
                 this.endRise = rise(this.output, now, event.seconds);
-                if (this.modernBattle && event.seconds > 0.26) {
-                    glide(this.output.gain, 0, now + event.seconds - 0.106, 0.006);
-                    glide(this.output.gain, 1, now + event.seconds + 3, 0.16);
-                }
+                if (event.weapon === EWeaponKind.Heavy)
+                    heavyBreak(this.output.gain, now, event.seconds);
                 break;
-            case 'impact':
-                this.mix(AIR, now, 0.006);
-                this.mix(FULL, at, 0.006);
-                accent(this.output, event.weapon, at, this.beat);
+            case 'impact': {
+                // Транзиент взрыва остаётся в мире. Бас отвечает на ближайшей
+                // свободной доле, даже если снаряд попал точно в бочку.
+                const drop = nextBeat(this, now + 0.085);
+                this.mix(HIT, now, 0.009);
+                this.mix(FULL, drop, 0.018);
+                accent(this.output, event.weapon, drop, this.beat);
                 break;
+            }
             case 'land':
             case 'cancel':
-                this.mix(BUILD, at);
-                this.nextBar = Math.floor((at - this.start) / (this.beat * 4)) + 1;
-                this.fill(at);
-                break;
-            case 'bot':
-                this.mix(BOT, at);
+                this.mix(FULL, at);
                 break;
             case 'victory':
                 this.filter(false, at);

@@ -61,7 +61,7 @@ try {
                 const turn = (start, bot, seconds, weapon) => {
                     first.event({ type: bot ? 'bot' : 'aim' }, start);
                     const shot = start + (bot ? 2.4 : 4.65);
-                    first.event({ type: 'shot', seconds }, shot);
+                    first.event({ type: 'shot', seconds, weapon }, shot);
                     first.event({ type: 'impact', weapon }, shot + seconds);
                 };
                 turn(4, false, 2.25, 'high-explosive');

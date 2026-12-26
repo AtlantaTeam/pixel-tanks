@@ -9,14 +9,54 @@ it('принимает миллисекунды и завершает полёт
     const shot = {
         type: 'shot' as const,
         flightMs: 870,
-        side: 'player',
+        side: 'player' as const,
         weapon: EWeaponKind.Heavy,
         shotId: 9,
     };
     battleMusic(shot, set);
-    expect(send).toHaveBeenLastCalledWith({ type: 'shot', seconds: 0.87 });
+    expect(send).toHaveBeenLastCalledWith({
+        type: 'shot',
+        seconds: 0.87,
+        weapon: EWeaponKind.Heavy,
+    });
     battleMusic({ type: 'flight', phase: 'end' }, set);
     expect(send).toHaveBeenLastCalledWith({ type: 'land' });
+});
+
+it('озвучивает добивание один раз, оставляет итог позднему end и сбрасывает состояние к реваншу', () => {
+    const set = new MusicSet();
+    const crown = vi.spyOn(set.world, 'knockout');
+    const finish = vi.spyOn(set.world, 'finish');
+    set.locate({ ...HOME, place: 'battle' });
+    battleMusic({ type: 'knockout', outcome: 'victory' }, set);
+    expect(set.panel.getState().scene.outcome).toBe('victory');
+    expect(finish).not.toHaveBeenCalled();
+    battleMusic({ type: 'knockout', outcome: 'victory' }, set);
+    battleMusic({ type: 'end', outcome: 'victory' }, set);
+    expect(crown).toHaveBeenCalledOnce();
+    expect(crown).toHaveBeenCalledWith('player');
+    expect(finish).toHaveBeenCalledOnce();
+    set.locate({ ...HOME, place: 'battle' });
+    battleMusic({ type: 'knockout', outcome: 'defeat' }, set);
+    expect(crown).toHaveBeenLastCalledWith('enemy');
+    expect(set.panel.getState().scene.outcome).toBe('defeat');
+});
+
+it('в дуэли правый пилот тоже празднует победу и звучит справа, а следующий бой снова одиночный', () => {
+    const set = new MusicSet();
+    const crown = vi.spyOn(set.world, 'knockout');
+    const move = vi.spyOn(set.world, 'move');
+    set.locate({ ...HOME, place: 'battle' });
+    battleMusic({ type: 'turn', side: 'enemy', pilot: 0 }, set);
+    battleMusic({ type: 'move', side: 'enemy', delta: -150 }, set);
+    expect(move).toHaveBeenCalledWith(-150, undefined, 0.5);
+    battleMusic({ type: 'knockout', outcome: 'defeat' }, set);
+    battleMusic({ type: 'end', outcome: 'defeat', mode: 'duel', winner: 'enemy' }, set);
+    expect(crown).toHaveBeenCalledWith('enemy');
+    expect(set.panel.getState().scene.outcome).toBe('victory');
+    set.locate({ ...HOME, place: 'battle' });
+    battleMusic({ type: 'end', outcome: 'defeat' }, set);
+    expect(set.panel.getState().scene.outcome).toBe('defeat');
 });
 
 it('игнорирует пристрелку бота и вторичные очаги, слышит отмену прицела', () => {

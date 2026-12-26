@@ -4,11 +4,17 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { musicSet } from './music-set';
 import type { TMusicSettingsPort } from './music-settings';
 import { getAudioEngine } from './audio-engine';
+import { DEFAULT_SETTINGS } from './music';
 
 const MUTE_STORAGE_KEY = 'audio-mute';
 const listeners = new Set<() => void>();
 
 let port: TMusicSettingsPort | undefined;
+
+function silent(settings: TMusicSettingsPort) {
+    const { soundOn, volume, musicOn, fxOn } = settings.getPlayerSettings();
+    return !soundOn || !volume || (!musicOn && !fxOn);
+}
 
 export function bindMusicSettings(settings: TMusicSettingsPort) {
     port = settings;
@@ -28,7 +34,7 @@ export function bindMusicSettings(settings: TMusicSettingsPort) {
 
 let fallback: boolean | undefined;
 function readMuted(): boolean {
-    if (port) return !port.getPlayerSettings().soundOn;
+    if (port) return silent(port);
     if (fallback !== undefined) return fallback;
     try {
         return localStorage.getItem(MUTE_STORAGE_KEY) === 'true';
@@ -57,7 +63,14 @@ function subscribe(onStoreChange: () => void): () => void {
 }
 
 function writeMuted(muted: boolean): void {
-    if (port) return port.patchPlayerSettings({ soundOn: !muted });
+    if (port) {
+        const { volume, musicOn, fxOn } = port.getPlayerSettings();
+        return port.patchPlayerSettings({
+            soundOn: !muted,
+            ...(!muted && !volume && { volume: DEFAULT_SETTINGS.volume }),
+            ...(!muted && !musicOn && !fxOn && { musicOn: true, fxOn: true }),
+        });
+    }
     try {
         localStorage.setItem(MUTE_STORAGE_KEY, String(muted));
         fallback = undefined;
@@ -73,7 +86,9 @@ export function useMuteState() {
     // Синхронизация внешней системы (движок) с прочитанным React-состоянием —
     // разрешённый паттерн эффекта, в отличие от setState внутри эффекта.
     useEffect(() => {
-        getAudioEngine().setMuted(isMuted);
+        // Профиль уже синхронизирован в bindMusicSettings. У автономного
+        // пульта есть только общий выключатель из localStorage.
+        if (!port) getAudioEngine().setMuted(isMuted);
     }, [isMuted]);
 
     const setMuted = (muted: boolean) => {

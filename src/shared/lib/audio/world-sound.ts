@@ -1,6 +1,6 @@
-import { EWeaponKind } from '@/shared/model';
+import { EWeaponKind, type TSide } from '@/shared/model';
 import type { TScene } from './music';
-import { glide } from './music-mixer';
+import { glide, heavyBreak } from './music-mixer';
 import { WorldTextures } from './world-textures';
 import { WorldVoice } from './world-voice';
 
@@ -16,6 +16,8 @@ type TLane =
     | 'engine'
     | 'suspension'
     | 'speech'
+    | 'turret'
+    | 'crown'
     | 'drone'
     | 'cover';
 type TMood = 'happy' | 'angry' | 'sarcasm';
@@ -72,6 +74,11 @@ export class WorldSound {
         this.scene = undefined;
         this.stop('engine');
         this.stop('flight');
+        this.stopAmbience();
+    }
+
+    /** При наезде камеры выстрел с главной ещё летит, но ветер уже у поля боя. */
+    stopAmbience() {
         this.stop('wind');
         this.stop('rain');
         this.stop('stream');
@@ -155,11 +162,7 @@ export class WorldSound {
         const duration = Math.max(0.03, Math.min(20, seconds));
         const start = bus.context.currentTime;
         glide(bus.gain, 1, start, 0.004);
-        if (duration > 0.26) {
-            glide(bus.gain, 0, start + duration - 0.106, 0.006);
-            // Страховка при прерванном полёте без события попадания.
-            glide(bus.gain, 1, start + duration + 3, 0.16);
-        }
+        if (weapon === EWeaponKind.Heavy) heavyBreak(bus.gain, start, duration);
         const gun = this.voice('gun', pan);
         const trail = this.voice('flight', pan);
         trail.pan.linearRampToValueAtTime(clampPan(-pan), start + duration);
@@ -220,17 +223,17 @@ export class WorldSound {
         const hit = this.voice('impact', pan);
         switch (weapon) {
             case EWeaponKind.Heavy:
-                hit.sound('sine', 0, 2.38, 88, 36, 0.4);
-                hit.sound('triangle', 0.008, 1.64, 184, 83, 0.145, 0.09);
-                hit.sound('noise', 0, 1.88, 620, 80, 0.51);
+                hit.sound('sine', 0, 2.38, 88, 36, 0.46);
+                hit.sound('sine', 0.002, 0.64, 264, 108, 0.19);
+                hit.sound('triangle', 0.008, 1.64, 184, 83, 0.155, 0.09);
+                hit.sound('noise', 0, 1.88, 620, 80, 0.55);
                 hit.sound('noise', 0.235, 1.93, 386, 142, 0.17, 0.1, 0.11);
                 break;
             case EWeaponKind.Cluster:
-                for (let i = 0; i < (focus ? 1 : 3); i++) {
-                    const offset = i * 0.073;
-                    hit.sound('noise', offset, 0.34, 3820 - i * 370, 440, 0.47);
-                    hit.sound('triangle', offset, 0.35, 253 + 47 * i, 66, 0.22);
-                }
+                // Три настоящих очага приходят со своими координатами и временем.
+                hit.sound('noise', 0, 0.38, 3820 - focus * 370, 440, 0.59);
+                hit.sound('triangle', 0, 0.41, 253 + 47 * focus, 66, 0.33);
+                hit.sound('sine', 0.012, 0.47, 126 + 23 * focus, 61, 0.22);
                 break;
             case EWeaponKind.Digger:
                 hit.sound('noise', 0, 0.64, 2890, 338, 0.42, 0.16);
@@ -242,11 +245,49 @@ export class WorldSound {
                 break;
             default:
                 hit.sound('noise', 0, 0.24, 3100, 660, 0.57);
-                hit.sound('sine', 0, 0.92, 155, 48, 0.34);
-                hit.sound('noise', 0.018, 1.26, 620, 155, 0.53);
+                hit.sound('sine', 0, 0.92, 155, 48, 0.42);
+                hit.sound('noise', 0.018, 1.26, 620, 155, 0.61);
                 hit.sound('triangle', 0.18, 0.79, 132, 62, 0.115);
         }
-        this.stones(pan, weapon === EWeaponKind.Heavy ? 1.18 : 0.86);
+        if (focus === 0) this.stones(pan, weapon === EWeaponKind.Heavy ? 1.18 : 0.86);
+    }
+
+    /** Часы сцены Knockout от первого очага. Падение башни отвечает
+     * звону короны с другого склона. При ничьей нет победителя. */
+    knockout(winner: TSide | null) {
+        if (!this.active) return;
+        const side = winner === 'player' ? 1 : winner === 'enemy' ? -1 : 0;
+        const steel = this.voice('turret', 0.63 * side);
+        const launch = 0.106;
+        const landing = launch + 1.28;
+        steel.pan.linearRampToValueAtTime(0.35 * side, steel.start + landing);
+        steel.sound('noise', launch, 0.24, 2850, 590, 0.29);
+        steel.sound('sine', launch, 0.65, 376, 1220, 0.09, 0.76, 0.045);
+        steel.sound('triangle', launch + 0.55, 0.73, 1230, 208, 0.097, 0.86, 0.08);
+        steel.sound('noise', launch + 0.7, 0.58, 2580, 680, 0.19, 0.78, 0.17);
+        // По мере затухания отскока глухой стук уступает звону металла.
+        const clang = (at: number, weight: number, pitch: number) => {
+            steel.sound('noise', at, 0.11, 3500, 695, 0.46 * weight);
+            steel.sound('triangle', at, 0.24, 243, 76, 0.38 * weight);
+            steel.sound('sine', at, 0.44, pitch, pitch * 0.985, 0.22 * weight);
+            steel.sound('sine', at, 0.28, pitch * 2.71, pitch * 2.69, 0.1 * weight);
+        };
+        clang(landing, 1, 392);
+        clang(landing + 0.345, 0.68, 523.25);
+        clang(landing + 0.345 + 0.175, 0.43, 659.25);
+        if (!winner) return;
+
+        const light = this.voice('crown', -0.58 * side);
+        for (const [i, pitch] of [784, 1046.5, 1318.5].entries()) {
+            const at = 0.82 + i * 0.115;
+            light.sound('sine', at, 0.64, pitch, pitch, 0.142, 0, 0.009);
+            light.sound('sine', at + 0.025, 0.33, pitch * 2, pitch * 2.006, 0.049);
+        }
+        if (winner === 'enemy') {
+            // Флаг «Ещё?» у левого танка выскакивает на пружине.
+            steel.sound('triangle', 1.74, 0.32, 225, 768, 0.132, 0.47, 0.035);
+            steel.sound('noise', 1.91, 0.21, 1360, 3710, 0.13);
+        }
     }
 
     private stones(pan: number, scale: number) {
@@ -255,21 +296,24 @@ export class WorldSound {
         rocks.sample('stones', 0, 1, 0.112 * scale);
     }
 
-    move(delta: number, slope = 0) {
+    move(delta: number, slope = 0, pan = -0.5) {
         if (!this.active) return;
         if (delta === 0) this.stop('engine');
         else {
-            const engine = this.voice('engine', -0.5);
+            const engine = this.voice('engine', pan);
             const rate = engine.loop('motor', 0.128, 0.045);
             const length = Math.min(3, Math.max(0.25, Math.abs(delta) / 120));
             rate.setValueAtTime(0.69, engine.start);
             rate.linearRampToValueAtTime(1.19, engine.start + 0.16);
             rate.linearRampToValueAtTime(0.88, engine.start + length);
-            engine.pan.linearRampToValueAtTime(delta > 0 ? -0.12 : -0.79, engine.start + length);
+            engine.pan.linearRampToValueAtTime(
+                clampPan(pan + Math.sign(delta) * 0.35),
+                engine.start + length,
+            );
             // Ограничение для источников событий, не передающих конец манёвра.
             engine.fadeAfter(length + 0.32);
         }
-        this.creak(slope, -0.5);
+        this.creak(slope, pan);
     }
 
     creak(slope: number, pan: number) {

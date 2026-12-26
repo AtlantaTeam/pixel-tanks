@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { FIELD } from './wow/field.messages';
 import type { TShotStrip } from './wow/shot-strip';
 import { EWeaponKind } from '@/shared/model';
-import { BattleEvents } from '../model/battle-events';
+import { BattleEvents, deriveOutcome } from '../model/battle-events';
 import { BattleSimulation } from '../model/battle-simulation';
 import type { TShotResult } from './battle-round';
 import type { TReplayV6, TReplayInsets } from '@/entities/replays';
@@ -1822,6 +1822,11 @@ export class GamePlay {
         if (result) {
             if (this.scene) {
                 this.scene.report(result, this.lastFrameTs);
+                if (this.scene.finish.active)
+                    this.callbacks.onBattleEvent?.({
+                        type: 'knockout',
+                        outcome: deriveOutcome(result.hp.player, result.hp.enemy),
+                    });
                 this.scene.sight.remember(
                     result,
                     this.leftTank.scale,
