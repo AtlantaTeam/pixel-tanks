@@ -1,5 +1,6 @@
 import type { TArenaZone } from '../arena-insets';
 import type { Bullet } from '../bullet';
+import type { Knockout } from './knockout';
 import type { Tank } from '../tank';
 
 /** Физика работает в исходном поле. На узком экране берём крупнее участок
@@ -13,7 +14,10 @@ export class ArenaView {
     private followX = 0;
     private followY = 0;
 
-    constructor(private readonly reduced: boolean) {}
+    constructor(
+        private readonly reduced: boolean,
+        private readonly finish?: Knockout,
+    ) {}
 
     fit(
         width: number,
@@ -66,6 +70,11 @@ export class ArenaView {
         this.scale = z;
         this.x = Math.round(Math.max(width * (1 - z), Math.min(0, sx + this.followX)));
         this.y = Math.round(Math.max(height * (1 - z), Math.min(0, sy + this.followY)));
+        this.finish?.focus(this, player, enemy, zone, now);
+    }
+
+    get finale() {
+        return !this.reduced && this.finish?.active;
     }
 
     projectX(x: number) {

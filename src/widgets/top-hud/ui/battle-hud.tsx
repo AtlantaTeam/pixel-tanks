@@ -6,7 +6,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '@/shared/ui';
 import { useI18n } from '@/shared/lib/i18n';
 import { useMuteState } from '@/shared/lib/audio';
-import { MAX_HP, useArenaInset, useGameStore, windMagnitude } from '@/features/game-engine';
+import {
+    MAX_HP,
+    deriveOutcome,
+    useArenaInset,
+    useGameStore,
+    windMagnitude,
+} from '@/features/game-engine';
 import { TEXT } from './battle-hud.messages';
 
 export function ArmorGauge({
@@ -47,7 +53,7 @@ export function ArmorGauge({
                     aria-valuemin={0}
                     aria-label={name + ' · ' + t(critical ? TEXT.danger : TEXT.armor)}
                 >
-                    <div className="gauge-ticks" style={{ width: `${(hp * 100) / MAX_HP}%` }} />
+                    <div className="gauge-ticks" style={{ transform: `scaleX(${hp / MAX_HP})` }} />
                 </div>
             </div>
             <span className="gauge-bolt" />
@@ -95,39 +101,52 @@ export function BattleHud({ onPause, music }: { onPause: () => void; music?: Rea
     const shots = useGameStore((s) => s.shotsFired);
     const wind = useGameStore((s) => s.wind);
     const shift = useGameStore((s) => s.windShiftNonce);
+    const hit = useGameStore((s) => s.lastHit);
     const bot = turn === 'enemy';
+    const end = hp.player === 0 || hp.enemy === 0 ? deriveOutcome(hp.player, hp.enemy) : undefined;
+    const label = end ? TEXT[end] : firing ? TEXT.inFlight : bot ? TEXT.opponent : TEXT.acting;
     return (
-        <header className="battle-hud" ref={bar} data-testid="battle-hud">
-            <button
-                type="button"
-                className="armor-key mute-key"
-                aria-label={t(isMuted ? TEXT.unmute : TEXT.mute)}
-                onClick={toggle}
-            >
-                <Icon name={isMuted ? 'mute' : 'sound'} size={24} />
-            </button>
-            <ArmorGauge hp={hp.player} active={!bot} />
-            <div className="turn-crest armor-plate" data-metal={bot ? 'enemy' : 'player'}>
-                <div className="turn-label" role="status">
-                    <small>
-                        {t(TEXT.round)}{' '}
-                        {String(shots + (bot || firing || over ? 0 : 1)).padStart(2, '0')}
-                    </small>
-                    <strong>{t(firing ? TEXT.inFlight : bot ? TEXT.opponent : TEXT.acting)}</strong>
+        <>
+            {hit && (
+                <i
+                    key={hit.nonce}
+                    className="battle-hit"
+                    data-metal={hit.target}
+                    aria-hidden="true"
+                />
+            )}
+            <header className="battle-hud" data-knockout={end} ref={bar} data-testid="battle-hud">
+                <button
+                    type="button"
+                    className="armor-key mute-key"
+                    aria-label={t(isMuted ? TEXT.unmute : TEXT.mute)}
+                    onClick={toggle}
+                >
+                    <Icon name={isMuted ? 'mute' : 'sound'} size={24} />
+                </button>
+                <ArmorGauge hp={hp.player} active={!bot} />
+                <div className="turn-crest armor-plate" data-metal={bot ? 'enemy' : 'player'}>
+                    <div className="turn-label" role="status">
+                        <small>
+                            {t(TEXT.round)}{' '}
+                            {String(shots + (bot || firing || over ? 0 : 1)).padStart(2, '0')}
+                        </small>
+                        <strong>{t(label)}</strong>
+                    </div>
+                    <AirGauge key={shift} wind={wind} shift={shift} />
                 </div>
-                <AirGauge key={shift} wind={wind} shift={shift} />
-            </div>
-            {music && <div className="hud-music">{music}</div>}
-            <ArmorGauge hp={hp.enemy} active={bot} enemy />
-            <button
-                type="button"
-                className="armor-key pause-key"
-                aria-label={t(TEXT.pause)}
-                onTouchEnd={(e) => pauseOnTouch(e, onPause)}
-                onClick={onPause}
-            >
-                <Icon name="pause" size={24} />
-            </button>
-        </header>
+                {music && <div className="hud-music armor-plate">{music}</div>}
+                <ArmorGauge hp={hp.enemy} active={bot} enemy />
+                <button
+                    type="button"
+                    className="armor-key pause-key"
+                    aria-label={t(TEXT.pause)}
+                    onTouchEnd={(e) => pauseOnTouch(e, onPause)}
+                    onClick={onPause}
+                >
+                    <Icon name="pause" size={24} />
+                </button>
+            </header>
+        </>
     );
 }

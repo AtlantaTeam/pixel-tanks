@@ -622,6 +622,8 @@ export class Tank {
     // положение корпуса, прямоугольник попадания и угол ствола.
     draw(ctx: CanvasRenderingContext2D, mousePos: TCoords | null, ground: Ground, paint = true) {
         if (paint) this.drawShadow(ctx, ground);
+        // Позу и угол ведёт расчёт, танк рисует сцена: здесь делать нечего.
+        if (!paint && this.battlePose) return;
         if (this.battlePose) {
             const { a, b, c, d, e, f } = this.battlePose;
             ctx.save();

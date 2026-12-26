@@ -4,11 +4,12 @@ import { WEAPON_SPECS, type TWeaponSpec } from '../weapon-specs';
 import { CHARGES } from './weapon-art';
 import { createSeededRandom } from '@/shared/lib/random';
 import type { Bullet } from '../bullet';
+import type { Knockout } from './knockout';
 import type { Tank } from '../tank';
 import type { WindLayer } from './wind-layer';
 import { Rockfall } from './rockfall';
 import { HERO_ATLAS } from './hero-atlas';
-import { muzzleExtension } from './tank-art';
+import { hullWidth, muzzleExtension } from './tank-art';
 import { WORLD_UNITS } from '../world-scale';
 import { makeBlastArt } from './blast-art';
 
@@ -34,6 +35,7 @@ function glow(
     alpha: number,
     aspect = 1,
 ) {
+    if (alpha <= 0) return;
     ctx.globalAlpha = clamp(alpha);
     ctx.drawImage(img, x - r, y - r * aspect, 2 * r, 2 * r * aspect);
 }
@@ -245,34 +247,40 @@ function paintSparks(
     wind: number,
     sparse: boolean,
 ) {
+    // В нулевом кадре все точки ещё под непрозрачным ядром огня.
+    if (t <= 0 || t >= 1) return;
     const count = Math.min(
         SPARKS,
         Math.round((SPARKS * spec.groundBurstCount) / DEFAULT_SPEC.groundBurstCount),
     );
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    const heat = CHARGES[spec.silhouette].heat;
+    const fall = 3 * t * t;
+    ctx.beginPath();
     for (let i = 0; i < count; i += sparse ? 2 : 1) {
         const p = particles[i];
         const age = t / p.life;
         if (age > 1) continue;
-        const fall = 3 * t * t;
         const x = r * (p.vx * t * 0.92 + wind * 1.2 * t * t);
         const y = r * (p.vy * t + fall);
         const w = Math.max(1, r * 0.041 * p.size);
         const a = clamp((1 - age) * 2) * 0.58;
-        glow(ctx, art.heat, x, y, 4 * w, 0.75 * a);
+        if (!sparse || i % 4 === 0) glow(ctx, art.heat, x, y, 4 * w, 0.75 * a);
         ctx.globalAlpha = a;
-        ctx.fillStyle = i % 3 ? '#ffc039' : CHARGES[spec.silhouette].heat;
+        ctx.fillStyle = i % 3 ? '#ffc039' : heat;
         ctx.fillRect(x - w * 0.5, y - w * 0.5, w, w);
         if (i % 3 === 0) continue;
         const tail = Math.min(t, 0.022 * (1 - age) ** 2);
-        ctx.lineWidth = w * 0.78;
-        ctx.strokeStyle = CHARGES[spec.silhouette].heat;
-        ctx.beginPath();
+        if (tail < 0.001) continue;
         ctx.moveTo(x, y);
         ctx.lineTo(x - (p.vx + wind * 2.4 * t) * tail * r, y - (p.vy + 6 * t) * tail * r);
-        ctx.stroke();
     }
+    // Короткие хвосты дают общий пучок лучей. Один stroke на очаг.
+    ctx.lineWidth = Math.max(0.78, r * 0.023);
+    ctx.strokeStyle = heat;
+    ctx.globalAlpha = 0.56 * clamp((0.82 - t) * 2.4);
+    ctx.stroke();
     ctx.restore();
 }
 
@@ -383,7 +391,12 @@ export class ShotEffects {
     private hitAt = -Infinity;
     private readonly reduced: boolean;
 
-    constructor(seed: string | number, reduced: boolean, parts: HTMLImageElement) {
+    constructor(
+        seed: string | number,
+        reduced: boolean,
+        parts: HTMLImageElement,
+        private readonly finish?: Knockout,
+    ) {
         this.art = makeBlastArt(parts);
         this.debris = createDebris(seed + '::wow-debris');
         this.reduced = reduced;
@@ -402,6 +415,10 @@ export class ShotEffects {
             f.radius *= scale / this.scale;
         }
         this.scale = scale;
+    }
+
+    get lastFlash() {
+        return this.impactAt;
     }
 
     sleeve(kind: EWeaponKind) {
@@ -435,11 +452,11 @@ export class ShotEffects {
         this.flareX = f.x;
         f.y = bullet.explosionCenterY;
         f.spec = bullet.spec;
-        f.start = now;
+        f.start = this.finish?.clock(now) ?? now;
         f.radius =
             Math.max(30, WORLD_UNITS.explosionMaxRadius * this.scale) *
             bullet.spec.foci[bullet.focusIndex].radiusFactor;
-        this.impactAt = now;
+        this.impactAt = f.start;
         if (bullet.focusIndex === 0) this.tailEnd = now;
         if (bullet.hittedTank) {
             this.struck = bullet.hittedTank;
@@ -462,6 +479,7 @@ export class ShotEffects {
     }
 
     lightAt(x: number, y: number, now: number, reach = 3.1) {
+        now = this.finish?.clock(now) ?? now;
         if (this.reduced || now - this.impactAt > 760) return 0;
         let intensity = 0;
         for (const f of this.foci) {
@@ -489,6 +507,7 @@ export class ShotEffects {
         height: number,
         heights: readonly number[],
     ) {
+        now = this.finish?.clock(now) ?? now;
         if (!this.reduced) {
             this.rocks.advance(now, height, heights, wind);
             this.rocks.draw(ctx, this.art.sheet, now, false);
@@ -520,6 +539,7 @@ export class ShotEffects {
             for (let x = Math.max(0, Math.floor(f.x - spread)); x < to; x += step) {
                 const y = height - heights[x];
                 const k = clamp(1 - ((x - f.x) ** 2 + (y - f.y) ** 2) / (spread * spread));
+                if (k < 0.07) continue;
                 ctx.globalAlpha = k * k * (1 - t) * 0.79;
                 ctx.fillRect(x, y - 1, step, Math.max(1, 6 * this.scale * k));
             }
@@ -528,7 +548,42 @@ export class ShotEffects {
     }
 
     scatter(particles: readonly TParticle[], now: number) {
-        if (!this.reduced) this.rocks.launch(particles, now, this.scale);
+        if (!this.reduced) this.rocks.launch(particles, this.finish?.clock(now) ?? now, this.scale);
+    }
+
+    /** Копоть выходит из моторного отделения. Начало струи за бронёй,
+     * свободная часть подхватывается тем же порывом, что и вымпел. */
+    exhaust(
+        ctx: CanvasRenderingContext2D,
+        tank: Readonly<Tank>,
+        enemy: boolean,
+        wind: WindLayer,
+        finale: number,
+    ) {
+        const w = hullWidth(tank.tankWidth);
+        const wreck = finale >= 0;
+        const x = tank.gunpointX + (enemy ? 1 : -1) * w * (wreck ? 0.06 : 0.27);
+        const y = tank.gunpointY + w * 0.14;
+        const drift = wind.sway(x);
+        const seconds = wreck ? finale / 1000 : wind.seconds;
+        const count = wreck ? 22 : 9;
+        const rise = wreck ? 1.91 : 0.82;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        for (let i = 0; i < count; i++) {
+            const age = (seconds * 0.54 + i / count) % 1;
+            if (wreck && age > seconds * 0.54) continue;
+            const size = w * (0.19 + 0.25 * age) * (wreck ? 2.45 : 1);
+            const px = x + w * age * (drift * rise + 0.12 * Math.sin(i + 4 * age));
+            const py = y - w * age * (rise + 0.05 * (i % 3));
+            ctx.globalAlpha = 0.9 * (1 - age);
+            ctx.drawImage(this.art.smoke[i % 3], px - size / 2, py - size / 2, size, size);
+            if (wreck && age < 0.42) {
+                ctx.globalAlpha = (1 - age / 0.42) * clamp(1.6 - seconds * 0.59);
+                ctx.drawImage(this.art.ember[i % 3], px - size / 2, py - size / 2, size, size);
+            }
+        }
+        ctx.restore();
     }
 
     private muzzle(ctx: CanvasRenderingContext2D, now: number, wind: number) {
@@ -597,6 +652,7 @@ export class ShotEffects {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         this.muzzle(ctx, now, wind.sway(this.x));
+        now = this.finish?.clock(now) ?? now;
         for (const f of this.foci) {
             if (now - f.start >= LIFETIME) continue;
             const t = (now - f.start) / 1000;
@@ -618,7 +674,8 @@ export class ShotEffects {
         }
         if (!this.reduced) {
             this.rocks.draw(ctx, this.art.sheet, now, true);
-            paintDamage(ctx, particles, this.scale);
+            if (!this.finish?.active || now - this.impactAt < 370)
+                paintDamage(ctx, particles, this.scale);
         }
         ctx.restore();
     }

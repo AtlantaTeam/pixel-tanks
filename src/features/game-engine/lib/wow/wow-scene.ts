@@ -1,5 +1,11 @@
+import { FinishCaption } from './finish-caption';
+import { KnockoutArt } from './knockout-art';
+import { Knockout } from './knockout';
+import { BattleRadio } from './battle-radio';
+import { TankMotion } from './tank-motion';
 import { ArenaView } from './arena-view';
 import type { EWeaponKind } from '@/shared/model';
+import type { TShotResult } from '../battle-round';
 import { Sight } from './sight';
 import { ShotStrip } from './shot-strip';
 import type { TTankSkin } from '@/entities/tank-skins';
@@ -15,9 +21,11 @@ import { computeWorldScale } from '../world-scale';
 import type { Tank } from '../tank';
 import { HERO_ATLAS } from './hero-atlas';
 import { ShotEffects } from './shot-effects';
-import { makeTankArt, paintTank, contactShadow, barrelReadoutY } from './tank-art';
+import { makeTankArt, type TTankArt, barrelReadoutY } from './tank-art';
+import { TankLayer } from './tank-layer';
 import { LivingSky } from './living-sky';
 import { makeSky, SKY, type TSkyPlanes } from './sky-layer';
+import { surface } from './pixel-art';
 import { Grass } from './grass';
 import { TerrainLayer } from './terrain-layer';
 
@@ -52,17 +60,28 @@ export class WowScene {
     readonly sight = new Sight();
     readonly view: ArenaView;
     readonly strip?: ShotStrip;
+    readonly finish: Knockout;
+    private readonly finale = new KnockoutArt();
+    private readonly caption = new FinishCaption();
     private readonly light: TSceneLight;
     private readonly seed: string | number;
-    private readonly tanks: ReturnType<typeof makeTankArt>[];
+    private readonly tanks: TTankArt[];
     readonly shots: ShotEffects;
     readonly barrelReadoutY = barrelReadoutY;
     private readonly sky: LivingSky;
     private readonly planes: TSkyPlanes = {};
     private background?: HTMLCanvasElement;
+    private vista!: CanvasRenderingContext2D;
+    private skyTime = -Infinity;
+    private lastFlash = -Infinity;
     private zone?: TArenaZone;
     readonly terrain: TerrainLayer;
     private readonly grass: Grass;
+    private readonly machines: TankLayer[];
+    private readonly actors: TankMotion[];
+    private readonly reduced: boolean;
+    private aiming = false;
+    private readonly radio: BattleRadio;
 
     constructor({
         seed,
@@ -75,7 +94,9 @@ export class WowScene {
         captureComic,
     }: TSceneOptions) {
         this.seed = seed;
-        this.view = new ArenaView(reduced);
+        this.finish = new Knockout(reduced);
+        this.view = new ArenaView(reduced, this.finish);
+        this.reduced = reduced;
         if (captureComic) this.strip = new ShotStrip(this.view);
         this.light = light ?? computeSceneLight(seed);
         const id = this.light.preset.id;
@@ -102,7 +123,21 @@ export class WowScene {
             makeTankArt(parts, false, player, this.light),
             makeTankArt(parts, true, enemy, this.light),
         ];
-        this.shots = new ShotEffects(seed, reduced, parts);
+        this.shots = new ShotEffects(seed, reduced, parts, this.finish);
+        this.radio = new BattleRadio(this.view, this.tanks[1], this.shots);
+        this.machines = this.tanks.map((art) => new TankLayer(art));
+        this.actors = [new TankMotion(this.wind), new TankMotion(this.wind)];
+    }
+
+    /** Отчёт о выстреле один для всех очагов. На него реагируют обе машины,
+     * и в реплее тоже, где комикс не снимается. */
+    report(result: TShotResult, now: number) {
+        this.finish.begin(result, now);
+        if (this.finish.active) this.finale.begin();
+        this.radio.receive(result, now);
+        this.actors[0].react(result, false, now);
+        this.actors[1].react(result, true, now);
+        this.strip?.impact(result, now);
     }
 
     landscape(
@@ -130,33 +165,54 @@ export class WowScene {
                 );
             }
             this.background = makeSky(this.seed, width, height, zone, this.light, this.planes);
+            this.vista = surface(width + 32, height + 32);
+            this.vista.translate(16, 16);
+            this.vista.imageSmoothingEnabled = false;
+            this.skyTime = -Infinity;
+            this.wind.bindPanel(ctx.canvas);
             this.wind.resize(width, zone);
             this.zone = zone;
         }
+        this.aiming = aiming;
+        if (this.finish.active) this.wind.continueAt(now);
         ctx.imageSmoothingEnabled = false;
-        ctx.save();
-        ctx.translate(-shakeX * 0.86, -shakeY * 0.86);
-        ctx.drawImage(this.background, -16, -16);
-        this.sky.atmosphere(ctx, width, zone, this.wind);
-        this.wind.drawClouds(ctx, { shots: this.shots, now, view: this.view });
-        ctx.restore();
-        if (this.planes.near && this.planes.trees) {
-            ctx.drawImage(
-                this.planes.near,
-                -16 - shakeX * 0.61,
-                -16 - shakeY * 0.61,
-                width + 32,
-                height + 32,
-            );
-            ctx.drawImage(
-                this.planes.trees,
-                -16 - shakeX * 0.31,
-                -16 - shakeY * 0.31,
-                width + 32,
-                height + 32,
-            );
+        // Облака и звёзды сдвигаются медленнее снаряда. Кешируем дальние
+        // планы в одной текстуре. При просадке разводим подсветку ближней
+        // травы и далёкого неба по разным кадрам вспышки.
+        const vista = this.vista;
+        const fresh = this.lastFlash !== this.shots.lastFlash;
+        const delay = this.wind.sparse && now === this.shots.lastFlash;
+        const cadence = this.wind.sparse ? 146 : 62;
+        if (
+            !Number.isFinite(this.skyTime) ||
+            (!delay && (fresh || now - this.skyTime >= cadence))
+        ) {
+            this.skyTime = now;
+            this.lastFlash = this.shots.lastFlash;
+            vista.drawImage(this.background, -16, -16);
+            this.sky.atmosphere(vista, width, zone, this.wind);
+            this.wind.drawClouds(vista, this.shots, now, this.view);
+            // Компенсируем часть сдвига неба для параллакса гор и леса.
+            // Остальное смещение применяем на каждом кадре при выводе.
+            if (this.planes.near && this.planes.trees) {
+                vista.drawImage(
+                    this.planes.near,
+                    -16 + shakeX * 0.25,
+                    -16 + shakeY * 0.25,
+                    width + 32,
+                    height + 32,
+                );
+                vista.drawImage(
+                    this.planes.trees,
+                    -16 + shakeX * 0.55,
+                    -16 + shakeY * 0.55,
+                    width + 32,
+                    height + 32,
+                );
+            }
+            this.sky.horizon(vista, width, zone, this.wind, shakeX * 0.55);
         }
-        this.sky.horizon(ctx, width, zone, this.wind, -shakeX * 0.31);
+        ctx.drawImage(vista.canvas, -16 - shakeX * 0.86, -16 - shakeY * 0.86);
         this.view.apply(ctx);
         this.wind.drawWeather(ctx, height, aiming);
         this.sky.fireflies(ctx, height, ground.heights, this.wind);
@@ -183,18 +239,40 @@ export class WowScene {
         heights: readonly number[],
         kind?: EWeaponKind,
     ) {
-        contactShadow(ctx, tank, heights);
-        const art = this.tanks[enemy ? 1 : 0];
-        paintTank(
+        const index = enemy ? 1 : 0;
+        const actor = this.actors[index];
+        actor.observe(tank, enemy, now, enemy ? !!kind : this.aiming, this.reduced);
+        actor.recoil = this.shots.recoil(tank, now);
+        actor.hit = this.shots.hit(tank, now);
+        actor.illumination = this.shots.illumination(tank, now);
+        actor.flareX = this.shots.flareX;
+        actor.sleeve = kind && this.shots.sleeve(kind);
+        if (this.zone) this.finish.pose(actor, tank, enemy, now, this.zone, this.view, heights);
+        if (actor.critical)
+            this.shots.exhaust(ctx, tank, enemy, this.wind, actor.wrecked ? actor.finale : -1);
+        this.machines[index].draw(
             ctx,
             tank,
-            art,
-            this.shots.recoil(tank, now),
-            this.shots.hit(tank, now),
-            this.shots.illumination(tank, now),
-            kind && this.shots.sleeve(kind),
-            this.wind,
-            this.shots.flareX,
+            actor,
+            heights,
+            this.terrain.revision,
+            this.view.scale,
         );
+        if (this.finish.active) {
+            this.finale.draw(ctx, tank, enemy, actor);
+            if (enemy && this.zone) {
+                this.caption.draw(
+                    ctx,
+                    this.tanks[actor.wrecked ? 1 : 0],
+                    actor.finale,
+                    this.zone,
+                    tank.innerWidth,
+                    tank.innerHeight,
+                    this.finale.locale,
+                    actor.wrecked && this.actors[0].wrecked,
+                );
+            }
+        } else if (this.zone)
+            this.radio.update(ctx.canvas, tank, enemy, this.zone, now, actor.face);
     }
 }

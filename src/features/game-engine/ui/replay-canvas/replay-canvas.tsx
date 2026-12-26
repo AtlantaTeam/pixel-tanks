@@ -29,6 +29,8 @@ import {
  * между ходами, поэтому точность кадра не нужна — хватает грубого таймера.
  */
 const DRIVER_TICK_INTERVAL_MS = 100;
+/** Мельче этого рация в уменьшенной записи уже не читается. */
+const MIN_RADIO_SCALE = 0.7;
 
 type TReplayCanvasProps = {
     replay: TReplay | TReplayV6;
@@ -52,9 +54,12 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
     const gameRef = useRef<GamePlay | null>(null);
     const [classicSky, setClassicSky] = useState(!wow);
 
-    const [botBubble, setBotBubble] = useState<{ reply: TBotReply; x: number; y: number } | null>(
-        null,
-    );
+    const [botBubble, setBotBubble] = useState<{
+        reply: TBotReply;
+        x: number;
+        y: number;
+        fit: ReturnType<typeof arenaProjection>;
+    } | null>(null);
     // Ветер ВОСПРОИЗВОДИМОГО боя: движок считает его от сида записи, а слой осадков без
     // него ронял бы снег/дождь строго вертикально — не так, как было в самом бою.
     // Локальное состояние, а не стор: стор реплея держит HUD, и писать туда боевой ветер
@@ -118,6 +123,7 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
                     );
                     setBotBubble({
                         reply,
+                        fit,
                         x: fit.x + game.screenX(bot.x + bot.tankWidth / 2) * fit.scale,
                         y: fit.y + game.screenY(bot.y - bot.tankHeight) * fit.scale,
                     });
@@ -212,6 +218,10 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
         if (game && !!game.isPaused !== paused) game.setPaused(paused);
     }, [paused]);
 
+    // Широкий бой на узком телефоне уменьшен в несколько раз: рация стала бы
+    // нечитаемой, там остаётся обычная реплика в размере экрана.
+    const radio = wow && !!botBubble && botBubble.fit.scale >= MIN_RADIO_SCALE;
+
     return (
         <>
             {/* Небо того же сида, что у боя (#545): без него реплей показывал СЛЕДСТВИЯ
@@ -244,10 +254,32 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
                     className="pointer-events-none absolute inset-0"
                 />
             )}
-            {botBubble && (
+            {botBubble && radio && (
+                // Рация выбирает место в координатах поля. Слой повторяет размер
+                // и положение записи на экране, поэтому рамка не закрывает машины.
+                <div
+                    className="battle pointer-events-none absolute origin-top-left"
+                    style={{
+                        backgroundColor: 'transparent',
+                        width: replay.width,
+                        height: replay.height,
+                        left: botBubble.fit.x,
+                        top: botBubble.fit.y,
+                        transform: `scale(${botBubble.fit.scale})`,
+                    }}
+                >
+                    <ChatBubble
+                        reply={botBubble.reply}
+                        className="battle-reply armor-plate"
+                        x={0}
+                        y={0}
+                        onExpire={() => setBotBubble(null)}
+                    />
+                </div>
+            )}
+            {botBubble && !radio && (
                 <ChatBubble
                     reply={botBubble.reply}
-                    className={wow ? 'battle-reply armor-plate' : undefined}
                     x={botBubble.x}
                     y={botBubble.y}
                     onExpire={() => setBotBubble(null)}

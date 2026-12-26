@@ -287,8 +287,12 @@ export class GamePlay {
         if (this.wow && event.type === 'move') {
             const tank = event.side === 'player' ? this.leftTank : this.rightTank;
             this.callbacks.onBattleEvent?.({ ...event, slope: this.slope(tank) });
+        } else if (event.type === 'end' && this.scene) {
+            // Итог ждёт, пока сцена доиграет вылет башни и корону.
+            this.ending = event;
         } else this.callbacks.onBattleEvent?.(event);
     });
+    private ending?: TBattleEvent;
     /** Пунктирная линия прицела видна только во время оттяжки (тач-жест) */
     showAimPreview = false;
     /**
@@ -1387,7 +1391,17 @@ export class GamePlay {
             this.trail.draw(ctx, this.trailColor);
         }
         if (this.isAngleMode) this.activateMode('idle');
-        if (battle.stage === 'over') this.stop();
+        if (battle.stage === 'over') {
+            this.stop();
+            const finish = () => {
+                const event = this.ending;
+                this.ending = undefined;
+                if (event) this.callbacks.onBattleEvent?.(event);
+            };
+            // Расчёт уже остановлен: дальше идёт только показ сцены.
+            const draw = (at: number) => this.presentScene(at);
+            if (!this.scene?.finish.extend(this, this.lastFrameTs, draw, finish)) finish();
+        }
     }
 
     screenX(x: number) {
@@ -1807,7 +1821,7 @@ export class GamePlay {
         this.emitBotReply(result);
         if (result) {
             if (this.scene) {
-                this.scene.strip?.impact(result, this.lastFrameTs);
+                this.scene.report(result, this.lastFrameTs);
                 this.scene.sight.remember(
                     result,
                     this.leftTank.scale,
