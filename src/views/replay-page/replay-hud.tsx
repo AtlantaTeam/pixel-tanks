@@ -1,16 +1,29 @@
 'use client';
 
 import Link from 'next/link';
-import { useGameStore } from '@/features/game-engine';
+import { useI18n } from '@/shared/lib/i18n';
+import { REPLAY_TEXT as TEXT } from './replay.messages';
+import { useGameStore, type TBattleResult } from '@/features/game-engine';
 import { BOT_NAME } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
-import { buttonClasses, Icon } from '@/shared/ui';
+import { Button, buttonClasses, Icon } from '@/shared/ui';
 
 /**
  * HUD просмотра реплея: счёт из того же store, что и в живом бою, бейдж
  * «Реплей» и выход в собственную игру. Управления нет — бой идёт сам.
  */
-export function ReplayHud() {
+export function ReplayHud({
+    verified,
+    paused,
+    onToggle,
+    wow,
+}: {
+    verified?: TBattleResult | null;
+    paused?: boolean;
+    onToggle?: () => void;
+    wow?: boolean;
+} = {}) {
+    const { t } = useI18n();
     const playerHp = useGameStore((s) => s.hp.player);
     const enemyHp = useGameStore((s) => s.hp.enemy);
     const isGameOver = useGameStore((s) => s.isGameOver);
@@ -23,18 +36,18 @@ export function ReplayHud() {
         <div className="flex flex-wrap items-center justify-between gap-2 p-2 sm:gap-4 sm:p-4">
             <div className="flex items-center gap-1 font-ui text-xs text-accent" aria-live="polite">
                 {isGameOver ? (
-                    'Бой завершён'
+                    t(TEXT.over)
                 ) : (
                     <>
                         <Icon name="play" size={12} />
-                        Реплей
+                        {t(TEXT.replay)}
                     </>
                 )}
             </div>
 
             <div className="flex items-center gap-3 sm:gap-6">
                 <div className="flex items-baseline gap-2">
-                    <span className="font-ui text-xs text-text-muted">Игрок</span>
+                    <span className="font-ui text-xs text-text-muted">{t(TEXT.player)}</span>
                     <span className="font-ui text-hud text-primary tabular-nums">
                         {displayedPlayerHp}
                     </span>
@@ -48,8 +61,25 @@ export function ReplayHud() {
                 </div>
             </div>
 
-            <Link href="/game" className={buttonClasses('ghost', 'sm')}>
-                Сыграть самому
+            {isGameOver && verified && (
+                <span className="font-ui text-xs text-text" data-testid="verified-result">
+                    {playerHp === verified.hp.player && enemyHp === verified.hp.enemy
+                        ? t(TEXT.verified, { points: verified.points })
+                        : t(TEXT.mismatch)}
+                </span>
+            )}
+
+            {onToggle && (
+                <Button variant="ghost" size="sm" onClick={onToggle} className="m-0 gap-2">
+                    <Icon name={isGameOver ? 'replay' : paused ? 'play' : 'pause'} size={14} />
+                    {t(isGameOver ? TEXT.restart : paused ? TEXT.resume : TEXT.pause)}
+                </Button>
+            )}
+            <Link
+                href={wow ? '/game?look=wow' : '/game'}
+                className={buttonClasses('ghost', 'sm', 'm-0')}
+            >
+                {t(TEXT.start)}
             </Link>
         </div>
     );

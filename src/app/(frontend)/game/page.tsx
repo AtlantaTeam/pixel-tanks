@@ -1,4 +1,5 @@
 import { parseSeedParam } from '@/features/game-engine';
+import { resolveBattleLook } from '@/shared/lib/player-settings';
 import { GamePage } from '@/views/game-page';
 
 type TPageProps = {
@@ -7,5 +8,6 @@ type TPageProps = {
 
 export default async function Page({ searchParams }: TPageProps) {
     const { seed, look } = await searchParams;
-    return <GamePage seed={parseSeedParam(seed)} wow={look === 'wow'} />;
+    const view = resolveBattleLook(look === 'classic' || look === 'wow' ? look : 'auto');
+    return <GamePage seed={parseSeedParam(seed)} wow={view === 'wow'} />;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { floor, getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
 import { prefersReducedMotion } from '../../lib/prefers-reduced-motion';
 import { Precipitation } from '../../lib/precipitation-scene';
@@ -28,6 +28,7 @@ type TPrecipitationLayerProps = {
      * из системной настройки.
      */
     reducedMotion?: boolean;
+    paused?: boolean;
     className?: string;
 };
 
@@ -47,9 +48,11 @@ export const PrecipitationLayer = ({
     dimmed = false,
     snapshotMs,
     reducedMotion,
+    paused = false,
     className,
 }: TPrecipitationLayerProps) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const isPaused = useEffectEvent(() => paused);
     // Гашение меняется на каждом pointermove — держим в ref, чтобы кадровый цикл читал
     // свежее значение, не перезапуская сцену (иначе поле частиц пересобиралось бы).
     const dimmedRef = useRef(dimmed);
@@ -105,6 +108,11 @@ export const PrecipitationLayer = ({
 
         const frame = (ts: number) => {
             if (disposed) return;
+            if (isPaused()) {
+                lastTs = 0;
+                rafId = requestAnimationFrame(frame);
+                return;
+            }
             const dt = lastTs ? ts - lastTs : 0;
             lastTs = ts;
             scene.setDimmed(dimmedRef.current);

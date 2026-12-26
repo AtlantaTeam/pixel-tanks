@@ -4,10 +4,53 @@ import {
     PLAYER_SETTINGS_KEY,
     PLAYER_SETTINGS_SCHEMA,
     readPlayerSettings,
+    resolveBattleLook,
 } from './player-settings';
 
 describe('запись настроек игрока', () => {
     beforeEach(() => localStorage.clear());
+
+    it('в старой записи без нового поля восстанавливает только недостающее', () => {
+        localStorage.setItem(PLAYER_SETTINGS_KEY, JSON.stringify({ locale: 'ru', choice: 'acid' }));
+        expect(readPlayerSettings(localStorage)).toEqual({
+            ...DEFAULT_PLAYER_SETTINGS,
+            locale: 'ru',
+            choice: 'acid',
+            look: 'auto',
+        });
+    });
+
+    it('пропускает новые поля и читает знакомые поля будущей версии', () => {
+        localStorage.setItem(
+            PLAYER_SETTINGS_KEY,
+            JSON.stringify({ version: 3, botLevel: 5, extra: true }),
+        );
+        expect(readPlayerSettings(localStorage)).toEqual({
+            ...DEFAULT_PLAYER_SETTINGS,
+            botLevel: 5,
+        });
+    });
+
+    it('битая громкость не сбрасывает звук и выбор танка', () => {
+        const saved = {
+            ...DEFAULT_PLAYER_SETTINGS,
+            soundOn: false,
+            tankSkinId: 'heavy-amber',
+            volume: -5,
+        };
+        localStorage.setItem(PLAYER_SETTINGS_KEY, JSON.stringify(saved));
+        expect(readPlayerSettings(localStorage)).toEqual({
+            ...saved,
+            volume: DEFAULT_PLAYER_SETTINGS.volume,
+        });
+    });
+
+    it('автоматический вид определяется только при запуске, явный выбор сохраняется', () => {
+        expect(DEFAULT_PLAYER_SETTINGS.look).toBe('auto');
+        expect(resolveBattleLook('auto')).toBe('classic');
+        expect(resolveBattleLook('classic')).toBe('classic');
+        expect(resolveBattleLook('wow')).toBe('wow');
+    });
 
     it('с первого запуска переносит прежние звук и танк', () => {
         localStorage.setItem('audio-mute', 'true');
@@ -34,6 +77,18 @@ describe('запись настроек игрока', () => {
         localStorage.setItem('pt-music-v1', JSON.stringify({ ...panel, localIndex: 2 }));
 
         expect(readPlayerSettings(localStorage)).toEqual({ ...DEFAULT_PLAYER_SETTINGS, ...panel });
+    });
+
+    it('при обновлении пульта оставляет пригодные поля предыдущей версии', () => {
+        localStorage.setItem(
+            'pt-music-v1',
+            JSON.stringify({ choice: 'steel', volume: 'loud', fxOn: false }),
+        );
+        expect(readPlayerSettings(localStorage)).toEqual({
+            ...DEFAULT_PLAYER_SETTINGS,
+            choice: 'steel',
+            fxOn: false,
+        });
     });
 
     it('испорченные данные пульта не сбрасывают выключенный звук', () => {

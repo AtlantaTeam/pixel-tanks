@@ -14,7 +14,11 @@ describe('ShareReplayButton', () => {
 
     it('по клику вызывает Web Share API со ссылкой на реплей', async () => {
         const share = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { share, clipboard: { writeText: vi.fn() } });
+        vi.stubGlobal('navigator', {
+            languages: ['ru-RU'],
+            share,
+            clipboard: { writeText: vi.fn() },
+        });
 
         render(
             <ShareReplayButton
@@ -33,7 +37,7 @@ describe('ShareReplayButton', () => {
 
     it('показывает подтверждение при откате на копирование в буфер', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        vi.stubGlobal('navigator', { languages: ['ru-RU'], clipboard: { writeText } });
 
         render(<ShareReplayButton seed={42} width={800} height={600} moves={[]} />);
         fireEvent.click(screen.getByRole('button', { name: /Поделиться реплеем/i }));

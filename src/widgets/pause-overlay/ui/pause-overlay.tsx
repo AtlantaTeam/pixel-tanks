@@ -3,6 +3,10 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ThemeScope } from '@/shared/lib/theme';
+import type { TBotLevel, TPlayerSettings, TPlayerSettingsPatch } from '@/shared/model';
+import { DEFAULT_PLAYER_SETTINGS, patchPlayerSettings } from '@/shared/lib/player-settings';
+import { useI18n, getI18n } from '@/shared/lib/i18n';
+import { PAUSE_TEXT as TEXT } from './pause.messages';
 import {
     Button,
     buttonClasses,
@@ -13,28 +17,17 @@ import {
     type TSegmentedControlOption,
 } from '@/shared/ui';
 
-export type TPauseLanguage = 'RU' | 'EN';
-// Стабильные ключи-идентичности значения, не RU-подписи: на шаге 10 (i18n) UI
-// переводится, а значения/тип остаются те же. Видимая подпись — в `label`.
+export type TPauseLanguage = 'RU' | 'EN' | 'auto';
 export type TPauseDifficulty = 'rookie' | 'shooter' | 'terminator';
 
-// RU/EN — это коды языков, поэтому value === label здесь легитимно (не копирайт).
-const LANGUAGE_OPTIONS: TSegmentedControlOption<TPauseLanguage>[] = [
-    { value: 'RU', label: 'RU' },
-    { value: 'EN', label: 'EN' },
-];
-
-const DIFFICULTY_OPTIONS: TSegmentedControlOption<TPauseDifficulty>[] = [
-    { value: 'rookie', label: 'Новобранец' },
-    { value: 'shooter', label: 'Стрелок' },
-    { value: 'terminator', label: 'Терминатор' },
-];
+const LEVELS: Record<TPauseDifficulty, TBotLevel> = { rookie: 1, shooter: 3, terminator: 5 };
 
 type TPauseOverlayProps = {
     open: boolean;
     onResume: () => void;
     onRestart: () => void;
-    onExitToMenu: () => void;
+    onExitToMenu?: () => void;
+    settings?: TPlayerSettings;
     /** Проброс `Dialog.variant` (по умолчанию `'modal'`) — витрина показывает оверлей
      *  статичным срезом `'static'`, не перехватывая страницу под собой. */
     dialogVariant?: 'modal' | 'static';
@@ -55,23 +48,40 @@ function Divider() {
     return <div className="h-0.5 bg-border" />;
 }
 
-/** design-inventory.dc.html §12 «Экран паузы»: оверлей поверх затемнённой арены.
- *  Настройки звука/HUD/языка/сложности — плейсхолдер: хранятся в локальном
- *  `useState` и наружу пока не выведены. Подключение реального стора звука (шаг 6)
- *  и i18n (шаг 10) потребует расширения пропсов (value/onChange на настройки). */
+/** В игре меняем общие настройки, у изолированного примера на витрине свой снимок. */
 export function PauseOverlay({
     open,
     onResume,
     onRestart,
     onExitToMenu,
+    settings,
     dialogVariant = 'modal',
 }: TPauseOverlayProps) {
-    const [soundOn, setSoundOn] = useState(true);
-    const [musicOn, setMusicOn] = useState(true);
-    const [fxOn, setFxOn] = useState(true);
-    const [calm, setCalm] = useState(false);
-    const [language, setLanguage] = useState<TPauseLanguage>('RU');
-    const [difficulty, setDifficulty] = useState<TPauseDifficulty>('shooter');
+    const [preview, setPreview] = useState<TPlayerSettings>({
+        ...DEFAULT_PLAYER_SETTINGS,
+        locale: 'ru',
+        botLevel: 3,
+    });
+    const { soundOn, musicOn, fxOn, calmHud: calm, locale, botLevel } = settings ?? preview;
+    const i18n = useI18n();
+    const { t } = settings ? i18n : getI18n(locale === 'en' ? 'en' : 'ru');
+    function patch(update: TPlayerSettingsPatch) {
+        if (settings) patchPlayerSettings(update);
+        else setPreview((old) => ({ ...old, ...update }));
+    }
+    const language: TPauseLanguage = locale === 'auto' ? 'auto' : locale === 'ru' ? 'RU' : 'EN';
+    const difficulty: TPauseDifficulty =
+        botLevel === 5 ? 'terminator' : botLevel === 3 ? 'shooter' : 'rookie';
+    const languages: TSegmentedControlOption<TPauseLanguage>[] = [
+        { value: 'auto', label: t(TEXT.auto) },
+        { value: 'RU', label: 'RU' },
+        { value: 'EN', label: 'EN' },
+    ];
+    const levels: TSegmentedControlOption<TPauseDifficulty>[] = [
+        { value: 'rookie', label: t(TEXT.rookie) },
+        { value: 'shooter', label: t(TEXT.shooter) },
+        { value: 'terminator', label: t(TEXT.terminator) },
+    ];
 
     return (
         <ThemeScope intensity={calm ? 'calm' : 'normal'} className="contents">
@@ -79,7 +89,7 @@ export function PauseOverlay({
                 open={open}
                 onClose={onResume}
                 variant={dialogVariant}
-                className="p-0 text-left"
+                className="p-0! text-left"
                 aria-labelledby="pause-overlay-title"
             >
                 <div className="flex items-center justify-between border-b-[length:var(--border-w)] border-border px-5 py-4">
@@ -87,74 +97,89 @@ export function PauseOverlay({
                         id="pause-overlay-title"
                         className="font-display text-h2 text-text uppercase [text-shadow:var(--glow)]"
                     >
-                        Пауза
+                        {t(TEXT.title)}
                     </h2>
                     <button
                         type="button"
-                        aria-label="Закрыть"
+                        aria-label={t(TEXT.close)}
                         onClick={onResume}
-                        className="flex size-9 cursor-pointer items-center justify-center border-[length:var(--border-w)] border-border-strong text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                        className="flex size-11 cursor-pointer items-center justify-center border-[length:var(--border-w)] border-border-strong text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                     >
                         <Icon name="close" size={16} />
                     </button>
                 </div>
 
-                <div className="flex flex-col gap-4.5 px-5 py-5">
-                    <div className="flex flex-col gap-3.5">
-                        <SectionLabel>Звук</SectionLabel>
-                        <Toggle label="Общий звук" checked={soundOn} onChange={setSoundOn} />
-                        <div className="flex flex-col gap-3.5 border-l-[length:var(--border-w)] border-border pl-3.5">
+                <div className="flex flex-col gap-3 px-4 py-4">
+                    <div className="flex flex-col gap-2.5">
+                        <SectionLabel>{t(TEXT.sound)}</SectionLabel>
+                        <Toggle
+                            label={t(TEXT.master)}
+                            checked={soundOn}
+                            onChange={(soundOn) => patch({ soundOn })}
+                        />
+                        <div className="flex flex-col gap-2.5 border-l-[length:var(--border-w)] border-border pl-3.5">
                             <Toggle
-                                label="Музыка"
-                                sublabel="фоновая тема"
+                                label={t(TEXT.music)}
+                                sublabel={t(TEXT.background)}
                                 checked={musicOn}
                                 disabled={!soundOn}
-                                onChange={setMusicOn}
+                                onChange={(musicOn) => patch({ musicOn })}
                             />
                             <Toggle
-                                label="Эффекты"
-                                sublabel="выстрелы, взрывы"
+                                label={t(TEXT.fx)}
+                                sublabel={t(TEXT.shots)}
                                 checked={fxOn}
                                 disabled={!soundOn}
-                                onChange={setFxOn}
+                                onChange={(fxOn) => patch({ fxOn })}
                             />
                         </div>
                     </div>
 
                     <Divider />
 
-                    <div className="flex flex-col gap-3.5">
-                        <SectionLabel>Отображение</SectionLabel>
+                    <div className="flex flex-col gap-2.5">
+                        <SectionLabel>{t(TEXT.display)}</SectionLabel>
                         <Toggle
-                            label="Спокойный HUD"
-                            sublabel="гасит неон-glow · data-intensity=calm"
+                            label={t(TEXT.calm)}
+                            sublabel={t(TEXT.calmHint)}
                             checked={calm}
-                            onChange={setCalm}
+                            onChange={(calmHud) => patch({ calmHud })}
                         />
                     </div>
 
                     <Divider />
 
                     <div className="flex flex-col gap-2">
-                        <SectionLabel id="pause-language-label">Язык</SectionLabel>
+                        <SectionLabel id="pause-language-label">{t(TEXT.language)}</SectionLabel>
                         <SegmentedControl
-                            label="Язык"
+                            label={t(TEXT.language)}
                             labelledBy="pause-language-label"
-                            options={LANGUAGE_OPTIONS}
+                            options={languages}
                             value={language}
-                            onChange={setLanguage}
+                            onChange={(value) =>
+                                patch({
+                                    locale:
+                                        value === 'auto' ? 'auto' : value === 'RU' ? 'ru' : 'en',
+                                })
+                            }
                         />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <SectionLabel id="pause-difficulty-label">Сложность</SectionLabel>
+                        <SectionLabel id="pause-difficulty-label">
+                            {t(TEXT.difficulty)}
+                        </SectionLabel>
                         <SegmentedControl
-                            label="Сложность"
+                            label={t(TEXT.difficulty)}
                             labelledBy="pause-difficulty-label"
-                            options={DIFFICULTY_OPTIONS}
+                            className="[&>button]:px-1 [&>button]:text-[11px] [&>button]:tracking-normal"
+                            options={levels}
                             value={difficulty}
-                            onChange={setDifficulty}
+                            onChange={(value) => patch({ botLevel: LEVELS[value] })}
                         />
+                        {settings && (
+                            <p className="font-ui text-xs text-text-muted">{t(TEXT.next)}</p>
+                        )}
                     </div>
                 </div>
 
@@ -166,19 +191,21 @@ export function PauseOverlay({
                     CSS — ровно тот механизм, который #554 признал ненадёжным. */}
                 <div className="flex flex-col gap-2.5 px-5 pb-5">
                     <Button onClick={onResume} className="m-0 w-full">
-                        Продолжить
+                        {t(TEXT.resume)}
                     </Button>
                     <div className="flex gap-2.5">
                         <Button variant="ghost" onClick={onRestart} className="m-0 flex-1">
-                            Начать заново
+                            {t(TEXT.restart)}
                         </Button>
-                        <Button
-                            variant="ghost"
-                            onClick={onExitToMenu}
-                            className="m-0 flex-1 hover:border-danger! hover:text-danger"
-                        >
-                            Выйти в меню
-                        </Button>
+                        {onExitToMenu ? (
+                            <Button variant="ghost" onClick={onExitToMenu} className="m-0 flex-1">
+                                {t(TEXT.exit)}
+                            </Button>
+                        ) : (
+                            <Link href="/" className={buttonClasses('ghost', 'md', 'm-0 flex-1')}>
+                                {t(TEXT.exit)}
+                            </Link>
+                        )}
                     </div>
                     {/* Ссылка на витрину компонентов: раньше плавающая иконка
                         поверх арены перекрывала верхний HUD (handoff «Что делать
@@ -190,7 +217,7 @@ export function PauseOverlay({
                         className={buttonClasses('ghost', 'sm', 'm-0 w-full gap-2')}
                     >
                         <Icon name="eye" size={14} />
-                        Витрина компонентов
+                        {t(TEXT.showcase)}
                     </Link>
                 </div>
             </Dialog>

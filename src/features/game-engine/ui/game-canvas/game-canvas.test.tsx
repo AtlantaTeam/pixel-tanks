@@ -54,6 +54,9 @@ vi.mock('../../lib/game-play', () => ({
         showBarrelReadout = false;
         ctx = {} as CanvasRenderingContext2D;
         onFire = vi.fn();
+        stop = vi.fn();
+        announceAim = vi.fn();
+        setPaused = vi.fn();
         activateMode = vi.fn();
         changeTankPosition = vi.fn();
         setArenaInsets = vi.fn();
@@ -520,6 +523,27 @@ describe('GameCanvas', () => {
             });
 
             expect(queryByText('-24')).not.toBeInTheDocument();
+        });
+
+        it('учитывает добивающее попадание классики в итоговой точности', () => {
+            render(<GameCanvas seed={42} />);
+            act(() => {
+                useGameStore.setState({
+                    hp: { player: 80, enemy: 10 },
+                    shotsFired: 5,
+                    hits: 4,
+                });
+                captured.current?.onTankHit({
+                    hittedIsLeft: false,
+                    leftActive: true,
+                    power: 20,
+                    x: 220,
+                    y: 120,
+                });
+            });
+            const state = useGameStore.getState();
+            expect(state.finalHp).toEqual({ player: 80, enemy: 0 });
+            expect(state.finalStats).toMatchObject({ shots: 5, hits: 5 });
         });
 
         it('снимает урон с HP задетой стороны и заводит счётчик lastHit в сторе', () => {

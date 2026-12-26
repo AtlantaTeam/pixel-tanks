@@ -10,13 +10,18 @@ import {
     MOVE_BUDGET,
     useGameStore,
 } from '@/features/game-engine';
+import { useI18n } from '@/shared/lib/i18n';
+import { RESULT_TEXT as TEXT } from './result.messages';
 import { ShareReplayButton } from '@/features/replays';
+import { encodeReplayV6 } from '@/entities/replays';
+import { submitVerifiedDaily } from '../api/submit-verified-daily';
 import { BOT_NAME } from '@/shared/config';
 import { ThemeScope, type TOutcome } from '@/shared/lib/theme';
 import { Button, Dialog, buttonClasses } from '@/shared/ui';
 
 type TGameOverDialogProps = {
     seed?: string;
+    onRematch?: (map: 'same' | 'new') => void;
     /** Проброс `Dialog.variant` (по умолчанию боевой `'modal'`) — витрина
      *  `/design-system` показывает исход статичным срезом `'static'`: в потоке
      *  страницы, без `fixed` и без кражи фокуса, как `PauseOverlay` (#347). */
@@ -64,10 +69,12 @@ const markDailyScoreSubmitted = (seed: string): void => {
 
 export function GameOverDialog({
     seed,
+    onRematch,
     dialogVariant = 'modal',
     preview,
     titleId = 'game-over-title',
 }: TGameOverDialogProps = {}) {
+    const { t, number } = useI18n();
     const isGameOver = useGameStore((s) => s.isGameOver);
     const liveHp = useGameStore((s) => s.hp);
     const finalHp = useGameStore((s) => s.finalHp);
@@ -88,7 +95,7 @@ export function GameOverDialog({
     const battleField = useGameStore((s) => s.battleField);
     const battleInsets = useGameStore((s) => s.battleInsets);
     const replayMoves = useGameStore((s) => s.replayMoves);
-    const resetGame = useGameStore((s) => s.resetGame);
+    const replayV6 = useGameStore((s) => s.replayV6);
     const submittedRef = useRef(false);
 
     // Статистика боя (handoff «Game over»): урон, точность, выстрелы, манёвры.
@@ -106,12 +113,12 @@ export function GameOverDialog({
             : (finalStats?.maneuvers ?? MOVE_BUDGET - moves),
     });
     const statRows: { label: string; value: string }[] = [
-        { label: 'Урон', value: String(stats.damage) },
+        { label: t(TEXT.damage), value: number(stats.damage) },
         // Неразрывный пробел между числом и «%»: в узкой ячейке flex-строки
         // обычный пробел мог бы перенести «%» на отдельную строку (формат «62 %»).
-        { label: 'Точность', value: `${stats.accuracy}\u00A0%` },
-        { label: 'Выстрелов', value: String(stats.shots) },
-        { label: 'Манёвров', value: `${stats.maneuvers} / ${stats.maneuverBudget}` },
+        { label: t(TEXT.accuracy), value: `${number(stats.accuracy)}\u00A0%` },
+        { label: t(TEXT.shots), value: number(stats.shots) },
+        { label: t(TEXT.maneuvers), value: `${stats.maneuvers} / ${stats.maneuverBudget}` },
     ];
 
     // Очки лидерборда «Боя дня» — производная метрика (урон + остаток HP +
@@ -122,7 +129,11 @@ export function GameOverDialog({
         if (!isGameOver || !seed || !isDailySeed(seed) || submittedRef.current) return;
         if (wasDailyScoreSubmitted(seed)) return;
         submittedRef.current = true;
-        submitDailyScore({ seed, points, opponent: BOT_NAME })
+        const submission =
+            replayV6?.rulesVersion === 2
+                ? submitVerifiedDaily(encodeReplayV6(replayV6))
+                : submitDailyScore({ seed, points, opponent: BOT_NAME });
+        submission
             .then(() => markDailyScoreSubmitted(seed))
             .catch((error) => {
                 // Ошибку не глотаем: игрок иначе думает, что результат учтён.
@@ -130,19 +141,11 @@ export function GameOverDialog({
                 console.error('Не удалось записать результат «Боя дня»', error);
                 submittedRef.current = false;
             });
-    }, [isGameOver, seed, points]);
+    }, [isGameOver, seed, points, replayV6]);
 
     // Исход выводится из HP (не из очков): у кого HP больше — тот победил.
     const battleOutcome = deriveOutcome(playerHp, enemyHp);
-    const winnerText =
-        battleOutcome === 'victory'
-            ? 'Победа!'
-            : battleOutcome === 'defeat'
-              ? 'Поражение'
-              : 'Ничья';
-    // Исход задаёт тему диалога (token-spec §6): победа красит акцент в зелёный,
-    // поражение — в danger. Заголовок читает --accent, поэтому меняется без правки
-    // Dialog/Panel — переключение темы на предке через ThemeScope. Ничья нейтральна.
+    const winnerText = t(TEXT[battleOutcome]);
     const outcome: TOutcome | undefined = battleOutcome === 'draw' ? undefined : battleOutcome;
     const isDaily = Boolean(seed && isDailySeed(seed));
     // В режиме `preview` (витрина) стор в покое не гарантирован — если игрок
@@ -186,9 +189,13 @@ export function GameOverDialog({
                 {showBattleBound && isDaily && seed ? (
                     <div className="mt-2">
                         <p className="font-ui text-label text-text-muted uppercase tracking-[0.12em]">
-                            Бой дня пройден
+                            {t(TEXT.daily)}
                         </p>
-                        <ShareDailyResultButton points={points} seed={seed} />
+                        <ShareDailyResultButton
+                            points={points}
+                            seed={seed}
+                            wow={replayV6?.rulesVersion === 2}
+                        />
                     </div>
                 ) : null}
                 {/* Кнопки стопкой (handoff «Game over»): Реванш — единственная
@@ -196,16 +203,30 @@ export function GameOverDialog({
                     «В меню» — ghost. Главное действие обязано доминировать: две
                     залитые кнопки соревновались бы за внимание. */}
                 <div className="mt-6 flex flex-col items-stretch gap-2">
-                    <Button
-                        className="min-h-12 w-full"
-                        onClick={() => {
-                            resetGame();
-                            window.location.reload();
-                        }}
-                    >
-                        Реванш
+                    <Button className="min-h-12 w-full" onClick={() => onRematch?.('new')}>
+                        {t(TEXT.rematch)}
                     </Button>
-                    {showBattleBound && battleSeed !== null && battleField !== null ? (
+                    {showBattleBound && onRematch && (
+                        <Button
+                            variant="ghost"
+                            className="min-h-11 w-full"
+                            onClick={() => onRematch('same')}
+                        >
+                            {t(TEXT.same)}
+                        </Button>
+                    )}
+                    {showBattleBound && replayV6 ? (
+                        <div className="flex flex-col items-stretch justify-center gap-1">
+                            <Link
+                                href={`/replay/${encodeReplayV6(replayV6)}${replayV6.rulesVersion === 2 ? '?look=wow' : ''}`}
+                                prefetch={false}
+                                className={buttonClasses('ghost', 'sm', 'm-0 min-h-11')}
+                            >
+                                {t(TEXT.watch)}
+                            </Link>
+                            <ShareReplayButton {...replayV6} />
+                        </div>
+                    ) : showBattleBound && battleSeed !== null && battleField !== null ? (
                         <ShareReplayButton
                             seed={battleSeed}
                             width={battleField.width}
@@ -215,7 +236,7 @@ export function GameOverDialog({
                         />
                     ) : null}
                     <Link href="/" className={buttonClasses('ghost', 'md', 'min-h-12 w-full')}>
-                        В меню
+                        {t(TEXT.home)}
                     </Link>
                 </div>
             </Dialog>

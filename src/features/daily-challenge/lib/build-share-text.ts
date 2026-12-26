@@ -1,10 +1,21 @@
 import { APP_NAME } from '@/shared/config';
-import { pluralizeRu } from '@/shared/lib/plural';
+import type { TLocale } from '@/shared/model';
+import { getI18n, type TDictionary } from '@/shared/lib/i18n';
+
+const TEXT = {
+    title: { ru: '{name} — Бой дня', en: '{name} — daily battle' },
+    invitation: {
+        ru: 'Мой результат в «Бое дня» {name} — {points} {unit}! Повтори с тем же ветром и террейном:',
+        en: 'I scored {points} {unit} in the {name} daily battle! Try the same wind and terrain.',
+    },
+} satisfies TDictionary;
 
 export type TBuildDailyShareTextInput = {
     points: number;
     seed: string;
     origin: string;
+    locale?: TLocale;
+    wow?: boolean;
 };
 
 export type TDailySharePayload = {
@@ -18,13 +29,17 @@ export function buildDailyShareText({
     points,
     seed,
     origin,
+    locale = 'ru',
+    wow = false,
 }: TBuildDailyShareTextInput): TDailySharePayload {
-    // «Мой результат …» вместо «Я набрал …» — заодно уходим от жёсткого
-    // мужского рода (полноценная локализация рода/числа — фаза 10).
-    const pointsWord = pluralizeRu(points, ['очко', 'очка', 'очков']);
+    const { t, plural } = getI18n(locale);
+    const unit = plural(points, {
+        ru: { one: 'очко', few: 'очка', many: 'очков' },
+        en: { one: 'point', other: 'points' },
+    });
     return {
-        title: `${APP_NAME} — Бой дня`,
-        text: `Мой результат в «Бое дня» ${APP_NAME} — ${points} ${pointsWord}! Повтори с тем же ветром и террейном:`,
-        url: `${origin}/game?seed=${seed}`,
+        title: t(TEXT.title, { name: APP_NAME }),
+        text: t(TEXT.invitation, { name: APP_NAME, points, unit }),
+        url: `${origin}/game?seed=${seed}${wow ? '&look=wow' : ''}`,
     };
 }

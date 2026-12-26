@@ -9,6 +9,8 @@ export type TBattleOutcome = 'victory' | 'defeat' | 'draw';
 /** Номер выстрела общий для сторон и всех очагов одного снаряда. */
 type TShot = TCoords & {
     shotId: number;
+    /** Ширина логического мира для панорамы звука. */
+    width?: number;
     side: TSide;
     weapon: EWeaponKind;
     slot: number;

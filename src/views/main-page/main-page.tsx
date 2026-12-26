@@ -1,16 +1,34 @@
+'use client';
+
+import { useEffect } from 'react';
+import { useI18n } from '@/shared/lib/i18n';
+import {
+    patchPlayerSettings,
+    resolveBattleLook,
+    usePlayerSettings,
+} from '@/shared/lib/player-settings';
+import { MAIN_TEXT as TEXT } from './main.messages';
 import Link from 'next/link';
 import { DailyChallengeLink } from '@/features/daily-challenge';
 import { TankSkinPicker } from '@/features/tank-skin-select';
 import { APP_NAME } from '@/shared/config';
-import { SceneMusic, SoundPrompt } from '@/shared/lib/audio';
-import { buttonClasses } from '@/shared/ui';
+import { GameSoundPrompt } from '@/widgets/game-controls';
+import { getAudioEngine } from '@/shared/lib/audio';
+import { buttonClasses, SegmentedControl } from '@/shared/ui';
 
 export function MainPage() {
+    const { t } = useI18n();
+    const settings = usePlayerSettings((s) => s);
+    const wow = resolveBattleLook(settings.look) === 'wow';
+    const selectedLook = settings.look === 'auto' ? '' : settings.look;
+    useEffect(() => {
+        const audio = getAudioEngine();
+        audio.setMuted(!settings.soundOn);
+        if (settings.musicOn) void audio.playMusic('hero');
+        else audio.stopMusic();
+    }, [settings.soundOn, settings.musicOn]);
     return (
-        <main className="relative flex min-h-dvh flex-col items-center justify-center gap-8 overflow-hidden p-6">
-            {/* Эпичная тема главной — сгенерирована Lyria 3 из hero-арта */}
-            <SceneMusic track="hero" />
-
+        <main className="relative flex min-h-dvh flex-col items-center justify-center gap-4 overflow-hidden p-4 md:gap-6 md:p-6">
             {/* Пульсирующее радиальное свечение в тон арта */}
             <div
                 aria-hidden
@@ -41,30 +59,85 @@ export function MainPage() {
                 />
             </div>
 
+            <div className="flex flex-wrap items-center justify-center gap-2">
+                <Link
+                    href={selectedLook ? `/game?look=${selectedLook}` : '/game'}
+                    className={buttonClasses('primary', 'md')}
+                >
+                    {t(TEXT.start)}
+                </Link>
+                <DailyChallengeLink look={settings.look} />
+            </div>
+
             {/* Управление описывается по ТИПУ УКАЗАТЕЛЯ, а не по ширине экрана: узкое окно
                 на десктопе — всё ещё мышь, а планшет в альбомной — всё ещё палец. На тач-
                 устройствах прежний текст обещал мышь и колесо, которых там нет вовсе (#521). */}
-            <p className="max-w-prose text-center text-text-muted pointer-coarse:hidden">
-                Танковая дуэль на Canvas. Управление: мышь — угол, колесо — мощность, клик —
-                выстрел. Стрелки — точная настройка угла/мощности, Ctrl+стрелки — смена оружия /
-                перемещение танка, Enter или Space — выстрел.
+            <p className="max-w-prose text-center text-sm text-text-muted pointer-coarse:hidden">
+                {t(TEXT.mouse)}
             </p>
-            <p className="hidden max-w-prose text-center text-text-muted pointer-coarse:block">
-                Танковая дуэль на Canvas. Управление: тяни пальцем по арене — направление и длина
-                оттяжки задают угол и силу, отпусти — выстрел. Стрелки на палубе — точная настройка,
-                там же смена оружия и перемещение танка.
+            <p className="hidden max-w-prose text-center text-sm text-text-muted pointer-coarse:block">
+                {t(TEXT.touch)}
             </p>
-
-            <TankSkinPicker />
-
-            <div className="flex flex-wrap items-center justify-center gap-2">
-                <Link href="/game" className={buttonClasses('primary', 'md')}>
-                    Начать игру
-                </Link>
-                <DailyChallengeLink />
+            <div className="flex w-full max-w-xl flex-col items-stretch gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <span className="font-ui text-[11px] uppercase text-text-muted">
+                            {t(TEXT.view)}
+                        </span>
+                        <SegmentedControl
+                            className="w-full [&>button]:px-1 [&>button]:text-xs [&>button]:tracking-normal"
+                            label={t(TEXT.view)}
+                            value={settings.look}
+                            options={[
+                                { value: 'auto', label: t(TEXT.auto) },
+                                { value: 'classic', label: t(TEXT.classic) },
+                                { value: 'wow', label: t(TEXT.wow) },
+                            ]}
+                            onChange={(look) => patchPlayerSettings({ look })}
+                        />
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <span className="font-ui text-[11px] uppercase text-text-muted">
+                            {t(TEXT.language)}
+                        </span>
+                        <SegmentedControl
+                            className="w-full [&>button]:px-1 [&>button]:text-xs [&>button]:tracking-normal"
+                            label={t(TEXT.language)}
+                            value={settings.locale}
+                            options={[
+                                { value: 'auto', label: t(TEXT.auto) },
+                                { value: 'ru', label: 'RU' },
+                                { value: 'en', label: 'EN' },
+                            ]}
+                            onChange={(locale) => patchPlayerSettings({ locale })}
+                        />
+                    </div>
+                </div>
+                {wow && (
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <span className="font-ui text-[11px] uppercase text-text-muted">
+                            {t(TEXT.difficulty)}
+                        </span>
+                        <SegmentedControl
+                            className="w-full [&>button]:px-1 [&>button]:text-xs [&>button]:tracking-normal"
+                            label={t(TEXT.difficulty)}
+                            value={String(settings.botLevel)}
+                            options={[
+                                { value: '1', label: t(TEXT.rookie) },
+                                { value: '3', label: t(TEXT.shooter) },
+                                { value: '5', label: t(TEXT.expert) },
+                            ]}
+                            onChange={(value) =>
+                                patchPlayerSettings({
+                                    botLevel: value === '5' ? 5 : value === '3' ? 3 : 1,
+                                })
+                            }
+                        />
+                    </div>
+                )}
             </div>
-
-            <SoundPrompt />
+            <TankSkinPicker />
+            <GameSoundPrompt />
         </main>
     );
 }

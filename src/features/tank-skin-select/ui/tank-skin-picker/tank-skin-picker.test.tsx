@@ -1,3 +1,4 @@
+import { PLAYER_SETTINGS_KEY } from '@/shared/lib/player-settings';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TANK_SKIN_ID, TANK_SKINS } from '@/entities/tank-skins';
@@ -36,6 +37,6 @@ describe('TankSkinPicker', () => {
         fireEvent.click(targetButton);
 
         expect(targetButton).toHaveAttribute('aria-pressed', 'true');
-        expect(localStorage.getItem('tank-skin')).toBe(target.id);
+        expect(JSON.parse(localStorage.getItem(PLAYER_SETTINGS_KEY)!).tankSkinId).toBe(target.id);
     });
 });

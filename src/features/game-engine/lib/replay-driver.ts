@@ -1,4 +1,4 @@
-import type { TReplayMove } from '@/entities/replays';
+import type { TReplayMove, TReplayMoveV6 } from '@/entities/replays';
 import { WEAPON_KIND_ORDER, type TWeapon } from '@/shared/model';
 
 /**
@@ -82,14 +82,15 @@ export const createReplayEngineAdapter = (game: TReplayGameSurface): TReplayEngi
  * движка и, выдержав паузу `delayMs` непрерывного покоя, применяет следующий
  * ход игрока. Ходы бота не применяет — бот детерминирован seed'ом и ходит сам.
  */
-export class ReplayDriver {
+class TimedMoves<TMove> {
     private index = 0;
     /** Момент, с которого движок непрерывно готов; null — готовность прервана. */
     private readySinceMs: number | null = null;
 
     constructor(
-        private readonly moves: TReplayMove[],
-        private readonly engine: TReplayEngine,
+        private readonly moves: readonly TMove[],
+        private readonly ready: () => boolean,
+        private readonly apply: (move: TMove) => boolean,
         private readonly delayMs: number = REPLAY_MOVE_DELAY_MS,
     ) {}
 
@@ -100,7 +101,7 @@ export class ReplayDriver {
     /** Возвращает true, если на этом тике применён очередной ход. */
     tick(nowMs: number): boolean {
         if (this.isFinished) return false;
-        if (!this.engine.isReadyForNextMove()) {
+        if (!this.ready()) {
             this.readySinceMs = null;
             return false;
         }
@@ -109,14 +110,66 @@ export class ReplayDriver {
         }
         if (nowMs - this.readySinceMs < this.delayMs) return false;
 
-        const move = this.moves[this.index];
-        this.index += 1;
         this.readySinceMs = null;
-        if (move.kind === 'move') {
-            this.engine.applyMove(move.delta);
-        } else {
-            this.engine.applyFire(move.angle, move.power, move.weaponId);
-        }
+        if (!this.apply(this.moves[this.index])) return false;
+        this.index++;
         return true;
     }
+}
+
+export class ReplayDriver extends TimedMoves<TReplayMove> {
+    constructor(moves: TReplayMove[], engine: TReplayEngine, delayMs = REPLAY_MOVE_DELAY_MS) {
+        super(
+            moves,
+            () => engine.isReadyForNextMove(),
+            (move) => {
+                if (move.kind === 'move') engine.applyMove(move.delta);
+                else engine.applyFire(move.angle, move.power, move.weaponId);
+                return true;
+            },
+            delayMs,
+        );
+    }
+}
+
+/** Для v6 источник готовности и приёмник хода общие с живым боем. */
+export function createReplayDriverV6(
+    moves: readonly TReplayMoveV6[],
+    game: { simulation?: { ready: boolean; play: (move: TReplayMoveV6) => boolean } },
+    delayMs = REPLAY_MOVE_DELAY_MS,
+) {
+    return new TimedMoves(
+        moves,
+        () => game.simulation?.ready === true,
+        (move) => game.simulation?.play(move) ?? false,
+        delayMs,
+    );
+}
+
+/** Классика, записанная уже после введения слотов. Не подменяем исчерпанный слот первым доступным. */
+export function createClassicReplayDriver(
+    moves: readonly TReplayMoveV6[],
+    game: TReplayGameSurface,
+    delayMs = REPLAY_MOVE_DELAY_MS,
+) {
+    const { isReadyForNextMove } = createReplayEngineAdapter(game);
+    return new TimedMoves(
+        moves,
+        isReadyForNextMove,
+        (move) => {
+            if (move.kind === 'move') {
+                game.changeTankPosition(move.delta);
+                return true;
+            }
+            const tank = game.leftTank;
+            if (move.kind !== 'fire' || !tank) return false;
+            const weapon = tank.weapons.find((item) => item.id === move.slot * 2);
+            if (!weapon) return false;
+            tank.gunpointAngle = move.angle;
+            tank.power = move.power;
+            game.onFire(weapon);
+            return true;
+        },
+        delayMs,
+    );
 }

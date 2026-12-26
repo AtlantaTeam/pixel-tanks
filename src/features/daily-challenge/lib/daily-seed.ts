@@ -1,7 +1,8 @@
-const DAILY_SEED_PREFIX = 'daily';
+import { DAILY_SEED_PATTERN } from '@/shared/config';
 
-/** Строгий формат daily-seed: `daily-YYYY-MM-DD`. */
-export const DAILY_SEED_PATTERN = /^daily-\d{4}-\d{2}-\d{2}$/;
+export { DAILY_SEED_PATTERN };
+
+const DAILY_SEED_PREFIX = 'daily';
 
 /**
  * Дневной seed «Боя дня»: детерминированная функция от даты в UTC.

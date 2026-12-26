@@ -5,9 +5,12 @@ import {
     GameCanvas,
     selectIsBotTurn,
     useGameStore,
+    useBattleAudio,
     type TGameCanvasHandle,
 } from '@/features/game-engine';
-import { SceneMusic } from '@/shared/lib/audio';
+import { usePlayerSettings } from '@/shared/lib/player-settings';
+import type { TBattleDispatch } from '@/shared/model';
+import type { TReplayInsets } from '@/entities/replays';
 import { themeAttrs } from '@/shared/lib/theme';
 import {
     AmmoEmptyToast,
@@ -35,7 +38,12 @@ type TGamePageProps = {
  */
 export function GamePage({ seed, wow }: TGamePageProps = {}) {
     const [isPaused, setIsPaused] = useState(false);
-    const resetGame = useGameStore((s) => s.resetGame);
+    const settings = usePlayerSettings((s) => s);
+    const [battle, setBattle] = useState<{
+        id: number;
+        seed?: string | number;
+        field?: { width: number; height: number; insets: TReplayInsets };
+    }>({ id: 0, seed });
     const gameApiRef = useRef<TGameCanvasHandle>(null);
 
     // Ход бота (handoff «Ход бота»): весь --accent корня → маджента. Бой
@@ -43,34 +51,66 @@ export function GamePage({ seed, wow }: TGamePageProps = {}) {
     // Предикат — общий селектор стора (см. `selectIsBotTurn`).
     const isBotTurn = useGameStore(selectIsBotTurn);
 
+    const dispatch: TBattleDispatch = (action) => gameApiRef.current?.dispatch(action) ?? false;
+
+    useBattleAudio(isPaused);
+
+    function restart(map: 'same' | 'new') {
+        const current = useGameStore.getState();
+        const same = map === 'same';
+        const field =
+            same && current.battleField && current.battleInsets
+                ? { ...current.battleField, insets: current.battleInsets }
+                : undefined;
+        if (!same) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('seed');
+            window.history.replaceState(null, '', url);
+        }
+        current.resetGame();
+        setIsPaused(false);
+        setBattle({
+            id: battle.id + 1,
+            seed: same ? (current.battleSeed ?? battle.seed) : undefined,
+            field,
+        });
+    }
+
     return (
         <main
             className="safe-area-inset relative h-dvh overflow-hidden"
-            {...themeAttrs({ faction: isBotTurn ? 'enemy' : undefined })}
+            {...themeAttrs({
+                faction: isBotTurn ? 'enemy' : undefined,
+                intensity: settings.calmHud ? 'calm' : 'normal',
+            })}
         >
-            <SceneMusic track="battle" />
-            <GameCanvas key={wow ? 'wow' : 'classic'} ref={gameApiRef} seed={seed} wow={wow} />
-            <TopHud onPauseClick={() => setIsPaused(true)} />
-            <AmmoEmptyToast />
-            {/* Плашка смены ветра бурей (#547): свой слой поверх арены, как
-                `AmmoEmptyToast` — показывается в момент смены и сама гаснет. */}
-            <WindShiftBanner />
-            {/* Подсказка «нажми — играет музыка» (#584): новый AudioContext на
-                этом экране снова suspended до жеста — тот же промпт, что на
-                главной, разово (флаг общий на все экраны). */}
-            <SoundHintToast />
-            <GameControls gameApiRef={gameApiRef} />
-            <GameOverDialog seed={seed} />
+            {/* У нового боя свои счётчики и таймеры. Иначе первые кадры показывают
+                восстановление HP от финального счёта предыдущей партии. */}
+            <div key={battle.id} className="contents" inert={isPaused}>
+                <GameCanvas
+                    ref={gameApiRef}
+                    seed={battle.seed}
+                    field={battle.field}
+                    wow={wow}
+                    paused={isPaused}
+                    onPauseChange={setIsPaused}
+                    onRematch={restart}
+                />
+                <TopHud onPauseClick={() => dispatch({ type: 'pause' })} dispatch={dispatch} />
+                <AmmoEmptyToast />
+                <WindShiftBanner />
+                <SoundHintToast compact={wow} />
+                <GameControls gameApiRef={gameApiRef} wow={wow} />
+                <GameOverDialog
+                    seed={typeof battle.seed === 'string' ? battle.seed : undefined}
+                    onRematch={(map) => dispatch({ type: 'rematch', map })}
+                />
+            </div>
             <PauseOverlay
                 open={isPaused}
-                onResume={() => setIsPaused(false)}
-                onRestart={() => {
-                    resetGame();
-                    window.location.reload();
-                }}
-                onExitToMenu={() => {
-                    window.location.href = '/';
-                }}
+                onResume={() => dispatch({ type: 'resume' })}
+                onRestart={() => dispatch({ type: 'rematch', map: 'same' })}
+                settings={settings}
             />
         </main>
     );

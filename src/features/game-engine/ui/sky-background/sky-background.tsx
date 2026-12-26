@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { floor, getDevicePixelRatio, toDevicePixels, whenDecoded } from '@/shared/lib/canvas';
 import { prefersReducedMotion } from '../../lib/prefers-reduced-motion';
 import { SkyScene, type TSkyImages } from '../../lib/sky-scene';
@@ -78,6 +78,7 @@ type TSkyBackgroundProps = {
      * читается из системной настройки.
      */
     reducedMotion?: boolean;
+    paused?: boolean;
     className?: string;
 };
 
@@ -92,9 +93,11 @@ export const SkyBackground = ({
     wind,
     preset,
     reducedMotion,
+    paused = false,
     className,
 }: TSkyBackgroundProps) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const isPaused = useEffectEvent(() => paused);
 
     // Смена ветра бурей (#547) не должна пересобирать небо: облака телепортировались бы
     // в стартовые позиции сида. Стартовый ветер — из ref, смены доносит сеттер.
@@ -157,6 +160,11 @@ export const SkyBackground = ({
 
         const frame = (ts: number) => {
             if (disposed) return;
+            if (isPaused()) {
+                lastTs = 0;
+                rafId = requestAnimationFrame(frame);
+                return;
+            }
             const dt = lastTs ? ts - lastTs : 0;
             lastTs = ts;
             scene.update(dt);

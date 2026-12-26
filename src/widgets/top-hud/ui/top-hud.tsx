@@ -1,6 +1,8 @@
 'use client';
 
 import { clsx } from 'clsx';
+import { useI18n } from '@/shared/lib/i18n';
+import { HUD_TEXT as TEXT } from './top-hud.messages';
 import type { ReactNode } from 'react';
 import {
     formatAngle,
@@ -17,7 +19,8 @@ import {
 } from '@/features/game-engine';
 import { BOT_NAME, HUD_SURFACE, POWER_MAX, POWER_MIN } from '@/shared/config';
 import { useAnimatedValue } from '@/shared/lib/animation';
-import { useMuteState } from '@/shared/lib/audio';
+import { patchPlayerSettings, usePlayerSettings } from '@/shared/lib/player-settings';
+import type { TBattleDispatch } from '@/shared/model';
 import { useHoldRepeat } from '@/shared/lib/interaction';
 import { themeAttrs } from '@/shared/lib/theme';
 import { Button, HPBar, Icon, PipRow, type THPBarLayout } from '@/shared/ui';
@@ -28,15 +31,11 @@ const PLAYER_NAME_PLACEHOLDER = 'Rex Commander';
 const AMMO_TOTAL = WEAPONS_AMOUNT / 2;
 
 type TTopHudProps = {
+    dispatch?: TBattleDispatch;
     /** Открыть паузу — сам стейт паузы и `PauseOverlay` держит `views/game-page`
      *  (widgets не может импортировать widgets, см. FSD). */
     onPauseClick?: () => void;
 };
-
-function turnPillLabel(turn: TSide, phase: TPhase): string {
-    if (phase === 'flight') return 'ВЫСТРЕЛ';
-    return turn === 'enemy' ? 'ХОД СОПЕРНИКА' : 'ТВОЙ ХОД';
-}
 
 /** Индикатор хода на финале скрыт (handoff «Game over»): бой окончен —
  *  индикатора хода быть не может. Скрываем ВИДИМОСТЬЮ, а не размонтированием
@@ -130,14 +129,14 @@ function HpCard({
 }
 
 /** Самая широкая из трёх подписей пилюли — резервирует её ширину (#449), см. ниже. */
-const TURN_PILL_SIZER = 'ХОД СОПЕРНИКА';
+const TURN_PILL_SIZER = TEXT.enemy;
 
 /** Размерник ширины ячейки «Сила» (#567): на потолке значение — подпись «МАКС»
  *  (4 знака), а не число. В моноширинном font-ui «МАКС» шире максимального числа
  *  `POWER_MAX` (2 знака `20`), поэтому под сила-ячейку резервируем ширину именно
  *  под «МАКС» — иначе на потолке силы бокс растёт под неё и двигает соседние
  *  ячейки телеметрии (барьер геометрии #473/#474: `hud-geometry-stable`). */
-const POWER_VALUE_SIZER = 'МАКС';
+const POWER_VALUE_SIZER = TEXT.maximum;
 
 /** Размерник ширины ячейки «Угол»: три знака. Само значение «360°» недостижимо —
  *  показ угла нормализован в [0, 360) (#457), фактический потолок «359°». Размерник
@@ -146,10 +145,6 @@ const POWER_VALUE_SIZER = 'МАКС';
  *  откуда взялся недостижимый максимум (ревью #457). */
 const ANGLE_VALUE_SIZER = '360°';
 /** Подпись значения «Сила» под текущую силу: на потолке — «МАКС», иначе число. */
-function powerLabel(power: number): ReactNode {
-    return power === POWER_MAX ? 'МАКС' : power;
-}
-
 function TurnPill({
     turn,
     phase,
@@ -162,7 +157,8 @@ function TurnPill({
     /** Тянуть плашку до соседа (мобильный ряд, #528) — вместо распорки `flex-1`. */
     stretch?: boolean;
 }) {
-    const label = turnPillLabel(turn, phase);
+    const { t } = useI18n();
+    const label = t(phase === 'flight' ? TEXT.firing : turn === 'enemy' ? TEXT.enemy : TEXT.player);
 
     return (
         <div
@@ -216,7 +212,7 @@ function TurnPill({
                     aria-hidden
                     className="invisible col-start-1 row-start-1 font-display text-[11px] tracking-[0.02em] whitespace-nowrap uppercase xl:text-[13px] xl:tracking-[0.08em]"
                 >
-                    {TURN_PILL_SIZER}
+                    {t(TURN_PILL_SIZER)}
                 </span>
                 <span className="col-start-1 row-start-1 font-display text-[11px] tracking-[0.02em] whitespace-nowrap text-[color:var(--accent)] uppercase xl:text-[13px] xl:tracking-[0.08em]">
                     {label}
@@ -227,7 +223,9 @@ function TurnPill({
 }
 
 function HudIconButtons({ onPauseClick }: { onPauseClick?: () => void }) {
-    const { isMuted, toggle } = useMuteState();
+    const { t } = useI18n();
+    const isMuted = usePlayerSettings((s) => !s.soundOn);
+    const toggle = () => patchPlayerSettings({ soundOn: isMuted });
 
     return (
         // items-center (#541): обёртка — прямой ребёнок кластера статуса,
@@ -249,7 +247,7 @@ function HudIconButtons({ onPauseClick }: { onPauseClick?: () => void }) {
                 // выкидывается, и important больше не нужен.
                 className="m-0"
                 onClick={toggle}
-                aria-label={isMuted ? 'Включить звук' : 'Выключить звук'}
+                aria-label={t(isMuted ? TEXT.unmute : TEXT.mute)}
             >
                 <Icon name={isMuted ? 'mute' : 'sound'} />
             </Button>
@@ -259,8 +257,11 @@ function HudIconButtons({ onPauseClick }: { onPauseClick?: () => void }) {
                 // `m-0` — см. комментарий у кнопки звука выше (#554): важен сам
                 // факт гашения базового `m-1`, important для этого не нужен.
                 className="m-0"
+                onPointerUp={(e) => {
+                    if (e.pointerType !== 'mouse' && e.isPrimary) onPauseClick?.();
+                }}
                 onClick={onPauseClick}
-                aria-label="Пауза"
+                aria-label={t(TEXT.pause)}
             >
                 <Icon name="pause" />
             </Button>
@@ -629,6 +630,7 @@ function WindCell({
     windRevealed: boolean;
     compact?: boolean;
 }) {
+    const { t } = useI18n();
     const direction = windDirection(wind);
     const magnitude = windMagnitude(wind);
     const pipDims = compact ? WIND_PIP_COMPACT : WIND_PIP_DESKTOP;
@@ -653,7 +655,7 @@ function WindCell({
             color="var(--color-warning)"
             size={pipDims.size}
             gap={pipDims.gap}
-            label="грубая сила ветра"
+            label={t(TEXT.windApprox)}
         />
     );
 
@@ -661,14 +663,18 @@ function WindCell({
     // `PipRow` отдаёт только силу. До #547 направление было константой боя, и его отсутствие
     // в дереве доступности почти ничего не стоило; теперь буря меняет его посреди боя, и
     // незрячий игрок целился бы по старому ветру.
-    const directionText = direction === 'left' ? 'влево' : 'вправо';
+    const directionText = t(TEXT[direction]);
 
     return (
-        <CellShell label="Ветер" compact={compact}>
+        <CellShell label={t(TEXT.wind)} compact={compact}>
             <div
                 className={clsx('flex items-center', compact ? 'gap-1' : 'gap-1.5')}
                 role="group"
-                aria-label={`Ветер ${directionText}, сила ${magnitude} из ${WIND_DISPLAY_SCALE}`}
+                aria-label={t(TEXT.windValue, {
+                    direction: directionText,
+                    value: magnitude,
+                    max: WIND_DISPLAY_SCALE,
+                })}
             >
                 <Icon
                     name={direction === 'left' ? 'arrow-l' : 'arrow-r'}
@@ -808,9 +814,8 @@ function ResourcePips({
     );
 }
 
-const FROZEN_TEXT = 'Твои числа заморожены до конца хода соперника';
-
 function FrozenNote({ className }: { className?: string }) {
+    const { t } = useI18n();
     return (
         <p
             className={clsx(
@@ -819,7 +824,7 @@ function FrozenNote({ className }: { className?: string }) {
                 className,
             )}
         >
-            {FROZEN_TEXT}
+            {t(TEXT.freezeNote)}
         </p>
     );
 }
@@ -855,6 +860,7 @@ function FrozenNote({ className }: { className?: string }) {
  * `md` был бы шире собственного объяснения.
  */
 function FreezeBadgeOrNothing({ visible }: { visible: boolean }) {
+    const { t } = useI18n();
     return (
         <div
             data-testid="freeze-badge"
@@ -872,10 +878,10 @@ function FreezeBadgeOrNothing({ visible }: { visible: boolean }) {
             {/* Две формы подписи, а не одна с обрезкой: сокращение — смысловое
                 («ЗАМОР.» читается словом), а не многоточие посреди слова. */}
             <span className="hidden font-ui text-[10px] tracking-[0.1em] whitespace-nowrap text-text-muted uppercase lg:inline xl:hidden">
-                Замор.
+                {t(TEXT.frozenShort)}
             </span>
             <span className="hidden font-ui text-[10px] tracking-[0.1em] whitespace-nowrap text-text-muted uppercase xl:inline">
-                Заморожено
+                {t(TEXT.frozen)}
             </span>
         </div>
     );
@@ -910,9 +916,14 @@ function FreezeBadgeOrNothing({ visible }: { visible: boolean }) {
  * свойство разметки).
  */
 function WindShiftAnnouncer({ wind, nonce }: { wind: number; nonce: number }) {
+    const { t } = useI18n();
     const text =
         nonce > 0
-            ? `Буря сменила ветер: теперь ${windDirection(wind) === 'left' ? 'влево' : 'вправо'}, сила ${windMagnitude(wind)} из ${WIND_DISPLAY_SCALE}`
+            ? t(TEXT.storm, {
+                  direction: t(TEXT[windDirection(wind)]),
+                  value: windMagnitude(wind),
+                  max: WIND_DISPLAY_SCALE,
+              })
             : '';
     return (
         <span
@@ -927,9 +938,10 @@ function WindShiftAnnouncer({ wind, nonce }: { wind: number; nonce: number }) {
 }
 
 function FreezeAnnouncer({ frozen }: { frozen: boolean }) {
+    const { t } = useI18n();
     return (
         <span data-testid="freeze-live" aria-live="polite" aria-atomic="true" className="sr-only">
-            {frozen ? FROZEN_TEXT : ''}
+            {frozen ? t(TEXT.freezeNote) : ''}
         </span>
     );
 }
@@ -946,7 +958,8 @@ function FreezeAnnouncer({ frozen }: { frozen: boolean }) {
  * HP-барами. Три разных состава, поэтому — два блока с CSS-видимостью
  * (`md:hidden` / `hidden md:flex`), а не один узел с одним и тем же деревом.
  */
-export function TopHud({ onPauseClick }: TTopHudProps = {}) {
+export function TopHud({ onPauseClick, dispatch }: TTopHudProps = {}) {
+    const { t } = useI18n();
     const playerHp = useGameStore((s) => s.hp.player);
     const enemyHp = useGameStore((s) => s.hp.enemy);
     const lastHit = useGameStore((s) => s.lastHit);
@@ -960,6 +973,7 @@ export function TopHud({ onPauseClick }: TTopHudProps = {}) {
     const windShiftNonce = useGameStore((s) => s.windShiftNonce);
     const windRevealed = useGameStore((s) => s.windRevealed);
     const weapons = useGameStore((s) => s.weapons);
+    const ammoTotal = useGameStore((s) => s.ammoTotal) || AMMO_TOTAL;
     const moves = useGameStore((s) => s.moves);
 
     const increaseAngle = useGameStore((s) => s.increaseAngle);
@@ -982,14 +996,20 @@ export function TopHud({ onPauseClick }: TTopHudProps = {}) {
     // выстреле иначе крутил бы ствол прямо в полёте (sync-эффект пишет угол в
     // движок) — расходится с палубой (`phase !== 'flight'`) и клавиатурой
     // (гард `!isFireMode`), где ввод на выстреле уже залочен.
-    const trimFrozen = isBotTurn || phase === 'flight';
+    const trimFrozen = isBotTurn || phase === 'flight' || phase === 'resolving' || phase === 'over';
+    // Витрина работает с локальной моделью без запущенного боя.
+    const trim = (type: 'aim' | 'power', step: -1 | 1) => {
+        if (dispatch) return dispatch({ type, step });
+        if (type === 'aim') increaseAngle((step * Math.PI) / 180);
+        else increasePower(step);
+    };
     // Бейдж "Заморожено" показываем только на ходе бота, но НЕ во время его
     // полёта (#539): на полёте плашка "ВЫСТРЕЛ" уже сообщает о состоянии,
     // дополнительный бейдж — лишнее сообщение об одном и том же.
     const showFreezeBadge = isBotTurn && phase !== 'flight';
-    const angleLabel = isBotTurn ? 'Угол · заморожен' : 'Угол';
+    const angleLabel = t(isBotTurn ? TEXT.angleLocked : TEXT.angle);
     const angleValue = `${formatAngle(angle)}°`;
-    const ammoPips = Array.from({ length: AMMO_TOTAL }, (_, index) => index < weapons.length);
+    const ammoPips = Array.from({ length: ammoTotal }, (_, index) => index < weapons.length);
     const movePips = Array.from({ length: MOVE_BUDGET }, (_, index) => index < moves);
 
     return (
@@ -1075,22 +1095,22 @@ export function TopHud({ onPauseClick }: TTopHudProps = {}) {
                         sizer={ANGLE_VALUE_SIZER}
                         valueClassName="text-accent"
                         frozen={trimFrozen}
-                        onDec={() => increaseAngle(Math.PI / 180)}
-                        onInc={() => increaseAngle(-Math.PI / 180)}
-                        decLabel="Угол меньше"
-                        incLabel="Угол больше"
+                        onDec={() => trim('aim', 1)}
+                        onInc={() => trim('aim', -1)}
+                        decLabel={t(TEXT.angleDown)}
+                        incLabel={t(TEXT.angleUp)}
                         glow
                     />
                     <TrimCell
-                        label="Сила"
-                        value={powerLabel(power)}
-                        sizer={POWER_VALUE_SIZER}
+                        label={t(TEXT.power)}
+                        value={power === POWER_MAX ? t(TEXT.maximum) : power}
+                        sizer={t(POWER_VALUE_SIZER)}
                         valueClassName={power === POWER_MAX ? 'text-danger' : 'text-warning'}
                         frozen={trimFrozen}
-                        onDec={() => increasePower(-1)}
-                        onInc={() => increasePower(1)}
-                        decLabel="Сила меньше"
-                        incLabel="Сила больше"
+                        onDec={() => trim('power', -1)}
+                        onInc={() => trim('power', 1)}
+                        decLabel={t(TEXT.powerDown)}
+                        incLabel={t(TEXT.powerUp)}
                         glow
                         decDisabled={power === POWER_MIN}
                         incDisabled={power === POWER_MAX}
@@ -1131,20 +1151,20 @@ export function TopHud({ onPauseClick }: TTopHudProps = {}) {
                             и ряд пропадал на 390, где main его показывал. */}
                         <div className="max-[359px]:w-0 max-[359px]:overflow-hidden">
                             <ResourcePips
-                                label="Снаряды"
+                                label={t(TEXT.ammo)}
                                 pips={ammoPips}
                                 color="var(--color-accent)"
-                                ariaLabel="снарядов"
+                                ariaLabel={t(TEXT.rounds)}
                                 size={6}
                                 gap={1}
                                 dense
                             />
                         </div>
                         <ResourcePips
-                            label="Ходы"
+                            label={t(TEXT.moves)}
                             pips={movePips}
                             color="var(--color-warning)"
-                            ariaLabel="ходов манёвра"
+                            ariaLabel={t(TEXT.maneuvers)}
                             size={6}
                             gap={1}
                             dense
@@ -1297,17 +1317,17 @@ export function TopHud({ onPauseClick }: TTopHudProps = {}) {
                             `ANGLE_VALUE_SIZER`/`POWER_VALUE_SIZER` держит ширину бокса
                             значения неизменной. */}
                         <NumberCell
-                            label="Угол"
+                            label={t(TEXT.angle)}
                             value={angleValue}
                             valueClassName="text-accent"
                             sizer={ANGLE_VALUE_SIZER}
                             glow
                         />
                         <NumberCell
-                            label="Сила"
-                            value={powerLabel(power)}
+                            label={t(TEXT.power)}
+                            value={power === POWER_MAX ? t(TEXT.maximum) : power}
                             valueClassName={power === POWER_MAX ? 'text-danger' : 'text-warning'}
-                            sizer={POWER_VALUE_SIZER}
+                            sizer={t(POWER_VALUE_SIZER)}
                             glow
                         />
                         <WindCell wind={wind} windRevealed={windRevealed} />
@@ -1337,18 +1357,18 @@ export function TopHud({ onPauseClick }: TTopHudProps = {}) {
                             блоками выше, в `CellShell`. `xl:hidden` (не размонтирование):
                             ячейка не несёт своего состояния, спрятать классом дешевле и
                             не меняет поведение ниже xl. */}
-                        <CellShell label="Снаряды" className="xl:hidden">
+                        <CellShell label={t(TEXT.ammo)} className="xl:hidden">
                             <ResourcePipVisual
                                 pips={ammoPips}
                                 color="var(--color-accent)"
-                                ariaLabel="снарядов"
+                                ariaLabel={t(TEXT.rounds)}
                             />
                         </CellShell>
-                        <CellShell label="Ходы">
+                        <CellShell label={t(TEXT.moves)}>
                             <ResourcePipVisual
                                 pips={movePips}
                                 color="var(--color-warning)"
-                                ariaLabel="ходов манёвра"
+                                ariaLabel={t(TEXT.maneuvers)}
                             />
                         </CellShell>
                     </div>

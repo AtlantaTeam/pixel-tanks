@@ -32,7 +32,7 @@ export type TPlayerSettings = Readonly<{
     choice: TMusicChoice;
     calmHud: boolean;
     botLevel: TBotLevel;
-    look: 'classic' | 'wow';
+    look: 'auto' | 'classic' | 'wow';
     tankSkinId: TTankSkinId;
 }>;
 

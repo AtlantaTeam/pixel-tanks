@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { getI18n, resolveLocale, type TDictionary } from './i18n';
+import { getI18n, requestLocale, resolveLocale, type TDictionary } from './i18n';
 
 const TEXT = {
     score: { ru: '{name} набирает {points}', en: '{name} scores {points}' },
@@ -11,9 +11,16 @@ describe('язык игрока', () => {
         expect(resolveLocale('auto', ['ru-KZ', 'en-US'])).toBe('ru');
     });
 
-    it('при неизвестном языке и на сервере выбирает русский', () => {
-        expect(resolveLocale('auto', ['english', 'fr-FR'])).toBe('ru');
-        expect(resolveLocale('auto', [])).toBe('ru');
+    it('при неизвестном языке или пустом списке выбирает английский', () => {
+        expect(resolveLocale('auto', ['fr-FR', 'de-DE'])).toBe('en');
+        expect(resolveLocale('auto', [])).toBe('en');
+    });
+
+    it('сервер учитывает предпочтения запроса, нулевой вес и явный выбор', () => {
+        expect(requestLocale(undefined, 'fr, en;q=0.1, ru-RU;q=0.8')).toBe('ru');
+        expect(requestLocale('xx', 'ru;q=0, es')).toBe('en');
+        expect(requestLocale('ru', 'en')).toBe('ru');
+        expect(requestLocale(undefined, null)).toBe('en');
     });
 
     it('учитывает явный выбор раньше языка браузера', () => {

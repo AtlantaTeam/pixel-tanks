@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import type { TReplayMove } from '@/entities/replays';
-import type { TBattleOutcome, TSide, TWeapon } from '@/shared/model';
+import type { TReplayMove, TReplayV6 } from '@/entities/replays';
+import type { TBattleEvent, TBattleOutcome, TSide, TWeapon } from '@/shared/model';
+import type { BattleSimulation } from './battle-simulation';
 import { MAX_HP, MOVE_BUDGET } from '@/shared/config';
 import { EMPTY_ARENA_INSETS, type TArenaInsets } from '../lib/arena-insets';
 import { clampPower } from '../lib/power';
@@ -35,8 +36,7 @@ const clampHp = (hp: number) => Math.min(MAX_HP, Math.max(0, hp));
  * функция; исход в state стор не хранит — единственный потребитель `deriveOutcome`
  * сейчас `GameOverDialog` (считает по снимку `finalHp`).
  */
-export const deriveOutcome = (playerHp: number, enemyHp: number): TBattleOutcome =>
-    playerHp > enemyHp ? 'victory' : playerHp < enemyHp ? 'defeat' : 'draw';
+export { deriveOutcome } from './battle-events';
 
 /**
  * Ход бота: соперник ходит и бой ещё не окончен. Маджента-тема/рамка арены
@@ -96,6 +96,7 @@ type TGameState = {
      */
     wind: number;
     weapons: TWeapon[];
+    ammoTotal: number;
     selectedWeapon: TWeapon | null;
     /** Фаза хода — экран лочит ввод по ней (см. `TPhase`). */
     phase: TPhase;
@@ -158,6 +159,8 @@ type TGameState = {
     battleInsets: TArenaInsets | null;
     /** Ходы игрока текущего боя в порядке совершения (см. `@/entities/replays`). */
     replayMoves: TReplayMove[];
+    /** Готовая запись v6 приходит из модели один раз после последнего такта. */
+    replayV6: TReplayV6 | null;
     /**
      * Фактические высоты оверлеев, закрывающих арену сверху (HUD) и снизу
      * (палуба), CSS-пиксели — **единственный источник правды по инсетам арены**
@@ -258,6 +261,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
     turn: 'player',
     wind: 0,
     weapons: [],
+    ammoTotal: 0,
     selectedWeapon: null,
     phase: 'idle',
     windRevealed: false,
@@ -272,6 +276,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
     battleField: null,
     battleInsets: null,
     replayMoves: [],
+    replayV6: null,
     arenaInsets: EMPTY_ARENA_INSETS,
 
     setAngle: (angle) => set({ angle }),
@@ -305,7 +310,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
         set((s) => ({ lastHit: { target, nonce: (s.lastHit?.nonce ?? 0) + 1 } })),
     fire: () => set((s) => (s.phase !== 'aiming' ? {} : { phase: 'flight', windRevealed: true })),
     recordPlayerHit: () => set((s) => ({ hits: s.hits + 1 })),
-    setWeapons: (weapons) => set({ weapons }),
+    setWeapons: (weapons) => set({ weapons, ammoTotal: weapons.length }),
     selectWeapon: (selectedWeapon) => set({ selectedWeapon }),
     removeWeaponById: (id) =>
         set((s) => {
@@ -354,6 +359,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
             battleField: null,
             battleInsets: null,
             replayMoves: [],
+            replayV6: null,
         }),
     resetGame: () =>
         set({
@@ -364,6 +370,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
             turn: 'player',
             wind: 0,
             weapons: [],
+            ammoTotal: 0,
             selectedWeapon: null,
             phase: 'idle',
             windRevealed: false,
@@ -378,6 +385,7 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
             battleField: null,
             battleInsets: null,
             replayMoves: [],
+            replayV6: null,
         }),
     setBattleSeed: (battleSeed) => set({ battleSeed }),
     setBattleField: (width, height, insets) =>
@@ -407,3 +415,45 @@ export const useGameStore = create<TGameState & TGameActions>((set) => ({
                 : { arenaInsets: { ...s.arenaInsets, [edge]: height } },
         ),
 }));
+
+/** HUD v2 только отображает готовые изменения модели. Воспроизведение не создаёт новую запись. */
+export function projectBattleEvent(
+    event: TBattleEvent,
+    battle: BattleSimulation | undefined,
+    playback = false,
+) {
+    const state = useGameStore.getState();
+    switch (event.type) {
+        case 'turn':
+            useGameStore.setState({ turn: event.side, phase: 'aiming', wind: event.wind });
+            break;
+        case 'move':
+            if (event.side === 'player') state.decrementMoves();
+            state.setPhase('resolving');
+            break;
+        case 'shot':
+            useGameStore.setState({ phase: 'flight', windRevealed: true, turn: event.side });
+            if (event.side === 'player' && battle) {
+                if (!playback) state.removeWeaponById(event.slot * 2);
+                useGameStore.setState({ shotsFired: battle.events.shots });
+            }
+            break;
+        case 'explosion':
+            state.setPhase('resolving');
+            break;
+        case 'damage':
+            useGameStore.setState({
+                hp: { ...state.hp, [event.target]: event.hpAfter },
+                hits: battle?.events.hits ?? state.hits,
+            });
+            state.recordHit(event.target);
+            break;
+        case 'end':
+            useGameStore.setState({
+                hp: { ...event.hp },
+                replayV6: !playback && battle ? battle.replay : null,
+            });
+            state.setGameOver();
+            break;
+    }
+}

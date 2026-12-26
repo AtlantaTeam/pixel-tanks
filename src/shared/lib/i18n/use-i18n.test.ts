@@ -34,10 +34,10 @@ it('реагирует на язык браузера до ручного выб
 });
 
 it('при серверном рендере не подмешивает выбор из текущей вкладки', () => {
-    patchPlayerSettings({ locale: 'en' });
+    patchPlayerSettings({ locale: 'ru' });
     function Label() {
         return useI18n().t({ ru: 'Огонь', en: 'Fire' });
     }
 
-    expect(renderToString(createElement(Label))).toBe('Огонь');
+    expect(renderToString(createElement(Label))).toBe('Fire');
 });

@@ -18,7 +18,7 @@ export const DEFAULT_PLAYER_SETTINGS: TPlayerSettings = {
     choice: 'auto',
     calmHud: false,
     botLevel: 1,
-    look: 'classic',
+    look: 'auto',
     tankSkinId: DEFAULT_TANK_SKIN_ID,
 };
 
@@ -39,17 +39,35 @@ export const PLAYER_SETTINGS_SCHEMA = z.strictObject({
     ...MUSIC_FIELDS,
     calmHud: z.boolean(),
     botLevel: z.literal(BOT_LEVELS),
-    look: z.enum(['classic', 'wow']),
+    look: z.enum(['auto', 'classic', 'wow']),
     tankSkinId: SKIN_ID,
 }) satisfies z.ZodMiniType<TPlayerSettings>;
 
 export const PLAYER_SETTINGS_KEY = 'pixel-tanks.settings.v1';
 
+/** При выпуске меняется только здесь. Сохранённое auto остаётся auto. */
+export function resolveBattleLook(look: TPlayerSettings['look']): 'classic' | 'wow' {
+    return look === 'auto' ? 'classic' : look;
+}
+
+/** Мягкое чтение старых и более новых записей. Запись по-прежнему проверяется строго. */
+export function restorePlayerSettings(value: unknown): TPlayerSettings {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return DEFAULT_PLAYER_SETTINGS;
+    const restored = { ...DEFAULT_PLAYER_SETTINGS };
+    for (const [key, schema] of Object.entries(PLAYER_SETTINGS_SCHEMA.shape)) {
+        if (!Object.hasOwn(value, key)) continue;
+        const field = schema.safeParse(Reflect.get(value, key));
+        if (field.success) Object.assign(restored, { [key]: field.data });
+    }
+    return restored;
+}
+
 function readOldMusic(raw: string | null) {
     if (!raw) return;
     try {
         // Берём только настройки пульта, отбрасываем localIndex и любые данные файлов.
-        return z.object(MUSIC_FIELDS).safeParse(JSON.parse(raw)).data;
+        const { musicOn, fxOn, choice, volume } = restorePlayerSettings(JSON.parse(raw));
+        return { musicOn, fxOn, choice, volume };
     } catch {
         return;
     }
@@ -59,8 +77,7 @@ export function readPlayerSettings(storage: Pick<Storage, 'getItem'>): TPlayerSe
     try {
         const saved = storage.getItem(PLAYER_SETTINGS_KEY);
         if (saved !== null) {
-            const result = PLAYER_SETTINGS_SCHEMA.safeParse(JSON.parse(saved));
-            return result.success ? result.data : DEFAULT_PLAYER_SETTINGS;
+            return restorePlayerSettings(JSON.parse(saved));
         }
         // До первой общей записи сохраняем выбор из прежних настроек звука и скина.
         const skin = SKIN_ID.safeParse(storage.getItem('tank-skin'));

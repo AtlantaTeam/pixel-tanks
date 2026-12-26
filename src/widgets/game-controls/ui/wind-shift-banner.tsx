@@ -1,4 +1,6 @@
 'use client';
+import { useI18n } from '@/shared/lib/i18n';
+import { CONTROL_TEXT as TEXT } from './controls.messages';
 
 import { useEffect, useState } from 'react';
 import { useGameStore, windDirection } from '@/features/game-engine';
@@ -15,6 +17,7 @@ export const WIND_SHIFT_BANNER_DURATION_MS = 4500;
  * `setState` в эффекте: эффект только ставит таймер гашения.
  */
 function WindShiftBannerInstance({ wind }: { wind: number }) {
+    const { t } = useI18n();
     const [visible, setVisible] = useState(true);
 
     useEffect(() => {
@@ -24,10 +27,7 @@ function WindShiftBannerInstance({ wind }: { wind: number }) {
 
     if (!visible) return null;
 
-    const message =
-        windDirection(wind) === 'left'
-            ? 'Буря сменила ветер — теперь влево ←'
-            : 'Буря сменила ветер — теперь вправо →';
+    const message = windDirection(wind) === 'left' ? t(TEXT.windLeft) : t(TEXT.windRight);
 
     return (
         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center px-2.5">

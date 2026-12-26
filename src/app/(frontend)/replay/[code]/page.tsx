@@ -1,33 +1,41 @@
 import type { Metadata } from 'next';
-import { decodeReplay } from '@/entities/replays';
+import { decodeBattleReplay } from '@/entities/replays';
 import { APP_NAME } from '@/shared/config';
+import { getI18n, type TDictionary } from '@/shared/lib/i18n';
+import { getRequestLocale } from '../../request-locale';
 import { ReplayPage } from '@/views/replay-page';
 
 type TPageProps = {
     params: Promise<{ code: string }>;
+    searchParams: Promise<{ look?: string | string[] }>;
 };
 
-/**
- * OG-метаданные для расшёртенной ссылки: вся суть фичи — «поделиться ссылкой»,
- * поэтому в мессенджере она должна разворачиваться со своим заголовком.
- * Невалидный код (мусор, обрезанная ссылка) — `noindex`, чтобы битые URL не
- * попадали в поисковую выдачу.
- */
+const TEXT = {
+    missing: { ru: 'Реплей не найден — {name}', en: 'Replay not found — {name}' },
+    title: { ru: 'Реплей боя — {name}', en: 'Battle replay — {name}' },
+    description: {
+        ru: 'Покадровое воспроизведение боя в {name}.',
+        en: 'Watch a battle in {name}.',
+    },
+} satisfies TDictionary;
+
 export async function generateMetadata({ params }: TPageProps): Promise<Metadata> {
     const { code } = await params;
-    if (decodeReplay(code) === null) {
+    const { t } = getI18n(await getRequestLocale());
+    if (!decodeBattleReplay(code)) {
         return {
-            title: `Реплей не найден — ${APP_NAME}`,
+            title: t(TEXT.missing, { name: APP_NAME }),
             robots: { index: false, follow: false },
         };
     }
     return {
-        title: `Реплей боя — ${APP_NAME}`,
-        description: `Покадровое воспроизведение боя в ${APP_NAME}.`,
+        title: t(TEXT.title, { name: APP_NAME }),
+        description: t(TEXT.description, { name: APP_NAME }),
     };
 }
 
-export default async function Page({ params }: TPageProps) {
+export default async function Page({ params, searchParams }: TPageProps) {
     const { code } = await params;
-    return <ReplayPage code={code} />;
+    const { look } = await searchParams;
+    return <ReplayPage code={code} wow={look === 'wow'} locale={await getRequestLocale()} />;
 }

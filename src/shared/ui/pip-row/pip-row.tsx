@@ -1,3 +1,6 @@
+'use client';
+import { useI18n, type TMessage } from '@/shared/lib/i18n';
+
 import { clsx } from 'clsx';
 
 type TPipRowProps = {
@@ -15,6 +18,7 @@ type TPipRowProps = {
     className?: string;
 };
 
+const COUNTER = { ru: '{count} из {total}', en: '{count} of {total}' } satisfies TMessage;
 const DEFAULT_PIP_SIZE = 14;
 const DEFAULT_PIP_GAP = 5;
 
@@ -36,7 +40,9 @@ export function PipRow({
     className,
 }: TPipRowProps) {
     const activeCount = pips.filter(Boolean).length;
-    const ariaLabel = `${activeCount} из ${pips.length}${label ? ` ${label}` : ''}`;
+    const { t } = useI18n();
+    const ariaLabel =
+        t(COUNTER, { count: activeCount, total: pips.length }) + (label ? ' ' + label : '');
     const isDefaultSize = size === DEFAULT_PIP_SIZE;
     const isDefaultGap = gap === DEFAULT_PIP_GAP;
 

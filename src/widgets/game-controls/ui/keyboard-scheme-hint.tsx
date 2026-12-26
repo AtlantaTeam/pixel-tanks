@@ -1,3 +1,7 @@
+'use client';
+import { useI18n } from '@/shared/lib/i18n';
+import { CONTROL_TEXT as TEXT } from './controls.messages';
+
 import { clsx } from 'clsx';
 
 type TKeyboardSchemeHintProps = {
@@ -12,6 +16,7 @@ type TKeyboardSchemeHintProps = {
  * решает сам, без JS-детекта устройства (не гадаем по ширине вьюпорта).
  */
 export function KeyboardSchemeHint({ className }: TKeyboardSchemeHintProps = {}) {
+    const { t } = useI18n();
     return (
         <div
             className={clsx(
@@ -19,10 +24,11 @@ export function KeyboardSchemeHint({ className }: TKeyboardSchemeHintProps = {})
                 className,
             )}
         >
-            <span>← → угол</span>
-            <span>↑ ↓ сила</span>
-            <span>Ctrl + ← → манёвр</span>
-            <span>Space выстрел</span>
+            <span>{t(TEXT.angleKeys)}</span>
+            <span>{t(TEXT.powerKeys)}</span>
+            <span>{t(TEXT.moveKeys)}</span>
+            <span>{t(TEXT.fireKeys)}</span>
+            <span>{t(TEXT.cancelKeys)}</span>
         </div>
     );
 }
