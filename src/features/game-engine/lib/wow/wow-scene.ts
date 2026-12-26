@@ -4,11 +4,19 @@ import { Knockout } from './knockout';
 import { BattleRadio } from './battle-radio';
 import { TankMotion } from './tank-motion';
 import { ArenaView } from './arena-view';
-import type { EWeaponKind } from '@/shared/model';
+import {
+    DEFAULT_WORLD,
+    otherPilot,
+    type EWeaponKind,
+    type TPilot,
+    type TVersus,
+    type TWorld,
+} from '@/shared/model';
+import { PILOTS } from '../pilots.messages';
 import type { TShotResult } from '../battle-round';
 import { Sight } from './sight';
 import { ShotStrip } from './shot-strip';
-import type { TTankSkin } from '@/entities/tank-skins';
+import { getTankSkinById, type TTankSkin } from '@/entities/tank-skins';
 import { whenDecoded } from '@/shared/lib/canvas';
 import { createSeededRandom } from '@/shared/lib/random';
 import type { TArenaZone } from '../arena-insets';
@@ -45,6 +53,8 @@ export function loadHeroParts() {
 }
 
 type TSceneOptions = {
+    world?: TWorld;
+    versus?: TVersus;
     seed: string | number;
     reduced: boolean;
     parts: HTMLImageElement;
@@ -56,8 +66,12 @@ type TSceneOptions = {
 };
 
 export class WowScene {
+    readonly world: TWorld;
+    private readonly duel: boolean;
+    private pilot?: TPilot;
+    private spare?: { art: TTankArt; machine: TankLayer };
     readonly wind: WindLayer;
-    readonly sight = new Sight();
+    readonly sight: Sight;
     readonly view: ArenaView;
     readonly strip?: ShotStrip;
     readonly finish: Knockout;
@@ -85,6 +99,8 @@ export class WowScene {
 
     constructor({
         seed,
+        world = DEFAULT_WORLD,
+        versus,
         reduced,
         parts,
         player,
@@ -93,11 +109,15 @@ export class WowScene {
         weather,
         captureComic,
     }: TSceneOptions) {
+        this.world = world;
+        this.pilot = versus?.first;
+        this.duel = versus?.mode === 'duel';
+        this.sight = new Sight(versus?.assist.some(Boolean));
         this.seed = seed;
         this.finish = new Knockout(reduced);
         this.view = new ArenaView(reduced, this.finish);
         this.reduced = reduced;
-        if (captureComic) this.strip = new ShotStrip(this.view);
+        if (captureComic) this.strip = new ShotStrip(this.view, this.duel);
         this.light = light ?? computeSceneLight(seed);
         const id = this.light.preset.id;
         this.sky = new LivingSky(seed, this.light);
@@ -121,12 +141,49 @@ export class WowScene {
         );
         this.tanks = [
             makeTankArt(parts, false, player, this.light),
-            makeTankArt(parts, true, enemy, this.light),
+            makeTankArt(parts, true, enemy, this.light, this.duel),
         ];
+        if (versus?.mode === 'team') {
+            const skin = getTankSkinById(PILOTS[otherPilot(versus.first)].skin);
+            const art = makeTankArt(parts, false, skin, this.light);
+            this.spare = { art, machine: new TankLayer(art) };
+        }
         this.shots = new ShotEffects(seed, reduced, parts, this.finish);
         this.radio = new BattleRadio(this.view, this.tanks[1], this.shots);
         this.machines = this.tanks.map((art) => new TankLayer(art));
         this.actors = [new TankMotion(this.wind), new TankMotion(this.wind)];
+    }
+
+    /** У экипажа одна позиция и броня. Меняем готовый комплект рисунков
+     * только при передаче управления. Осыпание и поза танка не прерываются. */
+    setPilot(pilot: TPilot) {
+        if (pilot === this.pilot) return;
+        this.pilot = pilot;
+        if (this.spare) {
+            const { art, machine } = this.spare;
+            this.spare.art = this.tanks[0];
+            this.spare.machine = this.machines[0];
+            this.tanks[0] = art;
+            this.machines[0] = machine;
+        }
+    }
+
+    marker(ctx: CanvasRenderingContext2D, tank: Tank, pilot: TPilot) {
+        const k = 1 / this.view.scale;
+        const x = tank.gunpointX;
+        const y = tank.gunpointY - 43 * tank.scale - 12 * k;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(k, k);
+        ctx.fillStyle = '#100a1d';
+        ctx.fillRect(-12, -12, 24, 7);
+        ctx.fillRect(-8, -5, 16, 4);
+        ctx.fillRect(-4, -1, 8, 4);
+        ctx.fillStyle = PILOTS[pilot].color;
+        ctx.fillRect(-10, -10, 20, 3);
+        ctx.fillRect(-6, -7, 12, 4);
+        ctx.fillRect(-2, -3, 4, 4);
+        ctx.restore();
     }
 
     /** Отчёт о выстреле один для всех очагов. На него реагируют обе машины,
@@ -134,7 +191,7 @@ export class WowScene {
     report(result: TShotResult, now: number) {
         this.finish.begin(result, now);
         if (this.finish.active) this.finale.begin();
-        this.radio.receive(result, now);
+        if (!this.duel) this.radio.receive(result, now);
         this.actors[0].react(result, false, now);
         this.actors[1].react(result, true, now);
         this.strip?.impact(result, now);
@@ -272,7 +329,7 @@ export class WowScene {
                     actor.wrecked && this.actors[0].wrecked,
                 );
             }
-        } else if (this.zone)
+        } else if (!this.duel && this.zone)
             this.radio.update(ctx.canvas, tank, enemy, this.zone, now, actor.face);
     }
 }

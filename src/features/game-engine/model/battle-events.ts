@@ -6,13 +6,15 @@ import type {
     TBattleOutcome,
     TCoords,
     TSide,
+    TPilot,
+    TVersusMode,
 } from '@/shared/model';
 
 export const deriveOutcome = (playerHp: number, enemyHp: number): TBattleOutcome =>
     playerHp > enemyHp ? 'victory' : playerHp < enemyHp ? 'defeat' : 'draw';
 
 type TShot = Extract<TBattleEvent, { type: 'shot' }>;
-type TShotInfo = Pick<TShot, 'shotId' | 'side' | 'slot' | 'weapon' | 'width'>;
+type TShotInfo = Pick<TShot, 'shotId' | 'side' | 'slot' | 'weapon' | 'width' | 'pilot'>;
 type TAim = Omit<Extract<TBattleEvent, { type: 'aim' }>, 'type'>;
 
 /** У каждого боя собственная нумерация выстрелов, HP и статистика, включая прогоны без UI. */
@@ -39,10 +41,10 @@ export class BattleEvents {
         return this.health;
     }
 
-    turn(side: TSide, wind: number) {
+    turn(side: TSide, wind: number, pilot?: TPilot) {
         if (this.finished) return;
         this.shot = undefined;
-        this.sink?.({ type: 'turn', side, wind });
+        this.sink?.({ type: 'turn', side, wind, ...(pilot === undefined ? {} : { pilot }) });
     }
 
     aim(aim: TAim) {
@@ -50,25 +52,36 @@ export class BattleEvents {
         this.sink?.({ type: 'aim', ...aim });
     }
 
-    move(side: TSide, delta: number) {
+    move(side: TSide, delta: number, pilot?: TPilot) {
         if (this.paused || this.finished) return;
-        if (side === 'player') {
-            this.maneuvers++;
-            this.actions.push({ kind: 'move', delta });
-        }
-        this.sink?.({ type: 'move', side, delta });
+        if (side === 'player') this.maneuvers++;
+        if (pilot !== undefined) this.actions.push({ kind: 'move', side, pilot, delta });
+        else if (side === 'player') this.actions.push({ kind: 'move', delta });
+        this.sink?.({ type: 'move', side, delta, ...(pilot === undefined ? {} : { pilot }) });
     }
 
     fire(data: Omit<TShot, 'type' | 'shotId'>) {
         if (this.paused || this.finished) return;
-        const { side, weapon, slot, x, y } = data;
+        const { side, weapon, slot, x, y, pilot } = data;
         const shotId = ++this.sequence;
-        this.shot = { side, weapon, slot, shotId, width: data.width };
+        this.shot = {
+            side,
+            weapon,
+            slot,
+            shotId,
+            width: data.width,
+            ...(pilot === undefined ? {} : { pilot }),
+        };
         this.landed = false;
-        if (side === 'player') {
-            this.shots++;
-            this.actions.push({ kind: 'fire', slot, angle: data.angle, power: data.power });
-        }
+        if (side === 'player') this.shots++;
+        if (pilot !== undefined || side === 'player')
+            this.actions.push({
+                kind: 'fire',
+                slot,
+                angle: data.angle,
+                power: data.power,
+                ...(pilot === undefined ? {} : { side, pilot }),
+            });
         this.sink?.({ type: 'shot', shotId, ...data });
         this.sink?.({ type: 'flight', phase: 'start', ...this.shot, x, y });
     }
@@ -115,11 +128,17 @@ export class BattleEvents {
         this.sink?.({ type: 'pause', paused });
     }
 
-    end() {
+    end(mode?: TVersusMode) {
         if (this.finished) return;
         this.finished = true;
         const { player, enemy } = this.health;
         const outcome = deriveOutcome(player, enemy);
-        this.sink?.({ type: 'end', hp: { player, enemy }, outcome });
+        const winner = player === enemy ? null : player > enemy ? 'player' : 'enemy';
+        this.sink?.({
+            type: 'end',
+            hp: { player, enemy },
+            outcome,
+            ...(mode ? { mode, winner } : {}),
+        });
     }
 }

@@ -1,10 +1,26 @@
 import { getAudioEngine, limitedBus } from '@/shared/lib/audio';
 import { clamp, type TKidShot, type TMinutes } from '../model/kids-game';
 import { guiding, TOSS_MS, type TogetherGame } from '../model/together-game';
+import type { TKidCue } from '../model/playroom';
 
 export type TKidsVolume = 'on' | 'soft' | 'off';
 type TSide = 0 | 1;
 export type TKidsCue =
+    | 'whale'
+    | 'crystal'
+    | 'wiggle'
+    | 'train'
+    | 'parade'
+    | 'sprout'
+    | 'hatch'
+    | 'peep'
+    | 'sail'
+    | 'bee'
+    | 'jelly'
+    | 'sand'
+    | 'shell'
+    | 'basket'
+    | 'orbit'
     | 'green'
     | 'red'
     | 'ball'
@@ -56,6 +72,46 @@ const SONG = [
     [3, 2, 0, 1, 2, 0, -2, 0],
 ];
 const GUESTS = ['rabbit', 'bear', 'kitten'] as const;
+// Один вход на событие модели. Сторону подставляем отдельно для пуска.
+const ROOM = {
+    rocketLaunch: 'launch',
+    starBurst: 'landing',
+    rocketWiggle: 'wiggle',
+    sandPuff: 'sand',
+    beeBuzz: 'bee',
+    jellyDance: 'jelly',
+    chickPeep: 'peep',
+    flowerOpens: 'flower',
+    fishBubbles: 'fish',
+    starTwinkle: 'stars',
+    balloonLift: 'balloon',
+    bubbleKiss: 'water',
+    littleHearts: 'heart',
+    starOrbit: 'orbit',
+    whaleFountain: 'whale',
+    comet: 'comet',
+    planetSmile: 'planet',
+    crystalChime: 'crystal',
+    ballToss: 'ball',
+    ballCatch: 'catch',
+    flowerBloom: 'flower',
+    rainbow: 'rainbow',
+    fireflyCatch: 'laugh',
+    eggCrack: 'hatch',
+    chickHatch: 'peep',
+    chickBoards: 'launch',
+    starDelivery: 'stars',
+    potSprout: 'sprout',
+    bunnyEars: 'rabbit',
+    basketLift: 'basket',
+    carrotDelivery: 'flower',
+    shellOpen: 'shell',
+    kittenPeek: 'kitten',
+    boatSail: 'sail',
+    fishDelivery: 'fish',
+    starTrain: 'train',
+    balloonParade: 'parade',
+} as const satisfies Record<Exclude<TKidCue, 'sleep' | 'tankLaunch'>, TKidsCue>;
 
 function hz(degree: number) {
     const octave = Math.floor(degree / SCALE.length);
@@ -65,9 +121,9 @@ function hz(degree: number) {
 export class KidsSound {
     private readonly waves = new Map<TVoice, PeriodicWave>();
     private readonly notes = new Set<TNote>();
-    private readonly last = new Map<TKidsCue, number>();
+    private readonly last = [new Map<TKidsCue, number>(), new Map<TKidsCue, number>()];
     private readonly variations = new Map<TKidsCue, number>();
-    private readonly seen = new Float64Array(12).fill(-Infinity);
+    private readonly seen = new Float64Array(6).fill(-Infinity);
     private mix?: GainNode;
     private level?: GainNode;
     private origin = 0;
@@ -78,6 +134,8 @@ export class KidsSound {
     private playing = false;
     private hidden = false;
     private phrase = 0;
+    private mainGain = 1;
+    private rockets = false;
 
     // Один общий AudioContext. Для проверки тем же инструментом можно
     // играть в OfflineAudioContext без таймеров и без виртуальных касаний.
@@ -89,6 +147,7 @@ export class KidsSound {
         this.cut();
         if (mode === 'off') return false;
         const gain = mode === 'soft' ? 0.38 : 1;
+        this.mainGain = gain;
         if (!this.mix || !this.level) {
             const output = this.output();
             if (!output) return false;
@@ -107,7 +166,7 @@ export class KidsSound {
             this.level.gain.setTargetAtTime(gain, this.mix.context.currentTime, 0.006);
         }
         this.origin = this.mix.context.currentTime + 0.014;
-        this.last.clear();
+        for (const hand of this.last) hand.clear();
         return true;
     }
 
@@ -117,8 +176,16 @@ export class KidsSound {
         this.note('glass', 2, 2, 0.61, 0.145, 0.24);
     }
 
-    start(mode: TKidsVolume, minutes: TMinutes, now: number) {
+    adultMenu(open: boolean) {
+        if (!this.level) return;
+        const now = this.level.context.currentTime;
+        this.level.gain.cancelScheduledValues(now);
+        this.level.gain.setTargetAtTime(this.mainGain * (open ? 0.15 : 1), now, 0.045);
+    }
+
+    start(mode: TKidsVolume, minutes: TMinutes, now: number, rockets = false) {
         if (this.playing || !this.prepare(mode)) return;
+        this.rockets = rockets;
         this.duration = minutes * 60000;
         this.deadline = now + this.duration;
         this.nextBeat = this.progress = 0;
@@ -204,14 +271,19 @@ export class KidsSound {
      * пула снимем сразу, без ссылок на снаряды и координаты пальца. */
     shot(shot: TKidShot, side: TSide) {
         if (!this.playing || this.hidden) return;
-        const fired = this.play(side ? 'red' : 'green', side);
+        const fired = this.event(this.rockets ? 'rocketLaunch' : 'tankLaunch', side);
         if (!fired) return;
         const delay = shot.duration / 1000;
-        this.play(shot.surprise, side, delay);
         if (shot.hit) {
             this.play('heart', 1, delay);
             this.play('laugh', 1, delay + 0.19);
         }
+    }
+
+    event(cue: TKidCue, side: TSide = 0) {
+        if (cue === 'sleep') return this.sleep();
+        if (cue === 'tankLaunch') return this.play(side ? 'red' : 'green', side);
+        return this.play(ROOM[cue], side);
     }
 
     play(cue: TKidsCue, side: TSide = 0, delay = 0) {
@@ -220,8 +292,8 @@ export class KidsSound {
         // Ладонь открывает один голос на сторону. У соседней руки своя
         // очередь, поэтому два одновременных касания дают созвучие.
         const gap = cue === 'green' || cue === 'red' ? 3 : 4;
-        if (step - (this.last.get(cue) ?? -Infinity) < gap) return false;
-        this.last.set(cue, step);
+        if (step - (this.last[side].get(cue) ?? -Infinity) < gap) return false;
+        this.last[side].set(cue, step);
         const turn = this.variations.get(cue) ?? 0;
         this.variations.set(cue, turn + 1);
         const pan = side ? 0.49 : -0.49;
@@ -327,8 +399,8 @@ export class KidsSound {
                 sing('pipe', rise - 1, 2, 1.31, 0.053, 0.86, 0.63);
                 break;
             case 'launch':
-                sing('puff', 2 + rise, 0, 0.95, 0.163, 0.36, 1.56, pan, true);
-                sing('glass', 5 + rise, 3, 0.77, 0.12, 0.57, 1.04);
+                sing(side ? 'reed' : 'puff', key, 0, 0.71, 0.178, 0.43, 1.56, pan, true);
+                sing('glass', key + 3, 2, 0.54, 0.112, 0.62, 1.04);
                 break;
             case 'landing':
                 sing('hum', rise - 2, 0, 0.95, 0.24, 1.84, 0.92);
@@ -343,12 +415,86 @@ export class KidsSound {
                 sing('felt', rise + 2, 1, 1.5, 0.128);
                 sing('glass', rise + 5, 6, 1.2, 0.075, 1, 1, -pan);
                 break;
+            case 'whale':
+                // Низкий гласный, сверху — капли фонтана. Этот же
+                // восходящий интервал вернётся в ночном созвездии.
+                sing('hum', rise - 3, 0, 1.94, 0.24, 0.58, 0.82, pan, true);
+                sing('pipe', rise + 2, 1, 1.47, 0.105, 0.58, 0.82, pan, true);
+                sing('glass', rise + 5, 4, 0.72, 0.096);
+                sing('glass', rise + 7, 6, 0.66, 0.076);
+                break;
+            case 'crystal':
+                sing('glass', 4 + rise, 0, 1.38, 0.17);
+                sing('glass', 7 + rise, 1, 1.02, 0.096, 1.004, 1, -pan);
+                break;
+            case 'wiggle':
+                sing('reed', key, 0, 0.25, 0.126, 1.33, 0.8);
+                sing('pipe', key + 2, 2, 0.3, 0.147, 0.76, 1.21);
+                break;
+            case 'train':
+                sing('pipe', 1 + rise, 0, 0.83, 0.152, 0.92);
+                sing('pipe', 3 + rise, 1, 0.84, 0.113, 0.94);
+                for (let j = 0; j < 6; j++)
+                    sing(
+                        'puff',
+                        j % 2 ? -1 : -3,
+                        5 + 2 * j,
+                        0.24,
+                        0.112,
+                        1.19,
+                        0.79,
+                        -0.5 + j * 0.2,
+                    );
+                break;
+            case 'parade':
+                for (let j = 0; j < 5; j++)
+                    sing('felt', rise + j, 3 * j, 0.69, 0.14, 0.71, 1.15, j % 2 ? 0.36 : -0.36);
+                break;
+            case 'hatch':
+                sing('puff', 4 + rise, 0, 0.127, 0.127, 1.21, 0.81);
+                sing('felt', 2 + rise, 2, 0.25, 0.16, 0.79);
+                break;
+            case 'peep':
+                sing('pipe', 6 + rise, 0, 0.171, 0.144, 0.72, 1.08);
+                sing('glass', 7 + rise, 2, 0.205, 0.118, 0.81, 1.1);
+                break;
+            case 'sail':
+                sing('hum', rise, 0, 1.6, 0.167, 0.91, 0.93, pan, true);
+                sing('felt', 3 + rise, 3, 0.54, 0.116, 0.77, 1.09);
+                sing('felt', 2 + rise, 7, 0.57, 0.105, 0.77, 1.09, -pan);
+                break;
+            case 'bee':
+                sing('puff', rise, 0, 0.68, 0.118, 0.86, 0.81, pan, true);
+                sing('reed', rise, 0, 0.65, 0.073, 0.88, 0.83, pan, true);
+                break;
+            case 'jelly':
+                sing('hum', rise + 1, 0, 0.93, 0.178, 0.68, 0.74);
+                sing('glass', rise + 4, 3, 0.57, 0.104, 0.84, 1.14);
+                break;
+            case 'sand':
+                sing('puff', rise - 2, 0, 0.21, 0.105, 1.23, 0.6);
+                break;
+            case 'sprout':
+                sing('felt', rise, 0, 0.43, 0.146, 0.62, 1.12);
+                sing('pipe', rise + 3, 3, 0.38, 0.096);
+                break;
+            case 'shell':
+                sing('glass', rise + 1, 0, 1.18, 0.138);
+                sing('hum', rise + 3, 1, 0.86, 0.143, 0.76);
+                break;
+            case 'basket':
+                sing('reed', rise, 0, 0.68, 0.147, 0.68, 1.18);
+                sing('felt', rise + 3, 3, 0.74, 0.118, 0.79, 1.09);
+                break;
+            case 'orbit':
+                sing('glass', rise + 4, 0, 0.89, 0.134, 1, 1, pan, true);
+                sing('glass', rise + 6, 2, 0.78, 0.1, 1, 1, -pan, true);
+                break;
         }
         return true;
     }
 
-    /** Отметки модели читаются после её update. В частности, ранний
-     * перехват не озвучиваем до настоящего прилёта мяча к ладошке. */
+    /** Только детали рисунка без собственного события в Playroom. */
     private fresh(index: number, at: number, now: number) {
         if (at > now || at <= this.seen[index]) return false;
         this.seen[index] = at;
@@ -356,21 +502,15 @@ export class KidsSound {
     }
 
     private together(team: TogetherGame, now: number) {
-        if (this.fresh(0, team.sentAt, now)) this.play('ball', team.sender);
-        const paired = this.fresh(2, team.pairedAt, now);
+        const paired = this.fresh(0, team.pairedAt, now);
         if (this.fresh(1, team.magicAt, now)) {
-            this.play('rainbow');
             this.play(GUESTS[team.company], 0, 0.29);
             this.play('heart', 1, 0.69);
         } else if (paired) this.play('heart');
-        if (this.fresh(3, team.bloomAt, now)) this.play('flower');
         for (const p of team.players) {
-            const index = 4 + p.side * 4;
-            if (this.fresh(index, p.caughtAt, now)) this.play('catch', p.side);
-            if (this.fresh(index + 1, p.starAt, now)) this.play('laugh', p.side);
-            if (guiding(p, now) && this.fresh(index + 2, p.lightAt, now))
-                this.play('firefly', p.side);
-            if (this.fresh(index + 3, p.lastWater, now)) this.play('water', p.side);
+            const index = 2 + p.side * 2;
+            if (guiding(p, now) && this.fresh(index, p.lightAt, now)) this.play('firefly', p.side);
+            if (this.fresh(index + 1, p.lastWater, now)) this.play('water', p.side);
         }
     }
 
@@ -417,6 +557,12 @@ export class KidsSound {
             this.note('felt', 3, at + 8, 1.9, 0.08, 0.25);
             this.note('felt', 2, at + 16, 2.1, 0.074, -0.23);
             this.note('hum', 0, at + 28, 2.36, 0.085, 0);
+            if (this.rockets) {
+                // В 32% от 5400 мс начинает проступать силуэт кита.
+                this.note('hum', -3, at + 18, 2.74, 0.082, 0, 0.58, 0.82);
+                this.note('glass', 5, at + 22, 1.72, 0.049, -0.32);
+                this.note('glass', 7, at + 28, 1.69, 0.036, 0.32);
+            }
         }
         this.playing = false;
     }

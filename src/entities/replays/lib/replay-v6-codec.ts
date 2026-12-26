@@ -1,5 +1,15 @@
 import * as z from 'zod/mini';
-import { BOT_LEVELS, WEAPON_KIND_ORDER, type TBattleBuild, type TCoords } from '@/shared/model';
+import {
+    BOT_LEVELS,
+    DEFAULT_WORLD,
+    WORLDS,
+    WEAPON_KIND_ORDER,
+    otherPilot,
+    type TBattleBuild,
+    type TCoords,
+    type TPilot,
+    type TSide,
+} from '@/shared/model';
 import {
     DAILY_SEED_PATTERN,
     MOVE_BUDGET,
@@ -17,7 +27,7 @@ const MAX_BYTES = 3072;
 const MAX_SLOTS = 16;
 const MAX_MOVES = 64;
 const MAX_POINTS = 64;
-const MODES = ['standard', 'daily', 'workshop'] as const;
+const MODES = ['standard', 'daily', 'workshop', 'duel', 'team'] as const;
 const DRONE = 128;
 const COVER = 129;
 const BUILD = 255;
@@ -61,9 +71,10 @@ function requireValid(condition: boolean): asserts condition {
 }
 
 /**
- * v6: [формат, правила, режим, уровень] u8, типизированный сид, поле и инсеты u16,
+ * v6: [формат, правила, мир << 4 | режим, уровень] u8, типизированный сид, поле и инсеты u16,
  * два списка начальных слотов, затем число ходов и ходы. Выстрел всегда содержит
- * слот, угол float64 и силу. Неявного фугаса в этом формате нет.
+ * слот, угол float64 и силу. Только у пары после уровня идёт байт первого
+ * пилота и помощи, перед каждым ходом — сторона и пилот. Старые байты не сдвигаются.
  */
 export function encodeReplayV6(replay: TReplayV6): string {
     const bytes = new Uint8Array(MAX_BYTES);
@@ -95,8 +106,20 @@ export function encodeReplayV6(replay: TReplayV6): string {
     }
     byte(replay.version);
     byte(replay.rulesVersion);
-    byte(MODES.indexOf(replay.mode));
+    const world = WORLDS.indexOf(replay.world ?? DEFAULT_WORLD);
+    const mode = MODES.indexOf(replay.mode);
+    requireValid(world >= 0 && mode >= 0);
+    byte((world << 4) | mode);
     byte(replay.botLevel);
+    const pair = replay.mode === 'duel' || replay.mode === 'team';
+    if (pair) {
+        requireValid(
+            (replay.first === 0 || replay.first === 1) &&
+                replay.assist.length === 2 &&
+                replay.assist.every((value) => typeof value === 'boolean'),
+        );
+        byte(replay.first | (replay.assist[0] ? 2 : 0) | (replay.assist[1] ? 4 : 0));
+    }
     if (typeof replay.seed === 'number') {
         byte(0);
         real(replay.seed);
@@ -123,6 +146,13 @@ export function encodeReplayV6(replay: TReplayV6): string {
     }
     byte(replay.moves.length);
     for (const move of replay.moves) {
+        if (pair) {
+            requireValid(
+                (move.side === 'player' || move.side === 'enemy') &&
+                    (move.pilot === 0 || move.pilot === 1),
+            );
+            byte((move.side === 'enemy' ? 2 : 0) | move.pilot);
+        } else requireValid(move.pilot === undefined && move.side === undefined);
         switch (move.kind) {
             case 'move':
                 byte(0);
@@ -187,9 +217,18 @@ export function decodeReplayV6(code: string): TReplayV6 | null {
         requireValid(byte() === 6);
         const rulesVersion = byte();
         requireValid(rulesVersion === 1 || rulesVersion === 2);
-        const mode = MODES[byte()];
+        const scene = byte();
+        const mode = MODES[scene & 15];
+        const world = WORLDS[scene >> 4];
+        requireValid(!!world && (rulesVersion === 2 || world === DEFAULT_WORLD));
         const botLevel = byte();
         requireValid(!!mode && BOT_LEVELS.some((level) => level === botLevel));
+        const pair = mode === 'duel' || mode === 'team';
+        const flags = pair ? byte() : 0;
+        requireValid(
+            flags <= 7 && (!pair || (rulesVersion === 2 && botLevel === (mode === 'team' ? 5 : 1))),
+        );
+        const first: TPilot = flags & 1 ? 1 : 0;
         const seedType = byte();
         requireValid(seedType <= 1);
         const seed = seedType === 0 ? real() : text(MAX_REPLAY_SEED_BYTES);
@@ -224,6 +263,9 @@ export function decodeReplayV6(code: string): TReplayV6 | null {
         const count = byte();
         requireValid(count <= MAX_MOVES);
         const moves: TReplayMoveV6[] = [];
+        let next = first;
+        const used = [new Set<number>(), new Set<number>()];
+        const maneuvers = [0, 0];
         function point() {
             const x = word();
             const y = word();
@@ -231,17 +273,26 @@ export function decodeReplayV6(code: string): TReplayV6 | null {
             return { x, y };
         }
         for (let i = 0; i < count; i++) {
+            const side: TSide = mode === 'duel' && next !== first ? 'enemy' : 'player';
+            const actor = pair ? { side, pilot: next } : {};
+            if (pair) requireValid(byte() === ((side === 'enemy' ? 2 : 0) | next));
             const tag = byte();
             if (tag === 0) {
                 const delta = view.getInt16(offset);
                 offset += 2;
                 requireValid(delta !== 0 && Math.abs(delta) <= 4096);
-                moves.push({ kind: 'move', delta });
+                if (pair) requireValid(Math.abs(delta) === 150 && ++maneuvers[next] <= MOVE_BUDGET);
+                moves.push({ ...actor, kind: 'move', delta });
                 continue;
             }
             const slot = byte();
-            const item = player[slot];
+            const item = (side === 'player' ? player : enemy)[slot];
             requireValid(item !== undefined);
+            if (pair) {
+                requireValid(tag === 1 && !used[next].has(slot));
+                used[next].add(slot);
+                next = otherPilot(next);
+            }
             const kind = typeof item === 'string' ? 'weapon' : item.kind;
             if (tag === 1 && kind === 'weapon') {
                 const angle = real();
@@ -249,7 +300,7 @@ export function decodeReplayV6(code: string): TReplayV6 | null {
                 requireValid(
                     Math.abs(angle) <= Math.PI * 2 && power >= POWER_MIN && power <= POWER_MAX,
                 );
-                moves.push({ kind: 'fire', slot, angle, power });
+                moves.push({ ...actor, kind: 'fire', slot, angle, power });
             } else if (tag === 2 && kind === 'drone') {
                 const size = byte();
                 requireValid(size > 0 && size <= MAX_POINTS);
@@ -269,6 +320,7 @@ export function decodeReplayV6(code: string): TReplayV6 | null {
             height,
             insets,
             moves,
+            ...(world === DEFAULT_WORLD ? {} : { world }),
         };
         if (mode === 'workshop') {
             requireValid(rulesVersion === 2);
@@ -276,6 +328,19 @@ export function decodeReplayV6(code: string): TReplayV6 | null {
         }
         // readSlots(false) отвергает сборки до разбора их содержимого.
         const arsenal = { player: player as TStockSlot[], enemy: enemy as TStockSlot[] };
+        if (pair) {
+            requireValid(rulesVersion === 2 && moves.at(-1)?.kind === 'fire');
+            return {
+                ...data,
+                mode,
+                seed,
+                botLevel,
+                rulesVersion,
+                arsenal,
+                first,
+                assist: [!!(flags & 2), !!(flags & 4)],
+            };
+        }
         if (rulesVersion === 1) {
             requireValid(botLevel === 1);
             const classic = [...WEAPON_KIND_ORDER, WEAPON_KIND_ORDER[0]];

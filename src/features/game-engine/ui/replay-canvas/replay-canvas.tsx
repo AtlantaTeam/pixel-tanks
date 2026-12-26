@@ -6,10 +6,10 @@ import { createSeededRandom } from '@/shared/lib/random';
 import { ChatBubble, type TBotReply } from '@/entities/bot-messages';
 import { SkyBackground } from '../sky-background';
 import { PrecipitationLayer } from '../precipitation-layer';
-import type { TReplay, TReplayV6 } from '@/entities/replays';
+import type { TReplay, TReplayV6, TReplayMoveV6 } from '@/entities/replays';
 import { getPlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
-import { battleRules, dealBattleWeapons } from '../../model/battle-rules';
+import { battleRules, dealBattleWeapons, weaponSlot } from '../../model/battle-rules';
 import { getStoredTankSkinId, selectTankSkinForSeed } from '@/entities/tank-skins';
 import { projectBattleEvent, useGameStore } from '../../model/game.store';
 import { useBattleAudio } from '../../lib/use-battle-audio';
@@ -33,6 +33,7 @@ const DRIVER_TICK_INTERVAL_MS = 100;
 const MIN_RADIO_SCALE = 0.7;
 
 type TReplayCanvasProps = {
+    onInvalid?: () => void;
     replay: TReplay | TReplayV6;
     wow?: boolean;
     paused?: boolean;
@@ -44,11 +45,22 @@ type TReplayCanvasProps = {
  * вместо ввода игрока ходы применяет ReplayDriver. Бот в запись не входит —
  * он детерминирован seed'ом и «переигрывает» свои ходы сам.
  */
-export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TReplayCanvasProps) {
+export function ReplayCanvas({
+    replay,
+    wow,
+    onBattleEvent,
+    paused = false,
+    onInvalid,
+}: TReplayCanvasProps) {
     const { locale } = useI18n();
     const getLocale = useEffectEvent(() => locale);
     const weather = replay.version === 6 || replay.weather === true;
-    useBattleAudio(replay.seed, wow, weather);
+    const world = replay.version === 6 ? replay.world : undefined;
+    const versus =
+        replay.version === 6 && (replay.mode === 'duel' || replay.mode === 'team')
+            ? { mode: replay.mode, first: replay.first, assist: replay.assist }
+            : undefined;
+    useBattleAudio(replay.seed, wow, weather, world);
     const publish = useEffectEvent((event: TBattleEvent) => onBattleEvent?.(event));
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const gameRef = useRef<GamePlay | null>(null);
@@ -154,6 +166,9 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
                 weather,
                 wow,
                 rules,
+                world,
+                versus,
+                playback: true,
             },
         );
         // Инсеты safe-зоны записи — ДО генерации рельефа (loadImages → initPaint):
@@ -164,11 +179,29 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
         if (replay.insets) game.setArenaInsets(replay.insets);
         game.loadImages();
 
+        // Во время передачи в записи показываем именно тот прицел, который
+        // увидел пилот перед отпусканием пальца. Помощь повторно не применяется.
+        function preview(move: TReplayMoveV6) {
+            const battle = game.simulation;
+            if (!battle || move.kind !== 'fire' || move.pilot !== battle.pilot) return;
+            const tank = battle.activeTank;
+            const selected = tank.weapons.find((item) => weaponSlot(item) === move.slot);
+            if (!selected) return;
+            tank.gunpointAngle = move.angle;
+            tank.power = move.power;
+            game.selectCharge(selected.kind);
+            game.activateMode('angle');
+        }
         const driver =
             replay.version === 6
                 ? replay.rulesVersion === 1
                     ? createClassicReplayDriver(replay.moves, game)
-                    : createReplayDriverV6(replay.moves, game)
+                    : createReplayDriverV6(
+                          replay.moves,
+                          game,
+                          undefined,
+                          versus ? preview : undefined,
+                      )
                 : new ReplayDriver(replay.moves, createReplayEngineAdapter(game));
         // Движок «в покое»: снаряд не летит, земля не осыпается, танки стоят.
         // По этому признаку и завершаем реплей, когда ходы кончились.
@@ -185,11 +218,20 @@ export function ReplayCanvas({ replay, wow, onBattleEvent, paused = false }: TRe
         const timerId = window.setInterval(() => {
             if (game.isOver) {
                 window.clearInterval(timerId);
+                if (versus && !driver.isFinished) onInvalid?.();
                 return;
             }
             if (game.isPaused) return;
             elapsed += DRIVER_TICK_INTERVAL_MS;
             driver.tick(elapsed);
+            // Локальные матчи сервер не пересчитывает. Оборванная лента не
+            // должна навсегда оставлять экран на ожидании команды человека.
+            if (versus && (driver.rejected || (driver.isFinished && game.simulation?.ready))) {
+                window.clearInterval(timerId);
+                game.stop();
+                onInvalid?.();
+                return;
+            }
             if (rules) return;
             // Ходы кончились и последний доиграл — останавливаем таймер и явно
             // помечаем конец. Иначе интервал тикал бы до анмаунта, а HUD навсегда

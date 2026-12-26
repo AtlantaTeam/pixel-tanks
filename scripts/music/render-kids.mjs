@@ -36,6 +36,7 @@ try {
         solo: 24,
         together: 28,
         space: 20,
+        rockets: 29,
         friends: 22,
         levels: 6,
         hands: 12,
@@ -61,15 +62,34 @@ try {
                     return voice;
                 };
                 const sound = new kids.KidsSound(() => master);
-                const game = new kids.KidsGame();
+                const game = new kids.KidsGame(0, (cue, side) => sound.event(cue, side));
                 const pair =
                     name === 'together' || name === 'hands'
                         ? new kids.TogetherGame(game)
                         : undefined;
                 game.start(5, 0);
-                if (name !== 'levels') sound.start('on', 5, 0);
+                if (name !== 'levels') sound.start('on', 5, 0, name === 'rockets');
                 const events = new Map();
                 const at = (seconds, fn) => events.set(Math.round((seconds * 1000) / 80), fn);
+                if (name === 'rockets') {
+                    [
+                        'rocketLaunch',
+                        'starBurst',
+                        'whaleFountain',
+                        'planetSmile',
+                        'comet',
+                        'crystalChime',
+                        'eggCrack',
+                        'chickHatch',
+                        'chickBoards',
+                        'starDelivery',
+                        'kittenPeek',
+                        'boatSail',
+                        'starTrain',
+                        'balloonParade',
+                        'sleep',
+                    ].forEach((event, i) => at(0.45 + i * 1.59, () => sound.event(event, i % 2)));
+                }
                 const tap = (now, side, hit = false) => {
                     const x = hit ? 318 : side ? 293 : 97;
                     const y = hit ? 481 : 275;

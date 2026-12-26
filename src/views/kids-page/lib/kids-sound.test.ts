@@ -66,7 +66,7 @@ describe('Звук детской сцены', () => {
 
     it('не озвучивает ранний перехват заранее и не повторяет ловлю в следующих кадрах', () => {
         const { sound, context } = recording();
-        const game = new KidsGame();
+        const game = new KidsGame(0, (event, side) => sound.event(event, side));
         const team = new TogetherGame(game);
         game.start(5, 0);
         const cues = vi.spyOn(sound, 'play');
@@ -124,6 +124,53 @@ describe('Звук детской сцены', () => {
         sound.stop();
         sound.play('comet');
         expect(starts).toHaveLength(n);
+    });
+
+    it('каждое новое событие отвечает пять раз, в тишине не создаёт голосов', () => {
+        const { sound, context, starts } = recording();
+        const events = [
+            'rocketLaunch',
+            'starBurst',
+            'rocketWiggle',
+            'whaleFountain',
+            'planetSmile',
+            'crystalChime',
+            'comet',
+            'eggCrack',
+            'chickHatch',
+            'chickBoards',
+            'starDelivery',
+            'kittenPeek',
+            'boatSail',
+            'fishDelivery',
+            'starTrain',
+            'balloonParade',
+            'beeBuzz',
+            'jellyDance',
+            'chickPeep',
+            'potSprout',
+            'bunnyEars',
+            'basketLift',
+            'carrotDelivery',
+            'shellOpen',
+            'bubbleKiss',
+            'littleHearts',
+            'starOrbit',
+            'sleep',
+        ] as const;
+        for (const event of events) {
+            for (let i = 0; i < 5; i++) {
+                sound.start('on', 5, 0, true);
+                context.currentTime += 1;
+                const count = starts.length;
+                sound.event(event, i % 2 ? 1 : 0);
+                expect(starts.length, event).toBeGreaterThan(count);
+                sound.stop();
+                const off = starts.length;
+                sound.event(event);
+                expect(starts).toHaveLength(off);
+            }
+        }
     });
 
     it('без поддержки звука жесты по-прежнему работают', () => {

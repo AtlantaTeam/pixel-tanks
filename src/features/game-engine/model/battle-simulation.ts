@@ -1,7 +1,17 @@
 import type { TReplayInsets, TReplayMoveV6, TReplayV6 } from '@/entities/replays';
 import { MOVE_BUDGET, POWER_MAX, POWER_MIN } from '@/shared/config';
 import { createSeededRandom } from '@/shared/lib/random';
-import type { TBattleRules, TBotLevel, TSide, TWeapon } from '@/shared/model';
+import {
+    otherPilot,
+    type TBattleRules,
+    type TBotLevel,
+    type TPilot,
+    type TSide,
+    type TVersus,
+    type TWeapon,
+    type TWorld,
+} from '@/shared/model';
+import { battleSqrt } from '../lib/battle-math';
 import { battleRecord } from '../lib/battle-record';
 import { BattleRound, battleField, battleWeaponSpec, type TShotResult } from '../lib/battle-round';
 import { emptyLanding, traceShot, launchDirection } from '../lib/battle-shot';
@@ -27,14 +37,57 @@ import {
     weaponSlot,
 } from './battle-rules';
 
+type TDriver = 'local' | 'remote' | 'replay';
+type TController = { driver: TDriver | 'bot'; pilot?: TPilot };
 export type TBattleConfig = {
     seed: string | number;
     width: number;
     height: number;
     insets: TReplayInsets;
     botLevel: TBotLevel;
-    mode: 'standard' | 'daily';
+    world?: TWorld;
+    /** Источник ввода пилотов не меняет ни правила, ни запись. */
+    controllers?: readonly [TDriver, TDriver];
+} & ({ mode: 'standard' | 'daily' } | TVersus);
+
+/** Кто подаёт команду, решается отдельно от обработки выстрела. В дуэли
+ * пилоты закреплены за сторонами, у экипажа чередуются за общими рычагами. */
+function controllersFor(config: TBattleConfig): Record<TSide, TController[]> {
+    const human = (pilot: TPilot): TController => ({
+        driver: config.controllers?.[pilot] ?? 'local',
+        pilot,
+    });
+    const bot: TController = { driver: 'bot' };
+    if (config.mode === 'duel')
+        return {
+            player: [human(config.first)],
+            enemy: [human(otherPilot(config.first))],
+        };
+    if (config.mode === 'team')
+        return {
+            player: [human(config.first), human(otherPilot(config.first))],
+            enemy: [bot],
+        };
+    return { player: [{ driver: config.controllers?.[0] ?? 'local' }], enemy: [bot] };
+}
+
+type TLoadout = {
+    weapons: TWeapon[];
+    selected: TWeapon | null;
+    moves: number;
+    angle: number;
+    power: number;
 };
+
+function prepare(weapons: TWeapon[], width: number, right: boolean): TLoadout {
+    return {
+        weapons,
+        selected: weapons[0],
+        moves: MOVE_BUDGET,
+        angle: right ? (-3 * Math.PI) / 4 : -Math.PI / 4,
+        power: Math.round(battleSqrt(width * 0.05)) + 1,
+    };
+}
 
 type TStage = 'ready' | 'moving' | 'bot' | 'flight' | 'explosion' | 'settling' | 'over';
 type TFire = Extract<TReplayMoveV6, { kind: 'fire' }>;
@@ -60,6 +113,10 @@ export class BattleSimulation {
     private readonly prediction = emptyLanding();
     lastResult?: TShotResult;
     private paused = false;
+    readonly versus?: TVersus;
+    private readonly loadouts?: readonly [TLoadout, TLoadout];
+    private readonly controllers: Record<TSide, TController[]>;
+    private controller!: TController;
 
     constructor(
         readonly config: TBattleConfig,
@@ -69,13 +126,17 @@ export class BattleSimulation {
         const { width, height, insets, seed, mode, botLevel } = config;
         if (
             rules.botLevel !== botLevel ||
-            (mode === 'daily' && (botLevel !== 1 || typeof seed !== 'string'))
+            (mode === 'daily' && (botLevel !== 1 || typeof seed !== 'string')) ||
+            (mode === 'team' && botLevel !== 5) ||
+            (mode === 'duel' && botLevel !== 1)
         ) {
             throw new RangeError('Несовместимые правила боя');
         }
         this.round = new BattleRound(rules, seed);
+        this.controllers = controllersFor(config);
         const terrainRandom = createSeededRandom(seed);
         this.ground = new Ground(width, height, terrainRandom, undefined, insets);
+        if (config.world) this.ground.applyWorld(config.world, seed);
         this.ground.stepBattle();
         const weather = weatherModifierFor(pickPrecipPreset(seed).id);
         this.wind = applyWindModifier(generateWind(terrainRandom), weather);
@@ -106,8 +167,70 @@ export class BattleSimulation {
         );
         this.player.stepBattle(this.ground);
         this.enemy.stepBattle(this.ground);
-        this.player.isActive = true;
-        this.events.turn('player', this.wind);
+        if (mode === 'duel' || mode === 'team') {
+            this.versus = config;
+            const first = prepare(this.player.weapons, width, false);
+            const second = prepare(
+                mode === 'duel' ? this.enemy.weapons : dealBattleWeapons(rules).leftTankWeapons,
+                width,
+                mode === 'duel',
+            );
+            this.loadouts = config.first === 0 ? [first, second] : [second, first];
+            if (mode === 'duel') {
+                this.enemy.gunpointAngle = second.angle;
+                this.enemy.power = second.power;
+            }
+        }
+        this.startTurn();
+    }
+
+    get activeTank() {
+        return this.side === 'player' ? this.player : this.enemy;
+    }
+
+    get targetTank() {
+        return this.side === 'player' ? this.enemy : this.player;
+    }
+
+    get pilot(): TPilot | undefined {
+        return this.controller.pilot;
+    }
+
+    get driver(): TDriver | 'bot' {
+        return this.controller.driver;
+    }
+
+    get passDevice() {
+        return (
+            this.versus !== undefined &&
+            this.pilot !== undefined &&
+            this.completedShots > 0 &&
+            !this.config.controllers?.some((driver) => driver !== 'local')
+        );
+    }
+
+    get loadout() {
+        return this.pilot === undefined ? undefined : this.loadouts?.[this.pilot];
+    }
+
+    get assisted() {
+        return this.pilot !== undefined && !!this.versus?.assist[this.pilot];
+    }
+
+    private startTurn() {
+        const seats = this.controllers[this.side];
+        this.controller = seats[this.events.shots % seats.length];
+        this.player.isActive = this.side === 'player';
+        this.enemy.isActive = !this.player.isActive;
+        const loadout = this.loadout;
+        if (loadout) {
+            this.activeTank.weapons = loadout.weapons;
+            this.activeTank.gunpointAngle = loadout.angle;
+            this.activeTank.power = loadout.power;
+        }
+        this.stage = this.driver === 'bot' ? 'bot' : 'ready';
+        this.botDelay = BOT_DELAY_STEPS;
+        this.events.turn(this.side, this.wind, this.pilot);
     }
 
     get ready() {
@@ -145,15 +268,37 @@ export class BattleSimulation {
     /** Никаких подстановок по позиции в оставшемся списке. Повторный слот отклоняется. */
     play(move: TReplayMoveV6): boolean {
         if (!this.ready) return false;
+        if (
+            this.versus
+                ? move.side !== this.side || move.pilot !== this.pilot
+                : move.side !== undefined || move.pilot !== undefined
+        )
+            return false;
+        const tank = this.activeTank;
+        const loadout = this.loadout;
         if (move.kind === 'move') {
-            if (Math.abs(move.delta) !== MOVE_DISTANCE || this.events.maneuvers >= MOVE_BUDGET)
+            if (
+                !Number.isInteger(move.delta) ||
+                Math.abs(move.delta) !== MOVE_DISTANCE ||
+                (loadout ? !loadout.moves : this.events.maneuvers >= MOVE_BUDGET)
+            )
                 return false;
-            const tank = this.player;
             if (move.delta < 0 ? tank.x <= 0 : tank.x + tank.tankWidth >= this.config.width)
                 return false;
-            tank.dx = move.delta;
+            // На телефоне шаг в 150 пикселей легко прошёл бы сквозь второго игрока.
+            let delta = move.delta;
+            if (loadout) {
+                const gap = this.targetTank.x - tank.x;
+                if (gap * delta > 0) {
+                    const room = Math.floor(Math.abs(gap) - tank.tankWidth * 1.65);
+                    if (room <= 0) return false;
+                    delta = Math.sign(delta) * Math.min(room, MOVE_DISTANCE);
+                }
+                loadout.moves--;
+            }
+            tank.dx = delta;
             this.stage = 'moving';
-            this.events.move('player', move.delta);
+            this.events.move(this.side, move.delta, this.pilot);
             return true;
         }
         if (
@@ -165,15 +310,15 @@ export class BattleSimulation {
             move.power > POWER_MAX
         )
             return false;
-        const weapon = this.player.weapons.find((item) => weaponSlot(item) === move.slot);
+        const weapon = tank.weapons.find((item) => weaponSlot(item) === move.slot);
         if (!weapon) return false;
         this.fire(move, weapon);
         return true;
     }
 
     private fire(move: TFire, weapon: TWeapon) {
-        const tank = this.side === 'player' ? this.player : this.enemy;
-        const target = this.side === 'player' ? this.enemy : this.player;
+        const tank = this.activeTank;
+        const target = this.targetTank;
         tank.gunpointAngle = move.angle;
         tank.power = move.power;
         const bullet = new Bullet(
@@ -198,8 +343,17 @@ export class BattleSimulation {
         this.bullet = bullet;
         this.stage = 'flight';
         tank.fire(weapon);
+        const loadout = this.loadout;
+        if (loadout) {
+            loadout.weapons = tank.weapons;
+            loadout.selected =
+                tank.weapons.find((w) => w.kind === weapon.kind) ?? tank.weapons[0] ?? null;
+            loadout.angle = move.angle;
+            loadout.power = move.power;
+        }
         this.events.fire({
             side: this.side,
+            ...(this.pilot === undefined ? {} : { pilot: this.pilot }),
             slot: move.slot,
             weapon: weapon.kind,
             x: bullet.x,
@@ -259,9 +413,15 @@ export class BattleSimulation {
     }
 
     private nextTurn() {
-        if (this.round.over || (!this.player.weapons.length && !this.enemy.weapons.length)) {
+        // У экипажа два личных запаса. Терминатор отвечает один раз на каждый
+        // выстрел, после его последнего ответа сравниваем оставшуюся броню.
+        if (
+            this.round.over ||
+            (!this.enemy.weapons.length &&
+                (this.versus?.mode === 'team' || !this.player.weapons.length))
+        ) {
             this.stage = 'over';
-            this.events.end();
+            this.events.end(this.versus?.mode);
             return;
         }
         this.completedShots++;
@@ -272,11 +432,7 @@ export class BattleSimulation {
             this.wind = this.shiftedWind;
         }
         this.side = this.side === 'player' ? 'enemy' : 'player';
-        this.player.isActive = this.side === 'player';
-        this.enemy.isActive = !this.player.isActive;
-        this.stage = this.player.isActive ? 'ready' : 'bot';
-        this.botDelay = BOT_DELAY_STEPS;
-        this.events.turn(this.side, this.wind);
+        this.startTurn();
     }
 
     /** Один такт. В покое игрока и на паузе не проходит даже игровое время. */
@@ -285,7 +441,7 @@ export class BattleSimulation {
         if (this.stage === 'moving') {
             const tank = this.side === 'player' ? this.player : this.enemy;
             tank.stepBattle(this.ground);
-            if (!tank.dx) this.stage = this.side === 'player' ? 'ready' : 'bot';
+            if (!tank.dx) this.stage = this.driver === 'bot' ? 'bot' : 'ready';
             return;
         }
         if (this.stage === 'bot') {

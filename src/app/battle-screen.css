@@ -95,8 +95,25 @@
     filter: drop-shadow(0 3px var(--armor-ink))
         drop-shadow(0 0 7px color-mix(in srgb, currentColor 40%, transparent));
 }
-.battle .gauge-badge path {
+.battle .armor-gauge:not([data-pilot]) .gauge-badge path {
     fill: currentColor;
+}
+.battle [data-pilot='0'] {
+    --armor-accent: var(--armor-green);
+}
+.battle [data-pilot='1'] {
+    --armor-accent: var(--armor-gold);
+}
+.battle [data-pilot] .gauge-badge svg {
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 2px var(--armor-ink));
+}
+.battle [data-pilot] .gauge-badge {
+    padding: 0;
+}
+.battle .battle-deck[data-assisted='true']:not([data-risk='true']) .battle-advice strong {
+    color: var(--armor-accent);
 }
 .battle [data-metal='enemy'] .gauge-badge rect {
     fill: var(--armor-shadow);

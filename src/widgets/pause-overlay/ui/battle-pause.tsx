@@ -4,20 +4,27 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/shared/lib/i18n';
 import { usePlayerSettings, patchPlayerSettings } from '@/shared/lib/player-settings';
-import { BOT_LEVELS } from '@/shared/model';
+import { BOT_LEVELS, type TVersus } from '@/shared/model';
 import { Dialog, Icon, Toggle } from '@/shared/ui';
 import { TEXT } from './battle-pause.messages';
 
 const LEVEL_NAMES = [TEXT.rookie, TEXT.marksman, TEXT.expert];
 
 type TBattlePauseProps = {
+    versus?: TVersus;
     open: boolean;
     onResume: () => void;
     onRestart: () => void;
     soundControls: ReactNode;
 };
 
-export function BattlePause({ open, onResume, onRestart, soundControls }: TBattlePauseProps) {
+export function BattlePause({
+    open,
+    onResume,
+    onRestart,
+    soundControls,
+    versus,
+}: TBattlePauseProps) {
     const { t, locale } = useI18n();
     const level = usePlayerSettings((s) => s.botLevel);
     const calm = usePlayerSettings((s) => s.calmHud);
@@ -45,6 +52,7 @@ export function BattlePause({ open, onResume, onRestart, soundControls }: TBattl
                 <strong>{t(TEXT.controls)}</strong>
                 <p className="pointer-coarse:hidden">{t(TEXT.desktop)}</p>
                 <p className="hidden pointer-coarse:block">{t(TEXT.touch)}</p>
+                {versus && <p>{t(versus.mode === 'duel' ? TEXT.duel : TEXT.team)}</p>}
             </div>
             <div className="battle-switches">
                 <strong>{t(TEXT.sound)}</strong>
@@ -55,26 +63,28 @@ export function BattlePause({ open, onResume, onRestart, soundControls }: TBattl
                     onChange={(v) => patchPlayerSettings({ calmHud: v })}
                 />
             </div>
-            <div className="battle-difficulty">
-                <div>
-                    <strong>{t(TEXT.level)}</strong>
-                    <small>{t(TEXT.next)}</small>
+            {!versus && (
+                <div className="battle-difficulty">
+                    <div>
+                        <strong>{t(TEXT.level)}</strong>
+                        <small>{t(TEXT.next)}</small>
+                    </div>
+                    <div role="group" aria-label={t(TEXT.level)}>
+                        {BOT_LEVELS.map((id, i) => (
+                            <button
+                                key={id}
+                                type="button"
+                                className="armor-key"
+                                data-metal="enemy"
+                                aria-pressed={level === id}
+                                onClick={() => patchPlayerSettings({ botLevel: id })}
+                            >
+                                {t(LEVEL_NAMES[i])}
+                            </button>
+                        ))}
+                    </div>
                 </div>
-                <div role="group" aria-label={t(TEXT.level)}>
-                    {BOT_LEVELS.map((id, i) => (
-                        <button
-                            key={id}
-                            type="button"
-                            className="armor-key"
-                            data-metal="enemy"
-                            aria-pressed={level === id}
-                            onClick={() => patchPlayerSettings({ botLevel: id })}
-                        >
-                            {t(LEVEL_NAMES[i])}
-                        </button>
-                    ))}
-                </div>
-            </div>
+            )}
             <div className="battle-locales">
                 <strong>{t(TEXT.language)}</strong>
                 {(['ru', 'en'] as const).map((id) => (

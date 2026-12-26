@@ -130,3 +130,13 @@ describe('запись настроек игрока', () => {
         expect(result.success).toBe(false);
     });
 });
+
+it('восстанавливает выбранный мир, а при устаревшем ключе сохраняет остальные настройки', () => {
+    for (const world of ['moon', 'lost']) {
+        localStorage.setItem(PLAYER_SETTINGS_KEY, JSON.stringify({ world, botLevel: 5 }));
+        expect(readPlayerSettings(localStorage)).toMatchObject({
+            world: world === 'moon' ? 'moon' : 'mountains',
+            botLevel: 5,
+        });
+    }
+});

@@ -1,8 +1,10 @@
 import type { TTankSkinImages } from '@/entities/tank-skins';
 import { clamp, dune, HEAL_MS, pairSize, type TKidShot } from '../model/kids-game';
 import { type TPlaymate, type TogetherGame } from '../model/together-game';
+import type { SpaceScene } from './space/space-scene';
 import { paintBody } from './friends';
-import { butterfly, flower, heart, oval, paintShot, paintTap, star } from './surprises';
+import { heart, oval, star } from './drawing';
+import { butterfly, flower, paintShot, paintTap } from './surprises';
 import { paintRainbow } from './rainbow';
 import { paintSharedFlower, paintWater, paintGarden } from './shared-flower';
 import { blanket, nightcap, pillow, slide } from './bedtime';
@@ -73,6 +75,7 @@ function paintSideFlowers(
     w: number,
     h: number,
     size: number,
+    team: TogetherGame,
     awake: number,
     reduced: boolean,
 ) {
@@ -80,6 +83,13 @@ function paintSideFlowers(
         const flip = side === 1;
         const x = flip ? 0.944 : 0.056;
         const sway = reduced ? 0 : 0.074 * Math.sin(now / 530 + side) * awake;
+        team.game.room.place(team.game.room.flowers[side * 2], w * x, dune(x) * h, size * 0.143);
+        team.game.room.place(
+            team.game.room.flowers[side * 2 + 1],
+            w * (flip ? 0.892 : 0.108),
+            dune(x) * h + size * 0.126,
+            size * 0.092,
+        );
         flower(ctx, x * w, dune(x) * h + size * 0.219, size * 0.139, flip ? 0 : 1, sway);
         flower(
             ctx,
@@ -103,6 +113,7 @@ export function paintTogether(
     h: number,
     sleep: number,
     reduced: boolean,
+    space?: SpaceScene,
 ) {
     const size = pairSize(w, h);
     const awake = 1 - slide(sleep / 0.31);
@@ -110,7 +121,8 @@ export function paintTogether(
     if (awake > 0) {
         ctx.save();
         ctx.globalAlpha = awake;
-        if (!reduced && team.sender === undefined) butterfly(ctx, now / 1000, w, h, size * 0.131);
+        if (!space && !reduced && team.sender === undefined)
+            butterfly(ctx, now / 1000, w, h, size * 0.131, team.game);
         paintRainbow(ctx, team, now, w, h, reduced);
         paintGarden(ctx, team, now, w, h, size, reduced);
         ctx.restore();
@@ -120,7 +132,7 @@ export function paintTogether(
             if (elapsed < 0) continue;
             const sizeFactor = w > h ? 0.76 : 0.69;
             const y = s.toY * h;
-            if (y >= dune(s.toX) * h && elapsed < 3450) {
+            if (!space && y >= dune(s.toX) * h && elapsed < 3450) {
                 const k = clamp((3450 - elapsed) / 1400) * clamp(elapsed / 240);
                 oval(ctx, s.toX * w, y, size * 0.201 * k, size * 0.079 * k, '#ad613a81');
             }
@@ -134,6 +146,7 @@ export function paintTogether(
                     size * sizeFactor,
                     reduced,
                     awake * clamp((1650 - elapsed) / 625),
+                    team.game,
                 );
         }
         ctx.save();
@@ -141,9 +154,17 @@ export function paintTogether(
         paintSharedFlower(ctx, team, now, w, h, size, reduced);
         ctx.restore();
     }
-    paintSideFlowers(ctx, now, w, h, size, awake, reduced);
+    if (!space) paintSideFlowers(ctx, now, w, h, size, team, awake, reduced);
     pillow(ctx, w, h, size, sleep);
-    if (left && right) {
+    if (space) space.rockets(ctx, team.game, team, now, w, h, size, sleep, reduced);
+    else if (left && right) {
+        for (const p of team.players)
+            team.game.room.place(
+                team.game.room.pilots[p.side],
+                p.anchor * w,
+                dune(p.anchor) * h - size * 0.251,
+                size * 0.412,
+            );
         paintMate(ctx, left, team.players[0], now, w, h, size, sleep, reduced, age);
         paintMate(ctx, right, team.players[1], now, w, h, size, sleep, reduced, age);
     }
@@ -154,12 +175,14 @@ export function paintTogether(
         paintBall(ctx, team, now, w, h, size, reduced);
         for (const s of shots) {
             if (now - s.start > HEAL_MS) continue;
-            if (now < s.start + s.duration) paintShot(ctx, s, now, w, h, size, reduced, awake);
+            if (now < s.start + s.duration)
+                paintShot(ctx, s, now, w, h, size, reduced, awake, team.game);
             else paintWater(ctx, s, now, w, h, size, reduced);
             if (!sleep) paintTap(ctx, s, now, w, h, size, reduced);
         }
         if (!ctx.canvas.hasAttribute('data-holding'))
-            for (const p of team.players) paintGuide(ctx, p, now, w, h, size, reduced);
+            for (const p of team.players)
+                paintGuide(ctx, p, now, w, h, size, reduced, team.game.room);
         ctx.restore();
     }
     if (!sleep && age >= 0 && age < 970) {
@@ -169,7 +192,8 @@ export function paintTogether(
             heart(
                 ctx,
                 w * player.anchor,
-                dune(player.anchor) * h - size * (0.7 + (reduced ? 0 : age * 0.00085)),
+                dune(player.anchor) * h -
+                    size * ((space ? 1.17 : 0.7) + (reduced ? 0 : age * 0.00085)),
                 size * 0.135,
             );
         }

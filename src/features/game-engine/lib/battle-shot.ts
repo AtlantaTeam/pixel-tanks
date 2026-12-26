@@ -35,6 +35,8 @@ export const emptyLanding = (): TLanding => ({
     direct: null,
 });
 
+export const MAX_TRACE_TICKS = 1200;
+
 export function insideArmor(x: number, y: number, box: TArmorBox): boolean {
     const dx = x - box.x;
     const dy = y - box.y;
@@ -96,7 +98,7 @@ export function traceShot(
     out.bounces = 0;
     out.direct = null;
     out.ticks = 0;
-    while (out.ticks < 1200) {
+    while (out.ticks < MAX_TRACE_TICKS) {
         advanceProjectile(out, wind, out.y + radius < height);
         if (path && out.ticks * 2 + 1 < path.length) {
             path[out.ticks * 2] = out.x;

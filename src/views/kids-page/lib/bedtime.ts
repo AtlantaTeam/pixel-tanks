@@ -1,5 +1,5 @@
 import { clamp, dune } from '../model/kids-game';
-import { heart, oval, star } from './surprises';
+import { heart, oval, star } from './drawing';
 
 type TContext = CanvasRenderingContext2D;
 

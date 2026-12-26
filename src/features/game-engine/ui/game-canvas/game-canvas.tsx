@@ -15,8 +15,15 @@ import { floor } from '@/shared/lib/canvas';
 import { createSeededRandom } from '@/shared/lib/random';
 import { getPlayerSettings } from '@/shared/lib/player-settings';
 import { useI18n } from '@/shared/lib/i18n';
-import { DAILY_SEED_PATTERN } from '@/shared/config';
-import type { TBotLevel, TBattleDispatch, TBattleEvent, TBattleEventSink } from '@/shared/model';
+import { DAILY_SEED_PATTERN, POWER_MAX } from '@/shared/config';
+import type {
+    TBotLevel,
+    TBattleDispatch,
+    TBattleEvent,
+    TBattleEventSink,
+    TVersus,
+    TWorld,
+} from '@/shared/model';
 import { BattleInput, KEY_ACTIONS } from '../../model/battle-input';
 import type { TShotStrip } from '../../lib/wow/shot-strip';
 import type { TReplayV6 } from '@/entities/replays';
@@ -111,6 +118,8 @@ const GESTURE_ZONE_INSET =
     'top-[242px] right-[10px] bottom-[196px] left-[10px] md:top-[128px] md:bottom-[168px] lg:bottom-[124px] xl:top-[98px]';
 
 type TGameCanvasProps = {
+    world?: TWorld;
+    versus?: TVersus;
     onBattleEvent?: TBattleEventSink;
     onPauseChange?: (paused: boolean) => void;
     onResult?: (result: TShotResult) => void;
@@ -136,6 +145,8 @@ export type TGameCanvasHandle = {
 export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(function GameCanvas(
     {
         seed,
+        world,
+        versus,
         field,
         wow,
         onBattleEvent,
@@ -171,7 +182,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // положение облаков совпадают с боем. Без seed-пропа — случайный бой (Date.now).
     const [classicSky, setClassicSky] = useState(!wow);
     const [battleSeed] = useState<number | string>(() => seed ?? Date.now());
-    useBattleAudio(battleSeed, wow);
+    useBattleAudio(battleSeed, wow, true, world);
     // Скины танков (issue #481): свой — из сохранённого предпочтения (читается
     // один раз на старте боя, как и battleSeed — смена скина в настройках
     // подхватится следующим боем), бот — детерминированно от сида боя, чтобы
@@ -224,7 +235,7 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
     // включая его собственный полёт снаряда (turn не флипается обратно, пока
     // снаряд бота не долетит, см. `changeActiveTank`). Бой окончен — рамки нет,
     // финал закрывает GameOverDialog.
-    const isBotTurn = selectIsBotTurn({ turn, phase });
+    const isBotTurn = versus?.mode !== 'duel' && selectIsBotTurn({ turn, phase });
     // Разовая подсказка активна: не видена, не ход бота, бой не окончен. Один
     // источник для визуальной плашки `AimHint` и всегда-смонтированного
     // `AimHintAnnouncer` — визуал и анонс не должны разъехаться по условию.
@@ -243,7 +254,15 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
         setBattleSeed(battleSeed);
         const daily = typeof battleSeed === 'string' && DAILY_SEED_PATTERN.test(battleSeed);
         const rules = wow
-            ? battleRules(daily ? 1 : (botLevel ?? getPlayerSettings().botLevel))
+            ? battleRules(
+                  versus
+                      ? versus.mode === 'team'
+                          ? 5
+                          : 1
+                      : daily
+                        ? 1
+                        : (botLevel ?? getPlayerSettings().botLevel),
+              )
             : undefined;
         const allWeapons = rules ? dealBattleWeapons(rules) : dealWeapons();
         setWeapons(allWeapons.leftTankWeapons);
@@ -258,6 +277,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 onBattleEvent: (event) => {
                     if (rules) {
                         projectBattleEvent(event, game.simulation);
+                        if (event.type === 'turn' && event.pilot !== undefined)
+                            inputRef.current?.prepareTurn();
                         if (event.type === 'damage') {
                             const fit = arenaProjection(
                                 game.innerWidth,
@@ -277,7 +298,10 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     }
                     publish(event);
                 },
-                onMoveEnd: () => setPhase('aiming'),
+                onMoveEnd: () => {
+                    inputRef.current?.afterMove();
+                    setPhase('aiming');
+                },
                 onResult: (result) => publishResult(result),
                 onRisk,
                 onBestShot,
@@ -350,7 +374,8 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 // воспроизведение получит другой рельеф (#454).
                 onFieldInit: ({ width, height, insets }) => {
                     setBattleField(width, height, insets);
-                    if (rules && game.leftTank) {
+                    if (versus) inputRef.current?.prepareTurn();
+                    else if (rules && game.leftTank) {
                         const angle = -Math.PI / 4;
                         const power = clampPower(Math.round(battleSqrt(width * 0.05)) + 1);
                         game.leftTank.gunpointAngle = angle;
@@ -382,7 +407,16 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
             createFxRandom(battleSeed),
             // Сид боя — модели света сцены (#545): тот же сид, что у неба
             // (`SkyBackground`), поэтому тень/тонировка согласованы с диском светила.
-            { leftSkinId, rightSkinId, seed: battleSeed, wow, rules, fixedLogicalSize: field },
+            {
+                leftSkinId,
+                rightSkinId,
+                seed: battleSeed,
+                wow,
+                rules,
+                fixedLogicalSize: field,
+                world,
+                versus,
+            },
         );
         if (field) game.setArenaInsets(field.insets);
         gameRef.current = game;
@@ -599,14 +633,17 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     const originY = drag.startY - drag.containerTop;
                     const fingerX = e.clientX - drag.containerLeft;
                     const fingerY = e.clientY - drag.containerTop;
+                    const shown = gameRef.current?.simulation?.assisted
+                        ? useGameStore.getState()
+                        : aim;
                     setGestureVisual({
                         originX,
                         originY,
                         fingerX,
                         fingerY,
-                        angle: aim.angle,
-                        power: aim.power,
-                        isMax: aim.isMax,
+                        angle: shown.angle,
+                        power: shown.power,
+                        isMax: shown.power === POWER_MAX,
                     });
                 }}
                 onPointerUp={(e) => {
@@ -633,7 +670,12 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                 }}
                 onMouseMove={(e) => {
                     const game = gameRef.current;
-                    if (dragRef.current || !game?.leftTank || !game.ctx || game.isPaused) return;
+                    const tank = game?.simulation?.activeTank ?? game?.leftTank;
+                    if (dragRef.current || !tank || !game?.ctx || game.isPaused) return;
+                    if (!inputRef.current?.available) {
+                        game.setBarrelReadoutVisible(false);
+                        return;
+                    }
                     const rect = e.currentTarget.getBoundingClientRect();
                     const fit = arenaProjection(game.innerWidth, game.innerHeight, rect);
                     const { scale } = fit;
@@ -641,9 +683,9 @@ export const GameCanvas = forwardRef<TGameCanvasHandle, TGameCanvasProps>(functi
                     const top = rect.top + fit.y;
                     const angle = (game.simulation ? battleAtan2 : Math.atan2)(
                         floor((e.clientY - top) / scale) -
-                            (wow ? game.screenY(game.leftTank.gunpointY) : game.leftTank.gunpointY),
+                            (wow ? game.screenY(tank.gunpointY) : tank.gunpointY),
                         floor((e.clientX - left) / scale) -
-                            (wow ? game.screenX(game.leftTank.gunpointX) : game.leftTank.gunpointX),
+                            (wow ? game.screenX(tank.gunpointX) : tank.gunpointX),
                     );
                     game.setBarrelReadoutVisible(dispatch({ type: 'aim', angle }));
                 }}

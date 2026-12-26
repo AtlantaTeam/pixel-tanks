@@ -60,14 +60,20 @@ describe('Игра без счёта и ходов', () => {
         game.start(5, 10);
         const first = Array.from({ length: 5 }, (_, i) => game.fire(30 * i, 190, 390, 844, 20)!);
         expect(new Set(first).size).toBe(5);
-        expect(first.map((s) => s.surprise)).toEqual([...SURPRISES, 'flower']);
+        expect(first.slice(1).every((s, i) => s.surprise !== first[i].surprise)).toBe(true);
+        const afterFlower = new Set<string>();
+        const seen = new Set<string>();
         const poolSize = game.shots.length;
         let last = first.at(-1)!.surprise;
         for (let i = 0; i < 2000; i++) {
             const item = game.fire(109, 236, 390, 844, 20 + i)!;
             expect(item.surprise).not.toBe(last);
+            seen.add(item.surprise);
+            if (last === 'flower') afterFlower.add(item.surprise);
             last = item.surprise;
         }
+        expect(seen).toEqual(new Set(SURPRISES));
+        expect(afterFlower.size).toBe(SURPRISES.length - 1);
         expect(game.shots.length).toBe(poolSize);
         game.update(12000);
         expect(game.shots.every((s) => s.toX === 0 && s.toY === 0)).toBe(true);

@@ -1,5 +1,7 @@
 import { floor, getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
 import type { TSeededRandom } from '@/shared/lib/random';
+import { DEFAULT_WORLD, type TWorld } from '@/shared/model';
+import { shapeTerrain } from './world-terrain';
 import { computeTerrainHeights, EMPTY_ARENA_INSETS, type TArenaInsets } from './arena-insets';
 import { withAlpha } from './sky-celestial';
 import type { TGroundTintLayer } from './scene-light';
@@ -58,6 +60,15 @@ function remapToBand(value: number, prev: THeightBand, next: THeightBand): numbe
 }
 
 export class Ground {
+    world: TWorld = DEFAULT_WORLD;
+
+    /** После старой генерации и до первого такта. Поток RNG ветра не сдвигается. */
+    applyWorld(world: TWorld, seed: string | number) {
+        this.world = world;
+        shapeTerrain(this.heights, this.heightMin, this.heightMax, world, seed);
+        this.layerDirty = true;
+    }
+
     private stepMax: number;
     private stepChange: number;
     private heightMax: number;

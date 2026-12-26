@@ -7,6 +7,14 @@ export const TEXT = {
     menu: { ru: 'В меню', en: 'Main menu' },
     sound: { ru: 'Звук', en: 'Audio' },
     controls: { ru: 'Наведение', en: 'Controls' },
+    duel: {
+        ru: 'Тяни от цели. После выстрела передай ход другому пилоту.',
+        en: 'Pull away from your target. Pass the turn after firing.',
+    },
+    team: {
+        ru: 'У вас общая броня. После ответа Терминатора меняйтесь за рычагами.',
+        en: 'You share armor. Swap pilots after Terminator fires back.',
+    },
     desktop: {
         ru: 'Мышь задаёт угол, колесо меняет силу. Выстрел — клик или пробел.',
         en: 'Aim with the mouse, scroll to set power. Click or press Space to fire.',

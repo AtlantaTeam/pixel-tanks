@@ -14,6 +14,9 @@ export const REPLAY_TEXT = {
     over: { ru: 'Бой завершён', en: 'Battle over' },
     replay: { ru: 'Реплей', en: 'Replay' },
     player: { ru: 'Игрок', en: 'Player' },
+    crew: { ru: 'Экипаж', en: 'Crew' },
+    terminator: { ru: 'Терминатор', en: 'Terminator' },
+    pair: { ru: 'Играть вдвоём', en: 'Play together' },
     verified: { ru: 'Очки: {points}', en: 'Score: {points}' },
     mismatch: {
         ru: 'Итог не совпал с проверкой',

@@ -1,6 +1,7 @@
 import { clamp, dune, type TKidShot } from '../model/kids-game';
 import { BLOOM_MS, growth, WATER_MS, type TogetherGame } from '../model/together-game';
-import { flower, heart, oval, star } from './surprises';
+import { heart, oval, star } from './drawing';
+import { flower } from './surprises';
 
 type TContext = CanvasRenderingContext2D;
 const INK = '#2c2947';
@@ -185,6 +186,7 @@ export function paintSharedFlower(
         if (fill > 0.01) leaf(ctx, -size * 0.02, -stem * 0.355, size * 0.465 * fill, '#49b839');
         ctx.restore();
     }
+    team.game.room.place(team.game.room.bud, w * 0.5 + stem * wave, root - stem, radius);
     ctx.translate(stem * wave, -stem);
     ctx.rotate(wave * 1.76);
     ctx.scale(radius, radius);
@@ -251,6 +253,12 @@ export function paintGarden(
             }
             if (open > 0) {
                 const r = radius * open;
+                team.game.room.place(
+                    team.game.room.flowers[4 + 2 * i + (sign === 1 ? 1 : 0)],
+                    x,
+                    y - r * 1.75,
+                    r,
+                );
                 oval(ctx, x, y, r * 1.24, r * 0.34, '#af5a3569');
                 oval(ctx, x, y - r * 0.095, r * 0.87, r * 0.189, '#87512e88');
                 flower(ctx, x, y, r, color, calm ? 0 : Math.sin(now / 564 + sign + i * 2) * 0.092);

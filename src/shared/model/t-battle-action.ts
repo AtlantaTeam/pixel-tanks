@@ -7,6 +7,7 @@ export type TBattleAction = Readonly<
     | { type: 'move'; direction: -1 | 1 }
     | { type: 'fire' }
     | { type: 'cancel' }
+    | { type: 'takeTurn' }
     | { type: 'pause' }
     | { type: 'resume' }
     | { type: 'rematch'; map: 'same' | 'new' }
