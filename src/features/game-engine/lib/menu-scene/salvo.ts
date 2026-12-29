@@ -3,6 +3,7 @@ import { HERO_ATLAS, ROCKS } from '../wow/hero-atlas';
 import { makeBlastArt } from '../wow/blast-art';
 import { surface } from '../wow/pixel-art';
 import { clamp01, smooth, type TMenuLayout } from './composition';
+import type { TOrdnance } from '../wow/worlds/t-world-art';
 
 // Силуэты разделены в чёрных швах оригинальной вывески. Обломки сохраняют
 // свои скосы, глубину металла и начало движения именно в точке удара.
@@ -55,6 +56,7 @@ function splitLogo(logo: HTMLImageElement) {
 }
 
 export class Salvo {
+    material?: TOrdnance;
     private readonly sprites;
     private readonly letters;
     private readonly debris;
@@ -190,8 +192,20 @@ export class Salvo {
             ctx.translate(this.fromX, this.fromY);
             ctx.rotate(this.heading);
             ctx.globalAlpha = 1 - elapsed / 175;
-            ctx.drawImage(this.sprites.heat, -unit * 0.48, -unit * 0.48, unit * 0.96, unit * 0.96);
-            ctx.drawImage(this.sprites.flame, 0, -unit * 0.13, unit * 0.44, unit * 0.26);
+            ctx.drawImage(
+                this.material?.heat ?? this.sprites.heat,
+                -unit * 0.48,
+                -unit * 0.48,
+                unit * 0.96,
+                unit * 0.96,
+            );
+            ctx.drawImage(
+                this.material?.flame ?? this.sprites.flame,
+                0,
+                -unit * 0.13,
+                unit * 0.44,
+                unit * 0.26,
+            );
             ctx.restore();
         }
         // Трасса зависит от времени с момента выстрела, а не от частоты кадров.
@@ -211,14 +225,17 @@ export class Salvo {
                 ctx.save();
                 ctx.translate(x, y);
                 ctx.rotate(Math.atan2(dy - 4 * this.lift * (1 - 2 * p), dx));
-                ctx.drawImage(
-                    this.sheet,
-                    ...HERO_ATLAS.shell,
-                    -3.15 * d,
-                    -1.7 * d,
-                    6.3 * d,
-                    3.4 * d,
-                );
+                const round = this.material?.rounds?.burst;
+                if (round) ctx.drawImage(round.sprite, -3.15 * d, -1.7 * d, 6.3 * d, 3.4 * d);
+                else
+                    ctx.drawImage(
+                        this.sheet,
+                        ...HERO_ATLAS.shell,
+                        -3.15 * d,
+                        -1.7 * d,
+                        6.3 * d,
+                        3.4 * d,
+                    );
                 ctx.restore();
             }
         }
@@ -232,6 +249,11 @@ export class Salvo {
             y = this.targetY;
         ctx.save();
         ctx.translate(x, y);
+        if (this.material && !this.breaksLogo) {
+            this.material.burst(ctx, age, size * 0.66, 'burst', false, false);
+            ctx.restore();
+            return;
+        }
         for (let i = 0; i < 4; i++) {
             ctx.globalAlpha = 0.62 * smooth(age * 4) * (1 - smooth(age - 0.25));
             const s = size * (0.35 + age * 0.64);

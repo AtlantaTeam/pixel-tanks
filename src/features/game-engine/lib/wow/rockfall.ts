@@ -1,6 +1,7 @@
 import { DAMAGE_PARTICLE_COLORS, type TParticle } from '../particle-pool';
 import { ROCKS } from './hero-atlas';
 import type { WindLayer } from './wind-layer';
+import type { TOrdnance } from './worlds/t-world-art';
 
 const LIMIT = 150;
 const stones = () =>
@@ -22,6 +23,7 @@ const stones = () =>
  * отскакивают и оседают независимо от боевых частиц и передачи хода.
  * Самые старые места на земле переиспользуются следующими залпами. */
 export class Rockfall {
+    constructor(private readonly material?: TOrdnance) {}
     private readonly rocks = stones();
     private cursor = 0;
     private previous = 0;
@@ -42,7 +44,7 @@ export class Rockfall {
             rock.size = Math.max(3, p.size * Math.max(0.7, scale) * 2.45);
             rock.vx = 60 * velocity * p.vx;
             rock.vy = 60 * velocity * p.vy;
-            rock.gravity = 3600 * p.gravity * velocity;
+            rock.gravity = 3600 * p.gravity * velocity * (this.material?.gravity ?? 1);
         }
     }
 
@@ -109,7 +111,10 @@ export class Rockfall {
             ctx.globalAlpha = Math.min(1, age / 90) * (p.still ? 0.82 : 1);
             ctx.translate(p.x, p.y);
             ctx.rotate(p.phase);
-            ctx.drawImage(parts, sx, sy, sw, sh, -w / 2, -w / 2, w, w);
+            if (this.material) {
+                const shards = this.material.shards;
+                ctx.drawImage(shards[i % shards.length], -w / 2, -w / 2, w, w);
+            } else ctx.drawImage(parts, sx, sy, sw, sh, -w / 2, -w / 2, w, w);
             ctx.restore();
         }
         ctx.restore();

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createInvitation, type TCreateRoom } from '@/entities/rooms';
-import { PILOTS, PilotTank, PixelHeart } from '@/features/game-engine';
+import { PILOTS, PilotTank, PixelHeart, SpaceCrew } from '@/features/game-engine';
 import { DEFAULT_WORLD, type TLocale, type TVersusMode, type TWorld } from '@/shared/model';
 import { ArmorButton, Icon } from '@/shared/ui';
 import { TEXT } from './menu.messages';
@@ -122,41 +122,53 @@ export function VersusMenu({ language: lang, world, onDepart }: TProps) {
                             ))}
                         </div>
                         <p className={styles.rule}>
-                            {TEXT[mode === 'team' ? 'togetherTeam' : 'togetherDuel'][lang]}
+                            {
+                                TEXT[
+                                    world === 'moon'
+                                        ? mode === 'team'
+                                            ? 'rocketTeam'
+                                            : 'rocketDuel'
+                                        : mode === 'team'
+                                          ? 'togetherTeam'
+                                          : 'togetherDuel'
+                                ][lang]
+                            }
                         </p>
-                        <div className={styles.pilots}>
-                            {([0, 1] as const).map((i) => (
-                                <button
-                                    key={i}
-                                    type="button"
-                                    className={styles.pilot}
-                                    aria-pressed={assist[i]}
-                                    style={{ color: PILOTS[i].color }}
-                                    onClick={() =>
-                                        setAssist((current) =>
-                                            current.map((enabled, n) =>
-                                                n === i ? !enabled : enabled,
-                                            ),
-                                        )
-                                    }
-                                >
-                                    <PilotTank
-                                        pilot={i}
-                                        mirror={!!i}
-                                        mood={assist[i] ? 'wink' : 'ready'}
-                                        className={styles.tank}
-                                    />
-                                    <strong>{PILOTS[i].name[lang]}</strong>
-                                    <span>
-                                        <i aria-hidden="true" />
-                                        {TEXT.assist[lang]}
-                                    </span>
-                                </button>
-                            ))}
-                            <div className={styles.symbol} aria-hidden="true">
-                                {mode === 'team' ? <PixelHeart /> : 'VS'}
+                        <SpaceCrew value={world === 'moon'}>
+                            <div className={styles.pilots}>
+                                {([0, 1] as const).map((i) => (
+                                    <button
+                                        key={i}
+                                        type="button"
+                                        className={styles.pilot}
+                                        aria-pressed={assist[i]}
+                                        style={{ color: PILOTS[i].color }}
+                                        onClick={() =>
+                                            setAssist((current) =>
+                                                current.map((enabled, n) =>
+                                                    n === i ? !enabled : enabled,
+                                                ),
+                                            )
+                                        }
+                                    >
+                                        <PilotTank
+                                            pilot={i}
+                                            mirror={!!i}
+                                            mood={assist[i] ? 'wink' : 'ready'}
+                                            className={styles.tank}
+                                        />
+                                        <strong>{PILOTS[i].name[lang]}</strong>
+                                        <span>
+                                            <i aria-hidden="true" />
+                                            {TEXT.assist[lang]}
+                                        </span>
+                                    </button>
+                                ))}
+                                <div className={styles.symbol} aria-hidden="true">
+                                    {mode === 'team' ? <PixelHeart /> : 'VS'}
+                                </div>
                             </div>
-                        </div>
+                        </SpaceCrew>
                         <p className={styles.tip}>{TEXT.assisted[lang]}</p>
                         <div className={styles.launches}>
                             <Link

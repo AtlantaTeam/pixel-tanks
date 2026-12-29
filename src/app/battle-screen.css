@@ -1646,3 +1646,59 @@
 .battle:not(:has(.game-canvas[data-engine-mode])) .battle-sound-note {
     visibility: hidden;
 }
+
+/* Реванш возвращает на своё поле. Пояснение под сменой мира показывает,
+   куда ведёт соседняя кнопка, ещё до нажатия. */
+.battle .battle-route {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    column-gap: 9px;
+}
+.battle .battle-result .battle-route .armor-fire {
+    min-width: 0;
+    padding-inline: 5px;
+    font-size: clamp(16px, 4.2vw, 24px);
+}
+.battle .battle-result .battle-travel {
+    flex-direction: column;
+    letter-spacing: -0.02em;
+    padding: 6px 3px;
+    font-size: clamp(12px, 3.2vw, 15px);
+    gap: 4px;
+    min-height: 46px;
+}
+.battle .battle-travel small {
+    color: var(--armor-gold);
+    font-size: 0.83em;
+}
+.battle .battle-modal-actions:has(.battle-travel) {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr 0.85fr;
+    align-items: stretch;
+    gap: 6px;
+}
+.battle .battle-modal-actions:has(.battle-travel) .armor-key {
+    padding-inline: 3px;
+    font-size: clamp(11px, 3vw, 14px);
+}
+
+/* Цвет стали отражает свет арены. Для миров в ожидании рисунка
+   остаётся исходная палитра гор. */
+.battle[data-world='moon'][data-sky='day'] {
+    --armor-shadow: #050e20;
+    --armor-deep: #0c1a2c;
+    --armor-steel: #182f4b;
+    --armor-face: #2b4668;
+    --armor-edge: #5988b7;
+    --armor-shine: #aef7ff;
+    --armor-muted: #b1d5e9;
+}
+.battle[data-world='city'] {
+    --armor-shadow: #0e0a1f;
+    --armor-deep: #19112f;
+    --armor-steel: #2b1f47;
+    --armor-face: #433164;
+    --armor-edge: #8268a7;
+    --armor-shine: #e8c8ff;
+    --armor-muted: #d7c6f5;
+}

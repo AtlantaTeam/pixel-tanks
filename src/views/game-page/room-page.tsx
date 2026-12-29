@@ -4,7 +4,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { isRoomId, roomPath, type TRoomSnapshot } from '@/entities/rooms';
 import { encodeReplayV6 } from '@/entities/replays';
-import { duelMusic, PILOTS, PilotTank, PixelHeart, useGameStore } from '@/features/game-engine';
+import {
+    duelMusic,
+    PILOTS,
+    PilotTank,
+    PixelHeart,
+    SpaceCrew,
+    useGameStore,
+} from '@/features/game-engine';
 import { battleMusic } from '@/shared/lib/audio';
 import { useI18n } from '@/shared/lib/i18n';
 import { Icon } from '@/shared/ui';
@@ -176,7 +183,9 @@ export function RoomPage({ id }: { id: string }) {
         >
             {room && !terminal ? (
                 <>
-                    <Invitation id={id} room={room} />
+                    <SpaceCrew value={room.game.setup.world === 'moon'}>
+                        <Invitation id={id} room={room} />
+                    </SpaceCrew>
                     {!state.connected && (
                         <div className={'armor-plate ' + styles.warning} role="status">
                             {t(problem ? TEXT[problem] : TEXT.retry)}

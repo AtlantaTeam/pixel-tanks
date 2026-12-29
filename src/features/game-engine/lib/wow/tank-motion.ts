@@ -22,6 +22,10 @@ export class TankMotion {
     turretX = 0;
     turretY = 0;
     spin = 0;
+    thrust = 0;
+    seconds = 0;
+    private lastX?: number;
+    private movedAt = -Infinity;
     private woundedAt = -Infinity;
     private scoredAt = -Infinity;
     private aimingUntil = -Infinity;
@@ -45,6 +49,10 @@ export class TankMotion {
     }
 
     observe(tank: Readonly<Tank>, enemy: boolean, now: number, aiming: boolean, reduced: boolean) {
+        this.seconds = this.wind?.seconds ?? 0;
+        if (this.lastX !== undefined && this.lastX !== tank.x) this.movedAt = now;
+        this.lastX = tank.x;
+        this.thrust = reduced ? 0 : Math.max(0, 1 - (now - this.movedAt) / 410);
         const adjusted =
             this.angle !== undefined &&
             (tank.gunpointAngle !== this.angle || tank.power !== this.power);

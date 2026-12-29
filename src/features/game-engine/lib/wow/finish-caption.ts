@@ -5,6 +5,7 @@ import { FIELD } from './field.messages';
 import { surface } from './pixel-art';
 import { paintPortrait, type TTankArt } from './tank-art';
 import type { TExpression } from './tank-face';
+import type { TWorldArt } from './worlds/t-world-art';
 
 const WIDTH = 670;
 const HEIGHT = 202;
@@ -17,6 +18,8 @@ export class FinishCaption {
     private readonly portrait = surface(336, 216);
     private expression?: TExpression;
     private ready = false;
+
+    constructor(private readonly world?: TWorldArt) {}
 
     private print(enemy: boolean, locale: TLocale, draw: boolean) {
         const ctx = this.frame;
@@ -70,7 +73,8 @@ export class FinishCaption {
         ctx.textAlign = 'center';
         ctx.fillStyle = INK;
         const message = draw ? FIELD.tie : enemy ? FIELD.turret : FIELD.warming;
-        const [upper, lower] = message[locale].split('\n');
+        const line = !draw && this.world ? this.world.closing(enemy, locale) : message[locale];
+        const [upper, lower] = line.split('\n');
         ctx.fillText(upper, 0, -9, 287);
         ctx.fillText(lower, 0, 38, 287);
         ctx.restore();

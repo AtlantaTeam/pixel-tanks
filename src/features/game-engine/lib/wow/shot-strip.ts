@@ -3,12 +3,14 @@ import type { TShotResult } from '../battle-round';
 import type { Bullet } from '../bullet';
 import type { Tank } from '../tank';
 import { surface } from './pixel-art';
+import type { TWorld } from '@/shared/model';
 
 const W = 432;
 const H = 360;
 const frames = () => [surface(W, H), surface(W, H), surface(W, H)];
 
 export type TShotStrip = {
+    world?: TWorld;
     panels: readonly HTMLCanvasElement[];
     result: TShotResult;
     angle: number;
@@ -21,6 +23,7 @@ export class ShotStrip {
     constructor(
         private readonly view: ArenaView,
         duel = false,
+        private readonly world?: TWorld,
     ) {
         if (duel) this.right = frames();
     }
@@ -127,6 +130,7 @@ export class ShotStrip {
             this.winner = panels;
         }
         this.best = {
+            world: this.world,
             panels: panels.map((ctx) => ctx.canvas),
             result,
             angle: tank.gunpointAngle,

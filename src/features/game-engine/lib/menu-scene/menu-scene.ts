@@ -1,8 +1,9 @@
 import { getAudioEngine, musicSet, HOME } from '@/shared/lib/audio';
-import { EWeaponKind } from '@/shared/model';
+import { DEFAULT_WORLD, EWeaponKind, type TWorld } from '@/shared/model';
+import { loadWorldArt } from '../battle-worlds';
 import type { TTankSkinId } from '@/entities/tank-skins';
 import { hullWidth } from '../wow/tank-art';
-import { loadHeroParts } from '../wow/wow-scene';
+import { loadHeroParts } from '../wow/hero-atlas';
 import { useGameStore } from '../../model/game.store';
 import { MenuArt, LOGO_IMPACT } from './menu-art';
 import { smooth } from './composition';
@@ -35,6 +36,7 @@ export class MenuScene {
     private combatScale = 4;
     private pulse = 0;
     private fallback = 0;
+    private world: TWorld = DEFAULT_WORLD;
 
     static async mount(host: HTMLElement, skinId: TTankSkinId, signal: AbortSignal) {
         const [sheet, logo] = await Promise.all([loadHeroParts(), wordmark()]);
@@ -57,6 +59,7 @@ export class MenuScene {
         this.art.select(id, 0, 0);
         const { signal } = this.listeners;
         this.canvas.setAttribute('aria-hidden', 'true');
+        this.canvas.dataset.world = DEFAULT_WORLD;
         this.canvas.style.cssText =
             'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
         this.resize();
@@ -180,6 +183,20 @@ export class MenuScene {
 
     challenge() {
         this.art.challenge(this.time);
+    }
+
+    async selectWorld(world: TWorld) {
+        if (this.world === world || this.transfer >= 0) return;
+        this.world = world;
+        const art = await loadWorldArt(world);
+        // Запоздалый модуль не должен подменять новый выбор или летящий
+        // к логотипу снаряд. Старый кадр остаётся виден до готовности.
+        if (this.listeners.signal.aborted || this.world !== world || this.transfer >= 0) return;
+        this.art.show(art, this.time);
+        this.art.draw(this.ctx, this.time, this.pulse);
+        this.canvas.dataset.world = art?.world ?? DEFAULT_WORLD;
+        this.audio.enter({ ...HOME, world, place: 'battle', sky: 'night' });
+        this.audio.setWind(0.0035);
     }
 
     select(id: TTankSkinId, direction: number) {

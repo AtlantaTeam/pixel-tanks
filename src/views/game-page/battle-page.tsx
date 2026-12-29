@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import Link from 'next/link';
 import {
     GameCanvas,
+    SpaceCrew,
     computeBattleStats,
     computeLeaderboardPoints,
     deriveOutcome,
@@ -24,6 +25,7 @@ import { BattleHud } from '@/widgets/top-hud';
 import { BattleLoading, BattleBackdrop } from '@/widgets/battle-status';
 import { BattlePause } from '@/widgets/pause-overlay';
 import { ShotComic } from './shot-comic';
+import { ChangeWorld } from './change-world';
 import { PassTurn } from './pass-turn';
 import { VersusEnd } from './versus-end';
 import { RoomControls, type TRoomView } from './room-controls';
@@ -141,9 +143,12 @@ function RoundEnd({ restart, best }: { restart: (same: boolean) => void; best?: 
                         <dd>{stats.shots}</dd>
                     </div>
                 </dl>
-                <button type="button" className="armor-fire" onClick={() => restart(false)}>
-                    {t(TEXT.again)}
-                </button>
+                <div className="battle-route">
+                    <button type="button" className="armor-fire" onClick={() => restart(false)}>
+                        {t(TEXT.again)}
+                    </button>
+                    <ChangeWorld world={replay?.world} />
+                </div>
                 <div className="battle-modal-actions">
                     <button type="button" className="armor-key" onClick={() => restart(true)}>
                         <Icon name="replay" size={18} />
@@ -228,82 +233,84 @@ export function BattlePage({
         ref.current?.dispatch({ type: 'rematch', map: same ? 'same' : 'new' });
 
     return (
-        <main
-            className={
-                'battle safe-area-inset relative h-dvh overflow-hidden' +
-                (room ? ' ' + online.board : '')
-            }
-            data-sky={sky}
-            data-turn={turn}
-            data-mode={versus?.mode}
-            data-world={game.world}
-            data-pilot={pilot}
-            data-seat={room ? (room.snapshot.seat ?? 'spectator') : undefined}
-            data-match={room?.snapshot.game.no}
-            data-seq={room?.snapshot.game.moves.length}
-            data-intensity={calm ? 'calm' : undefined}
-        >
-            <div className="relative h-full" inert={paused || over || handoff}>
-                {game.field && <BattleBackdrop field={game.field} />}
-                <BattleLoading />
-                <GameCanvas
-                    {...game}
-                    wow
-                    ref={ref}
-                    onResult={setResult}
-                    onBestShot={(shot) =>
-                        shot.result.side === 'enemy' ? setRightBest(shot) : setBest(shot)
-                    }
-                    onRisk={setRisk}
-                />
-                <BattleHud
-                    versus={versus}
-                    music={<MusicPlayer compact />}
-                    onPause={() => ref.current?.dispatch({ type: 'pause' })}
-                />
-                <BattleDeck
-                    gameApiRef={ref}
-                    risk={risk}
-                    versus={versus}
-                    networkLock={networkLock}
-                />
-                {result && (
-                    <ImpactNote
-                        key={`impact-${result.shot}`}
-                        result={result}
-                        duel={versus?.mode === 'duel'}
+        <SpaceCrew value={game.world === 'moon'}>
+            <main
+                className={
+                    'battle safe-area-inset relative h-dvh overflow-hidden' +
+                    (room ? ' ' + online.board : '')
+                }
+                data-sky={sky}
+                data-turn={turn}
+                data-mode={versus?.mode}
+                data-world={game.world}
+                data-pilot={pilot}
+                data-seat={room ? (room.snapshot.seat ?? 'spectator') : undefined}
+                data-match={room?.snapshot.game.no}
+                data-seq={room?.snapshot.game.moves.length}
+                data-intensity={calm ? 'calm' : undefined}
+            >
+                <div className="relative h-full" inert={paused || over || handoff}>
+                    {game.field && <BattleBackdrop field={game.field} />}
+                    <BattleLoading />
+                    <GameCanvas
+                        {...game}
+                        wow
+                        ref={ref}
+                        onResult={setResult}
+                        onBestShot={(shot) =>
+                            shot.result.side === 'enemy' ? setRightBest(shot) : setBest(shot)
+                        }
+                        onRisk={setRisk}
+                    />
+                    <BattleHud
+                        versus={versus}
+                        music={<MusicPlayer compact />}
+                        onPause={() => ref.current?.dispatch({ type: 'pause' })}
+                    />
+                    <BattleDeck
+                        gameApiRef={ref}
+                        risk={risk}
+                        versus={versus}
+                        networkLock={networkLock}
+                    />
+                    {result && (
+                        <ImpactNote
+                            key={`impact-${result.shot}`}
+                            result={result}
+                            duel={versus?.mode === 'duel'}
+                        />
+                    )}
+                    {room && !over && <RoomControls {...room} />}
+                </div>
+                {handoff && !paused && versus && pilot !== undefined && (
+                    <PassTurn
+                        pilot={pilot}
+                        versus={versus}
+                        onContinue={() => ref.current?.dispatch({ type: 'takeTurn' })}
+                        onHighFive={() => setHighFive(true)}
                     />
                 )}
-                {room && !over && <RoomControls {...room} />}
-            </div>
-            {handoff && !paused && versus && pilot !== undefined && (
-                <PassTurn
-                    pilot={pilot}
+                <BattlePause
+                    open={paused}
                     versus={versus}
-                    onContinue={() => ref.current?.dispatch({ type: 'takeTurn' })}
-                    onHighFive={() => setHighFive(true)}
+                    onResume={() => ref.current?.dispatch({ type: 'resume' })}
+                    onRestart={room ? undefined : () => restart(true)}
+                    soundControls={<PauseSound />}
                 />
-            )}
-            <BattlePause
-                open={paused}
-                versus={versus}
-                onResume={() => ref.current?.dispatch({ type: 'resume' })}
-                onRestart={room ? undefined : () => restart(true)}
-                soundControls={<PauseSound />}
-            />
-            {over &&
-                (versus ? (
-                    <VersusEnd
-                        versus={versus}
-                        best={best}
-                        rightBest={rightBest}
-                        room={room}
-                        restart={restart}
-                        highFive={highFive || !!room?.snapshot.highFive}
-                    />
-                ) : (
-                    <RoundEnd restart={restart} best={best} />
-                ))}
-        </main>
+                {over &&
+                    (versus ? (
+                        <VersusEnd
+                            versus={versus}
+                            best={best}
+                            rightBest={rightBest}
+                            room={room}
+                            restart={restart}
+                            highFive={highFive || !!room?.snapshot.highFive}
+                        />
+                    ) : (
+                        <RoundEnd restart={restart} best={best} />
+                    ))}
+            </main>
+        </SpaceCrew>
     );
 }

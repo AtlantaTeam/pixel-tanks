@@ -664,3 +664,214 @@
         right: min(var(--side), calc(30% - min(12.5%, 120px)));
     }
 }
+
+/* Пульт мира остаётся отдельно от гаража. В портрете он между
+   площадками машин и кнопкой старта, на широком экране — над вывеской. */
+.routes {
+    --tone: #b7ff67;
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    transform: translateX(-50%);
+    top: max(15px, env(safe-area-inset-top));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    width: min(39vw, 378px);
+    height: 50px;
+    font: 800 14px/1.1 var(--ui);
+    text-shadow: 0 2px var(--armor-shadow);
+}
+.ridge[data-world='moon'] .routes {
+    --tone: #69ebff;
+}
+.ridge[data-world='city'] .routes {
+    --tone: #ff8ad7;
+}
+.routes .worldDial {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    --plate-edge: linear-gradient(
+        170deg,
+        var(--tone),
+        var(--armor-edge) 44%,
+        var(--armor-shadow) 86%
+    );
+}
+.routes button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 44px;
+}
+.routes .worldName {
+    touch-action: pan-y;
+}
+.worldName > svg {
+    width: 30px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 2px #030415);
+}
+.worldName span {
+    display: grid;
+    align-content: center;
+    gap: 3px;
+    text-align: left;
+}
+.worldName small {
+    color: var(--armor-muted);
+    font: 600 10px/1 var(--counter);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.worldName strong {
+    color: var(--tone);
+    font-size: 15px;
+    font-weight: 900;
+}
+.randomWorld {
+    padding: 0 14px;
+    font-size: 13px;
+}
+.randomWorld svg {
+    color: var(--gold);
+    width: 22px;
+    transform: rotate(-12deg);
+}
+@media (hover: hover) {
+    .routes button:hover {
+        filter: brightness(1.34);
+        color: var(--gold);
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .randomWorld svg {
+        transition: transform 0.22s;
+    }
+    .randomWorld:active svg {
+        transform: rotate(101deg);
+    }
+}
+@media (min-aspect-ratio: 49/50) and (max-width: 1180px) {
+    .header aside {
+        max-width: 25vw;
+    }
+    .routes {
+        width: 42vw;
+    }
+}
+@media (min-aspect-ratio: 49/50) and (max-width: 865px) {
+    .randomWorld span {
+        display: none;
+    }
+    .randomWorld {
+        padding: 0 12px;
+    }
+    .worldName strong {
+        font-size: 13px;
+    }
+}
+@media (max-aspect-ratio: 49/50) {
+    .routes {
+        top: calc(var(--crest) + 4.5dvh + clamp(54px, 7dvh, 70px));
+        width: min(91%, 460px);
+        height: clamp(46px, 6dvh, 58px);
+    }
+    .ridge .actions {
+        bottom: max(5.5dvh, calc(10px + env(safe-area-inset-bottom)));
+    }
+}
+@media (max-aspect-ratio: 49/50) and (max-height: 750px) {
+    .ridge .picker,
+    .ridge .opponent {
+        top: calc(var(--crest) + 1.4dvh);
+    }
+    .routes {
+        top: calc(var(--crest) + 2.9dvh + 54px);
+        height: 44px;
+    }
+    .ridge .actions {
+        bottom: max(12px, env(safe-area-inset-bottom));
+        gap: 12px 8px;
+    }
+    .ridge .actions .play {
+        height: clamp(52px, 10.6dvh, 70px);
+    }
+}
+@media (max-aspect-ratio: 49/50) and (max-width: 430px) {
+    .routes {
+        gap: 6px;
+    }
+    .routes .worldDial {
+        grid-template-columns: 38px minmax(0, 1fr) 38px;
+    }
+    .worldName > svg {
+        width: 24px;
+    }
+    .worldName strong {
+        font-size: 13px;
+    }
+    .randomWorld {
+        padding: 0 10px;
+        font-size: 12px;
+    }
+    .routes button {
+        gap: 4px;
+    }
+}
+@media (max-aspect-ratio: 49/50) and (max-width: 354px) {
+    .randomWorld svg {
+        width: 16px;
+    }
+    .worldName strong {
+        font-size: 12px;
+    }
+    .routes .worldDial {
+        grid-template-columns: 33px minmax(0, 1fr) 33px;
+    }
+}
+@media (min-aspect-ratio: 49/50) and (max-height: 539px) {
+    .routes {
+        top: max(67px, calc(env(safe-area-inset-top) + 57px));
+        left: max(14px, env(safe-area-inset-left));
+        transform: none;
+        width: min(26vw, 310px);
+        height: 44px;
+        gap: 5px;
+    }
+    .routes .worldDial {
+        grid-template-columns: 32px minmax(0, 1fr) 32px;
+    }
+    .worldName strong {
+        font-size: 12px;
+    }
+    .worldName > svg,
+    .randomWorld span {
+        display: none;
+    }
+    .randomWorld {
+        padding: 0;
+        width: 44px;
+    }
+}
+@media (min-aspect-ratio: 49/50) and (max-width: 720px) {
+    .worldName small,
+    .worldName > svg {
+        display: none;
+    }
+    .worldName span {
+        text-align: center;
+    }
+    .worldName strong {
+        font-size: 11px;
+    }
+    .routes .worldDial {
+        grid-template-columns: 26px minmax(0, 1fr) 26px;
+    }
+    .randomWorld {
+        padding: 0;
+        width: 36px;
+    }
+}

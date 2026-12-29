@@ -26,6 +26,7 @@ import type { Tank } from '../tank';
 import { WORLD_UNITS } from '../world-scale';
 import { HERO_ATLAS } from './hero-atlas';
 import { stamp, surface } from './pixel-art';
+import type { TWorldArt } from './worlds/t-world-art';
 
 // Части docs/images/pixel-tanks-hero.png отделены друг от друга и выровнены
 // по горизонту. Силуэты асимметричны, из-за этого правый спрайт не зеркалим.
@@ -124,8 +125,13 @@ export function makeTankArt(
     skin: TTankSkin,
     light?: TSceneLight,
     human = false,
+    world?: TWorldArt,
 ) {
     const colors = enemy && !human ? terminatorArmor() : playerArmor(skin.palette);
+    const costume = world?.costume(colors, skin, enemy, human);
+    // У ракеты собственные корпус, глаз и портрет. Не растеризуем
+    // спрятанные под ней башню, катки и маски бликов танка.
+    if (costume && 'paint' in costume) return { enemy, costume, custom: true as const };
     const heavy = skin.geometry.id === 'heavy';
     const part = (rect: readonly number[]) => piece(sheet, enemy, colors, rect);
     const turret = part(enemy ? HERO_ATLAS.enemyTurret : HERO_ATLAS.playerTurret);
@@ -134,6 +140,8 @@ export function makeTankArt(
     const rim = light?.preset.id === 'day' ? '#e5ff83' : (light?.edgeColor ?? '#fff3ce');
     return {
         enemy,
+        costume,
+        custom: false as const,
         faces: makeFaces(enemy),
         scars: makeScars(enemy),
         sunX: light?.celestial.xFrac ?? 0.5,
@@ -233,7 +241,11 @@ function tread(ctx: CanvasRenderingContext2D, angle: number, enemy: boolean) {
     }
 }
 
-function hubs(ctx: CanvasRenderingContext2D, art: TTankArt, angle: number) {
+function hubs(
+    ctx: CanvasRenderingContext2D,
+    art: Extract<TTankArt, { custom: false }>,
+    angle: number,
+) {
     const positions = art.enemy ? RIGHT_HUBS : LEFT_HUBS;
     const d = art.enemy ? 0.116 : 0.1;
     for (const x of positions) {
@@ -330,6 +342,7 @@ export function paintTank(
     art: TTankArt,
     motion: Readonly<TankMotion>,
 ) {
+    if (art.custom) return art.costume.paint(ctx, tank, motion);
     const { recoil, hit, illumination, sleeve, wind, flareX, wear } = motion;
     const w = hullWidth(tank.tankWidth);
     const mini = tank.tankWidth <= 39;
@@ -449,6 +462,14 @@ export function paintTank(
     }
     ctx.globalAlpha = 1;
     paintFace(ctx, art.faces, motion.face, art.enemy, mini, left, top, turretWidth, turretHeight);
+    if (art.costume?.trim)
+        ctx.drawImage(
+            art.costume.trim,
+            left,
+            top - turretHeight * 0.305,
+            turretWidth,
+            turretHeight * 0.95,
+        );
     ctx.restore();
     ctx.restore();
 }
@@ -463,6 +484,11 @@ export function paintPortrait(
     ctx.save();
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.scale(ctx.canvas.width / 168, ctx.canvas.height / 108);
+    if (art.custom) {
+        art.costume.portrait(ctx, face);
+        ctx.restore();
+        return;
+    }
     ctx.translate(82, 64);
     ctx.rotate(face === 'joy' ? 0.13 : face === 'hurt' ? -0.13 : -0.05);
     ctx.imageSmoothingEnabled = true;
@@ -474,5 +500,6 @@ export function paintPortrait(
     if (art.cupola) ctx.drawImage(art.cupola, -56, -52, 112, 23);
     ctx.drawImage(art.barrel, art.enemy ? -113 : 58, -8, 64, 34);
     paintFace(ctx, art.faces, face, art.enemy, true, left, -40, 174, 80);
+    if (art.costume?.trim) ctx.drawImage(art.costume.trim, left, -64, 174, 76);
     ctx.restore();
 }

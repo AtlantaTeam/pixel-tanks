@@ -749,7 +749,10 @@ export class GamePlay {
     private async loadScene() {
         const sceneModule = await import('./wow/wow-scene').catch(() => undefined);
         if (this.destroyed) return;
-        const parts = await sceneModule?.loadHeroParts();
+        const [parts, art] = await Promise.all([
+            sceneModule?.loadHeroParts(),
+            sceneModule?.loadWorldArt(this.world),
+        ]);
         if (this.destroyed) return;
         if (!sceneModule || !parts) {
             this.callbacks.onSceneFallback?.();
@@ -757,6 +760,7 @@ export class GamePlay {
             return;
         }
         this.scene = new sceneModule.WowScene({
+            art,
             seed: this.seed ?? 0,
             world: this.world,
             versus: this.versus,
@@ -1765,13 +1769,27 @@ export class GamePlay {
         // Свой промах/самострел бот не комментирует — resolve вернёт null.
         if (!category) return;
         const locale = this.callbacks.getLocale?.() ?? 'ru';
-        const reply =
+        const base =
             this.versus?.mode === 'team' && result
                 ? {
                       category,
                       text: teamGrumble(result.shot, this.simulation?.pilot, result.dealt)[locale],
                   }
                 : pickBotReply(category, this.random, locale);
+        // Сохраняем порядок обращений к генератору исходной записи. Оформление
+        // получает уже выбранную эмоцию и номер выстрела.
+        const reply =
+            result && this.scene?.art
+                ? {
+                      category,
+                      text: this.scene.art.comment(
+                          category,
+                          result.shot + this.scene.voiceOffset,
+                          this.versus?.mode === 'team',
+                          locale,
+                      ),
+                  }
+                : base;
         this.callbacks.onBotReply(reply);
         if (this.wow)
             this.callbacks.onBattleEvent?.({

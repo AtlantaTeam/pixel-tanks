@@ -1,3 +1,8 @@
+'use client';
+
+import { lazy, Suspense, useContext } from 'react';
+import { SpaceCrew } from '../pilot-tank/pilot-tank';
+import { pixelGlyph } from './pixel-glyph';
 import { type EWeaponKind, WEAPON_KIND_ORDER } from '@/shared/model';
 import { WEAPON_SPECS } from '../../lib/weapon-specs';
 import { CHARGES, chargeColors } from '../../lib/wow/weapon-art';
@@ -20,28 +25,20 @@ function glyph(kind: EWeaponKind) {
     const colors: Record<string, string> = chargeColors(spec);
     const mask = CHARGES[spec.silhouette].mask;
     const rows = mask.length ? mask : SHELL;
-    const paths = new Map<string, string>();
-    for (let y = 0; y < rows.length; y++) {
-        for (let x = 0; x < rows[y].length; x++) {
-            const c = rows[y][x];
-            if (c === ' ') continue;
-            paths.set(c, (paths.get(c) ?? '') + 'M' + x + ' ' + y + 'h1v1h-1z');
-        }
-    }
-    return (
-        <svg
-            aria-hidden="true"
-            viewBox={`0 0 ${rows[0].length} ${rows.length}`}
-            shapeRendering="crispEdges"
-        >
-            {Array.from(paths, ([c, d]) => (
-                <path key={c} d={d} fill={colors[c]} />
-            ))}
-        </svg>
-    );
+    return pixelGlyph(rows, colors);
 }
 
 const ICONS = new Map(WEAPON_KIND_ORDER.map((kind) => [kind, glyph(kind)]));
+const LunarGlyph = lazy(() => import('./lunar-glyph'));
+
 export function WeaponGlyph({ kind }: { kind: EWeaponKind }) {
-    return ICONS.get(kind);
+    const moon = useContext(SpaceCrew);
+    const icon = ICONS.get(kind);
+    return moon ? (
+        <Suspense fallback={icon}>
+            <LunarGlyph kind={kind} />
+        </Suspense>
+    ) : (
+        icon
+    );
 }

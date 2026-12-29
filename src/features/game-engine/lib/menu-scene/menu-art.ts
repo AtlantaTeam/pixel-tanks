@@ -8,6 +8,8 @@ import { halo } from '../wow/pixel-art';
 import { composeMenu, clamp01, smooth, type TMenuLayout } from './composition';
 import { MenuLandscape } from './menu-landscape';
 import { Salvo } from './salvo';
+import type { TWorldArt } from '../wow/worlds/t-world-art';
+import { worldPreview } from '../wow/worlds/preview';
 
 const LAUNCH = 180;
 export const LOGO_IMPACT = 680;
@@ -19,10 +21,11 @@ type TSound = (stage: 'fire' | 'hit' | 'track', pan: number, duration: number) =
 export class MenuArt {
     private readonly battle;
     private readonly tanks = new Map<TTankSkinId, ReturnType<typeof makeTankArt>>();
-    private readonly enemy;
+    private enemy;
+    private world?: TWorldArt;
     private readonly motion = new TankMotion();
     private readonly eye = halo('#ff4216');
-    private landscape!: MenuLandscape;
+    private landscape!: MenuLandscape | ReturnType<typeof worldPreview>;
     private prop!: Tank;
     private selection = DEFAULT_TANK_SKIN_ID;
     private selectedAt = -Infinity;
@@ -59,15 +62,36 @@ export class MenuArt {
     private skin(id: TTankSkinId) {
         let art = this.tanks.get(id);
         if (!art) {
-            art = makeTankArt(this.sheet, false, getTankSkinById(id));
+            art = makeTankArt(this.sheet, false, getTankSkinById(id), undefined, false, this.world);
             this.tanks.set(id, art);
         }
         return art;
     }
 
+    show(world: TWorldArt | undefined, time: number) {
+        if (this.world === world || this.crossing) return;
+        this.world = world;
+        this.battle.material = world?.armory();
+        this.tanks.clear();
+        this.enemy = makeTankArt(
+            this.sheet,
+            true,
+            getTankSkinById('classic-crimson'),
+            undefined,
+            false,
+            world,
+        );
+        this.skin(this.selection);
+        this.selectedAt = -Infinity;
+        this.nextShot = time + 1600;
+        if (this.layout) this.resize(this.layout.width, this.layout.height);
+    }
+
     resize(w: number, h: number) {
         this.layout = composeMenu(w, h);
-        this.landscape = new MenuLandscape(this.layout, this.sheet, this.reduced);
+        this.landscape = this.world
+            ? worldPreview(this.layout, this.world, this.sheet, this.reduced)
+            : new MenuLandscape(this.layout, this.sheet, this.reduced);
         const scale = this.layout.hull / (WORLD_UNITS.tankWidth * 1.22);
         this.prop = new Tank(
             (-WORLD_UNITS.tankWidth * scale) / 2,
@@ -165,7 +189,7 @@ export class MenuArt {
         const { playerX, ridge, hull: w, width } = this.layout;
         const tank = this.prop;
         const cx = opponent ? width - playerX : playerX;
-        const tilt = opponent ? -HORIZON : HORIZON;
+        const tilt = this.world?.world === 'city' ? 0 : opponent ? -HORIZON : HORIZON;
         const sign = opponent ? -1 : 1;
         const attack = this.opponent === opponent;
         const firing = time - this.shotAt;
@@ -195,6 +219,8 @@ export class MenuArt {
         tank.gunpointAngle = angle - tilt;
         tank.wheelRotation = swap * this.changeSide * 2.7;
         const motion = this.motion;
+        motion.seconds = time / 1000;
+        motion.thrust = swap;
         motion.recoil = recoil;
         motion.hit = hit;
         motion.illumination = Math.min(0.86, hit * 0.87 + recoil * 0.85 + pulse * 0.08);
@@ -254,7 +280,8 @@ export class MenuArt {
         ctx.translate(w * 0.5, h * 0.5);
         ctx.scale(1.015 + 0.25 * zoom, 1.015 + 0.25 * zoom);
         ctx.translate(-w * (0.5 + drift - 0.07 * zoom), -h * (0.5 + this.look * 0.004));
-        this.landscape.background(ctx, time, pulse);
+        const flash = this.hit ? clamp01(1 - (time - this.impactAt) / 1500) : 0;
+        this.landscape.background(ctx, time, pulse, flash, this.stageX);
         ctx.restore();
         ctx.save();
         const scale = 1 + 1.86 * zoom;

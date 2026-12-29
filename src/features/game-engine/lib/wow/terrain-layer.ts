@@ -5,6 +5,7 @@ import { precipGroundTint, type TPrecipPreset } from '../precipitation';
 import { weatherModifierFor } from '../weather-modifiers';
 import { HERO_ATLAS } from './hero-atlas';
 import { surface } from './pixel-art';
+import type { TBackdrop } from './worlds/t-world-art';
 
 const PAD = 16;
 const STRIP_WIDTH = HERO_ATLAS.turf[2];
@@ -27,6 +28,13 @@ export function resizeScars(old: Uint16Array, width: number) {
 /** Альфа дернины уже содержит разную длину корней. Второй, бесшовный
  * образец породы остаётся на месте, когда по нему осыпается верхний слой. */
 export class TerrainLayer {
+    private material?: TBackdrop;
+
+    setMaterial(stage: TBackdrop) {
+        this.material = stage;
+        this.layer = undefined;
+    }
+
     revision = 0;
     private high = 0;
     private readonly pixels: Uint8ClampedArray;
@@ -111,7 +119,7 @@ export class TerrainLayer {
             // уже достигнута. Переносим только реально опустившуюся полосу.
             // Под дождём меняется и край выемки, даже если крайний столбец
             // не осел. Переносим полную затронутую полосу перед затемнением.
-            if (!this.wet) {
+            if (!this.wet || this.material) {
                 from = -1;
                 to = -1;
             }
@@ -142,7 +150,7 @@ export class TerrainLayer {
                 end - start + 1,
                 height + PAD,
             );
-            if (this.wet) {
+            if (this.wet && !this.material) {
                 // На чистом растре обновлённой полосы применяем точно ту же
                 // маску дождя, что на песке, без накопления альфы в соседях.
                 this.layer.save();
@@ -177,6 +185,14 @@ export class TerrainLayer {
         const strip = u % STRIP_WIDTH;
         const slope =
             (this.last[Math.min(width - 1, col + 4)] - this.last[Math.max(0, col - 4)]) / 8;
+        if (this.material) {
+            // Старая верхняя граница исчезает только внутри полосы осыпания.
+            const stride = image.width * 4;
+            let offset = (x + PAD) * 4;
+            for (let y = 0; y < top; y++, offset += stride) image.data[offset + 3] = 0;
+            this.material.column(image, x, offset, top, depth, slope);
+            return;
+        }
         const incidence = Math.max(-1, Math.min(1, slope * this.scene.direction.dx));
         const light = 1 - 0.18 * Math.min(1, Math.abs(slope)) + 0.09 * incidence;
         const crest = 0.21 + this.nightEdge * 0.62 + 0.16 * incidence;

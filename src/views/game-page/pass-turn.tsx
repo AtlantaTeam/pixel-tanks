@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { PILOTS, PilotTank, PixelHeart } from '@/features/game-engine';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { PILOTS, PilotTank, PixelHeart, SpaceCrew } from '@/features/game-engine';
 import { useI18n } from '@/shared/lib/i18n';
 import { otherPilot, type TVersus, type TPilot } from '@/shared/model';
 import { Icon } from '@/shared/ui';
@@ -23,6 +23,7 @@ export function PassTurn({ pilot, versus, onContinue, onHighFive }: TProps) {
     const [pressed, setPressed] = useState(0);
     const [celebrate, setCelebrate] = useState(false);
     const team = versus.mode === 'team';
+    const space = useContext(SpaceCrew);
     const right = pilot !== versus.first;
     const leftPilot = versus.first;
     const rightPilot = otherPilot(leftPilot);
@@ -120,7 +121,7 @@ export function PassTurn({ pilot, versus, onContinue, onHighFive }: TProps) {
                 {celebrate ? (
                     <span className={styles.quip} role="status">
                         {team && <Icon name="skull" size={26} />}
-                        {t(team ? TEXT.four : TEXT.friends)}
+                        {t(team ? TEXT.four : space ? TEXT.moonFriends : TEXT.friends)}
                     </span>
                 ) : (
                     <strong className={styles.name}>{t(PILOTS[pilot].name)}</strong>

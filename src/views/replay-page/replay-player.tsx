@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { TReplay, TReplayV6 } from '@/entities/replays';
 import {
     PilotTank,
+    SpaceCrew,
     duelMusic,
     ReplayCanvas,
     pickSkyPreset,
@@ -137,50 +138,59 @@ export function ReplayPlayer({ replay, wow, verified, challenge }: TReplayPlayer
     const reserve = inset ? inset.top + inset.bottom : 0;
     const usable = replay.height - Math.min(replay.height * 0.46, reserve * 0.83);
     const origin = (reserve && inset ? (100 * inset.top) / reserve : 50) + '%';
+    const space = replay.version === 6 && replay.world === 'moon';
     if (wow)
         return (
-            <main
-                className={'battle safe-area-inset h-dvh overflow-hidden ' + styles.cinema}
-                data-mode={versus?.mode}
-                data-world={replay.version === 6 ? (replay.world ?? 'mountains') : undefined}
-                data-sky={pickSkyPreset(replay.seed).id}
-                data-paused={paused}
-                data-over={over}
-            >
-                <BattleBackdrop />
-                <div
-                    className={styles.layout}
-                    data-format={replay.width < replay.height ? 'vertical' : 'wide'}
-                    style={
-                        {
-                            '--record-ratio': replay.width / replay.height,
-                            '--safe-ratio': replay.width / usable,
-                            '--alignment': origin,
-                        } as CSSProperties
-                    }
+            <SpaceCrew value={space}>
+                <main
+                    className={'battle safe-area-inset h-dvh overflow-hidden ' + styles.cinema}
+                    data-mode={versus?.mode}
+                    data-world={replay.version === 6 ? (replay.world ?? 'mountains') : undefined}
+                    data-sky={pickSkyPreset(replay.seed).id}
+                    data-paused={paused}
+                    data-over={over}
                 >
-                    <div className={styles.portraits} aria-hidden>
-                        {versus ? <PilotTank pilot={versus.first} /> : <TankEmblem />}
-                        <b className="armor-title">VS</b>
-                        {versus?.mode === 'duel' ? (
-                            <PilotTank pilot={otherPilot(versus.first)} mirror />
-                        ) : (
-                            <TankEmblem enemy />
-                        )}
-                    </div>
-                    <div className={styles.screen}>
-                        <div className={styles.frame}>
-                            <div className={styles.picture}>
-                                <div className={styles.projection}>{arena}</div>
-                                <BattleLoading film />
+                    <BattleBackdrop />
+                    <div
+                        className={styles.layout}
+                        data-format={replay.width < replay.height ? 'vertical' : 'wide'}
+                        style={
+                            {
+                                '--record-ratio': replay.width / replay.height,
+                                '--safe-ratio': replay.width / usable,
+                                '--alignment': origin,
+                            } as CSSProperties
+                        }
+                    >
+                        <div className={styles.portraits} aria-hidden>
+                            {versus || space ? (
+                                <PilotTank pilot={versus?.first ?? 0} />
+                            ) : (
+                                <TankEmblem />
+                            )}
+                            <b className="armor-title">VS</b>
+                            {versus?.mode === 'duel' ? (
+                                <PilotTank pilot={otherPilot(versus.first)} mirror />
+                            ) : space ? (
+                                <PilotTank pilot={0} rival mirror />
+                            ) : (
+                                <TankEmblem enemy />
+                            )}
+                        </div>
+                        <div className={styles.screen}>
+                            <div className={styles.frame}>
+                                <div className={styles.picture}>
+                                    <div className={styles.projection}>{arena}</div>
+                                    <BattleLoading film />
+                                </div>
                             </div>
                         </div>
+                        <div data-testid="replay-hud" className={styles.controls}>
+                            {controls}
+                        </div>
                     </div>
-                    <div data-testid="replay-hud" className={styles.controls}>
-                        {controls}
-                    </div>
-                </div>
-            </main>
+                </main>
+            </SpaceCrew>
         );
     return (
         <main

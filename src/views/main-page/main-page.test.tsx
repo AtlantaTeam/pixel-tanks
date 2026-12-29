@@ -1,11 +1,18 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import {
     getPlayerSettings,
     patchPlayerSettings,
     PLAYER_SETTINGS_KEY,
 } from '@/shared/lib/player-settings';
 import { MainPage } from './main-page';
+
+// Кнопка приглашения запрашивает роутер при открытии окна «Вдвоём».
+// Вход в комнату через реальный сервер проверяется отдельно в браузере.
+vi.mock('next/navigation', async (load) => ({
+    ...(await load<typeof import('next/navigation')>()),
+    useRouter: () => ({ push: vi.fn() }),
+}));
 
 it('прежняя главная предлагает отдельный вход для малышей и сохраняет обычный бой', () => {
     render(<MainPage classic />);
@@ -64,6 +71,63 @@ it('после закрытия меню выбор сложности сохр�
             look: 'wow',
             botLevel: 3,
         });
+    } finally {
+        page.unmount();
+        act(() => patchPlayerSettings(initial));
+        localStorage.clear();
+    }
+});
+
+it('мир из ссылки важнее сохранённого, а следующий выбор ведёт в ту же арену и после возврата', () => {
+    const initial = getPlayerSettings();
+    const original = window.location.href;
+    act(() => patchPlayerSettings({ look: 'wow', world: 'city' }));
+    window.history.replaceState(null, '', '/?world=moon&lang=ru');
+    const page = render(<MainPage world="moon" />);
+    const play = () => screen.getByRole('link', { name: 'Играть' }).getAttribute('href');
+    try {
+        expect(play()).toBe('/game?look=wow&world=moon');
+        expect(
+            screen.getByRole('link', { name: 'Выстрелить по логотипу и играть' }),
+        ).toHaveAttribute('href', play());
+        expect(screen.getByRole('link', { name: 'Бой дня' })).toHaveAttribute(
+            'href',
+            expect.stringMatching(/^\/game\?look=wow&seed=daily-\d{4}-\d{2}-\d{2}$/),
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Предыдущий мир' }));
+        expect(play()).toBe('/game?look=wow');
+        expect(new URL(window.location.href).searchParams.get('world')).toBe('mountains');
+        expect(new URL(window.location.href).searchParams.get('lang')).toBe('ru');
+        fireEvent.click(screen.getByRole('button', { name: 'Следующий мир' }));
+        expect(JSON.parse(localStorage.getItem(PLAYER_SETTINGS_KEY) ?? 'null').world).toBe('moon');
+        page.unmount();
+        render(<MainPage />);
+        expect(play()).toBe('/game?look=wow&world=moon');
+        fireEvent.click(screen.getByRole('button', { name: 'Вдвоём' }));
+        expect(screen.getByRole('link', { name: 'На одном телефоне' })).toHaveAttribute(
+            'href',
+            '/game?mode=team&world=moon',
+        );
+    } finally {
+        act(() => patchPlayerSettings(initial));
+        window.history.replaceState(null, '', original);
+        localStorage.clear();
+    }
+});
+
+it('«Удивить» выбирает другой доступный мир до старта и сохраняет именно его', () => {
+    const initial = getPlayerSettings();
+    act(() => patchPlayerSettings({ look: 'wow', world: 'mountains' }));
+    const page = render(<MainPage />);
+    try {
+        fireEvent.click(screen.getByRole('button', { name: 'Удивить' }));
+        const { world } = getPlayerSettings();
+        expect(['moon', 'city']).toContain(world);
+        expect(screen.getByRole('link', { name: 'Играть' })).toHaveAttribute(
+            'href',
+            '/game?look=wow&world=' + world,
+        );
+        expect(JSON.parse(localStorage.getItem(PLAYER_SETTINGS_KEY) ?? 'null').world).toBe(world);
     } finally {
         page.unmount();
         act(() => patchPlayerSettings(initial));

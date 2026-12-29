@@ -22,7 +22,10 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
     const site =
         host === 'dev.pixeltanks.ru' ? 'https://dev.pixeltanks.ru' : 'https://pixeltanks.ru';
     const title = t(TEXT.invitation, { world: t(TEXT[world]), name: APP_NAME });
-    const description = t(mode === 'duel' ? TEXT.inviteDuel : TEXT.inviteTeam);
+    const description =
+        world === 'moon'
+            ? t(mode === 'duel' ? TEXT.rocketDuel : TEXT.rocketTeam)
+            : t(mode === 'duel' ? TEXT.inviteDuel : TEXT.inviteTeam);
     const image = site + '/home/share-' + locale + '.jpg';
     return {
         ...meta,

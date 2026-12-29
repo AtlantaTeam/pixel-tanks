@@ -22,6 +22,7 @@ export class TankLayer {
     private wear = 0;
     private sleeve?: HTMLCanvasElement;
     private ground = -1;
+    private engine = -1;
 
     constructor(private readonly art: TTankArt) {}
 
@@ -34,7 +35,14 @@ export class TankLayer {
         zoom: number,
     ) {
         const sparse = actor.wind?.sparse;
-        if (actor.finale >= 0 || (actor.hit && !sparse) || actor.recoil || tank.dx || tank.dy) {
+        if (
+            actor.finale >= 0 ||
+            (actor.hit && !sparse) ||
+            actor.recoil ||
+            tank.dx ||
+            tank.dy ||
+            (actor.thrust && this.art.custom)
+        ) {
             contactShadow(ctx, tank, heights);
             paintTank(ctx, tank, this.art, actor);
             return;
@@ -52,6 +60,7 @@ export class TankLayer {
         const beat = Math.round((wind?.pulse ?? 0) * (sparse ? 3 : 6));
         const light = Math.round(illumination * (sparse ? 7 : 18)) * (flareX > x ? 1 : -1);
         const impact = Math.ceil(actor.hit * 6);
+        const engine = this.art.custom ? Math.floor(actor.seconds * (sparse ? 3 : 9)) : 0;
         // Порог для конца полотнища меньше пикселя на телефоне.
         const gust = wind?.sway(x) ?? 0;
         const flutter =
@@ -77,6 +86,7 @@ export class TankLayer {
             flag !== this.flag ||
             this.mast !== mast ||
             this.impact !== impact ||
+            this.engine !== engine ||
             this.beat !== beat ||
             this.light !== light ||
             this.face !== face ||
@@ -93,6 +103,7 @@ export class TankLayer {
             this.flag = flag;
             this.mast = mast;
             this.impact = impact;
+            this.engine = engine;
             this.beat = beat;
             this.light = light;
             this.face = face;

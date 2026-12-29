@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import Link from 'next/link';
-import { mountMenuScene, type MenuScene } from '@/features/game-engine';
+import {
+    mountMenuScene,
+    paintedWorld,
+    type TPaintedWorld,
+    type MenuScene,
+} from '@/features/game-engine';
+import { WorldDial } from './world-dial';
 import { MusicPlayer } from '@/features/music-player';
 import { TANK_SKINS, useTankSkinPreference } from '@/entities/tank-skins';
 import { APP_NAME } from '@/shared/config';
@@ -42,7 +48,11 @@ export function Ridge({
     const level = usePlayerSettings((s) => s.botLevel);
     const view = resolveBattleLook(look);
     const stored = usePlayerSettings((s) => s.world);
-    const world = linked ?? stored;
+    const [override, setOverride] = useState<TPaintedWorld>();
+    const world = view === 'classic' ? DEFAULT_WORLD : paintedWorld(override ?? linked ?? stored);
+    const space = world === 'moon';
+    const garage = TEXT[space ? 'rocket' : 'garage'][lang];
+    const nextSkin = TEXT[space ? 'nextRocket' : 'next'][lang];
     const game =
         '/game?look=' + view + (view === 'wow' && world !== DEFAULT_WORLD ? '&world=' + world : '');
     const { skinId, setSkinId } = useTankSkinPreference();
@@ -57,6 +67,11 @@ export function Ridge({
     const aim = useRef<[number, number]>([0.5, 0.63]);
     const drag = useRef<number | null>(null);
     const selected = useRef(skinId);
+    const requested = useRef(world);
+    useEffect(() => {
+        requested.current = world;
+        void scene.current?.selectWorld(world);
+    }, [world]);
     useEffect(() => {
         const first = new AbortController();
         const heard = () => {
@@ -86,6 +101,7 @@ export function Ridge({
                 }
                 scene.current = result;
                 result.select(selected.current, 0);
+                void result.selectWorld(requested.current);
             })
             .catch(() => {
                 // Постер и обычные ссылки остаются рабочими при недоступном Canvas или атласе.
@@ -96,6 +112,17 @@ export function Ridge({
             scene.current = null;
         };
     }, []);
+    function chooseWorld(next: TPaintedWorld) {
+        if (linked !== undefined) {
+            // При первом входе сильнее ссылка. Дальше меняются и выбор,
+            // и сам адрес, чтобы перезагрузка не вернула прежнюю планету.
+            setOverride(next);
+            const url = new URL(window.location.href);
+            url.searchParams.set('world', next);
+            window.history.replaceState(null, '', url);
+        }
+        patchPlayerSettings({ world: next });
+    }
     function cycle(dir: number) {
         const next = TANK_SKINS[(index + dir + TANK_SKINS.length) % TANK_SKINS.length];
         scene.current?.select(next.id, dir);
@@ -140,6 +167,7 @@ export function Ridge({
                     <span>{TEXT.menu[lang]}</span>
                 </button>
             </header>
+            {view === 'wow' && <WorldDial lang={lang} world={world} choose={chooseWorld} />}
             <Link
                 href={game}
                 className={styles.sign}
@@ -157,8 +185,8 @@ export function Ridge({
             <button
                 type="button"
                 className={styles.tank}
-                aria-label={TEXT.garage[lang]}
-                title={TEXT.next[lang]}
+                aria-label={garage}
+                title={nextSkin}
                 onPointerDown={(e) => {
                     drag.current = e.clientX;
                     e.currentTarget.setPointerCapture(e.pointerId);
@@ -179,8 +207,12 @@ export function Ridge({
                 aria-label={TEXT.practice[lang]}
                 onClick={() => scene.current?.challenge()}
             />
-            <section className={`${styles.plate} ${styles.picker}`} aria-label={TEXT.garage[lang]}>
-                <button type="button" aria-label={TEXT.prev[lang]} onClick={() => cycle(-1)}>
+            <section className={`${styles.plate} ${styles.picker}`} aria-label={garage}>
+                <button
+                    type="button"
+                    aria-label={TEXT[space ? 'prevRocket' : 'prev'][lang]}
+                    onClick={() => cycle(-1)}
+                >
                     <Icon name="arrow-l" size={14} />
                 </button>
                 <button
@@ -197,7 +229,7 @@ export function Ridge({
                         ))}
                     </span>
                 </button>
-                <button type="button" aria-label={TEXT.next[lang]} onClick={() => cycle(1)}>
+                <button type="button" aria-label={nextSkin} onClick={() => cycle(1)}>
                     <Icon name="arrow-r" size={14} />
                 </button>
             </section>

@@ -12,6 +12,7 @@ import { otherPilot, type TVersus } from '@/shared/model';
 import { Dialog, Icon } from '@/shared/ui';
 import { BATTLE_TEXT as TEXT } from './battle.messages';
 import { ShotComic } from './shot-comic';
+import { ChangeWorld } from './change-world';
 import { RoomControls, type TRoomView } from './room-controls';
 import styles from './versus.module.css';
 
@@ -112,6 +113,7 @@ export function VersusEnd({ versus, best, rightBest, highFive, restart, room }: 
                             {t(TEXT.again)}
                         </button>
                     )}
+                    {!room && <ChangeWorld world={replay.world} versus={versus} />}
                     <Link className="armor-key" href="/?look=wow">
                         {t(TEXT.home)}
                     </Link>

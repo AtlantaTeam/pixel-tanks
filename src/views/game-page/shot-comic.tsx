@@ -54,10 +54,12 @@ export function ShotComic({
     const [frame, setFrame] = useState(-1);
     const enlarged = useRef<HTMLCanvasElement>(null);
     const startX = useRef<number | null>(null);
+    const space = shot.world === 'moon',
+        city = shot.world === 'city';
     const captions = [
-        t(TEXT.pop),
-        t(result.bounces ? TEXT.ricochet : TEXT.whizz),
-        t(result.dealt ? TEXT.boom : TEXT.oops),
+        t(space ? TEXT.liftoff : TEXT.pop),
+        t(result.bounces ? TEXT.ricochet : space ? TEXT.orbit : city ? TEXT.traffic : TEXT.whizz),
+        t(result.dealt ? (space ? TEXT.nebula : city ? TEXT.lightsOut : TEXT.boom) : TEXT.oops),
     ];
     const caption = captions[frame];
     useEffect(() => {
@@ -65,17 +67,41 @@ export function ShotComic({
         if (!ctx) return;
         ctx.imageSmoothingEnabled = false;
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#0b0c16';
+        ctx.fillStyle = space ? '#0c1130' : city ? '#190d26' : '#0b0c16';
         ctx.fillRect(0, 0, 1234, 514);
-        ctx.fillStyle = '#b6fc46';
+        ctx.fillStyle = space ? '#62ebff' : city ? '#ff579e' : '#b6fc46';
         ctx.fillRect(20, 25, 16, 49);
+        if (space || city) {
+            for (let i = 0; i < 78; i++) {
+                const x = 21 + ((i * 137) % 1180),
+                    y = (i * 67) % 84;
+                ctx.globalAlpha = 0.16 + (i % 7) * 0.043;
+                if (space) {
+                    ctx.fillRect(x, y, 3, 3);
+                    if (i % 4 === 0) ctx.fillRect(x - 3, y + 1, 9, 1);
+                } else ctx.fillRect(x, 84 - y * 0.72, 9, 2 + y * 0.72);
+            }
+            ctx.globalAlpha = 1;
+        }
         ctx.font = 'italic 950 56px Montserrat, sans-serif';
         ctx.fillStyle = '#faffec';
         ctx.fillText(APP_NAME.toUpperCase(), 54, 69);
         ctx.textAlign = 'right';
         ctx.fillStyle = '#ffd365';
         ctx.font = 'italic 900 39px Montserrat, sans-serif';
-        ctx.fillText(t(highFive ? TEXT.five : TEXT.best).toUpperCase(), 1208, 64);
+        ctx.fillText(
+            t(
+                highFive
+                    ? TEXT.five
+                    : space
+                      ? TEXT.moonStrip
+                      : city
+                        ? TEXT.skylineStrip
+                        : TEXT.best,
+            ).toUpperCase(),
+            1208,
+            64,
+        );
         if (highFive) {
             // Две половинки одного пиксельного сердца остаются на сохранённом снимке.
             const heart = ['01100110', '11111111', '11111111', '01111110', '00111100', '00011000'];
@@ -87,9 +113,7 @@ export function ShotComic({
                 }
         }
         ctx.textAlign = 'left';
-        panel(ctx, shot.panels[0], 0, t(TEXT.pop));
-        panel(ctx, shot.panels[1], 1, t(result.bounces ? TEXT.ricochet : TEXT.whizz));
-        panel(ctx, shot.panels[2], 2, t(result.dealt ? TEXT.boom : TEXT.oops));
+        for (let i = 0; i < 3; i++) panel(ctx, shot.panels[i], i, captions[i]);
         ctx.font = 'bold 29px "JetBrains Mono", monospace';
         ctx.fillStyle = '#e2e5e9';
         ctx.fillText(`#${String(seed).slice(0, 22)}`, 26, 490);
@@ -100,7 +124,7 @@ export function ShotComic({
             1205,
             490,
         );
-    }, [result, seed, shot, t, highFive]);
+    }, [result, seed, shot, t, highFive, captions, space, city]);
 
     // Большой просмотр использует исходные кадры. Скачивание всегда
     // сохраняет целую полосу с картой и данными выстрела.

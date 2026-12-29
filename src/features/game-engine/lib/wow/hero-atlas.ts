@@ -1,3 +1,5 @@
+import { whenDecoded } from '@/shared/lib/canvas';
+
 /** Вырезки docs/images/pixel-tanks-hero.png в /game/hero-parts.png.
  * Обе машины разобраны на части и выровнены относительно гусениц.
  * Координаты в пикселях атласа, порядок аргументов как у drawImage. */
@@ -22,3 +24,18 @@ export const HERO_ATLAS = {
 } as const;
 
 export const ROCKS = [HERO_ATLAS.rockA, HERO_ATLAS.rockB, HERO_ATLAS.rockC] as const;
+
+let sheet: Promise<HTMLImageElement | undefined> | undefined;
+
+export function loadHeroParts() {
+    sheet ??= new Promise<HTMLImageElement | undefined>((resolve) => {
+        const image = new Image();
+        image.onload = () => void whenDecoded(image).then(resolve);
+        image.onerror = () => {
+            sheet = undefined;
+            resolve(undefined);
+        };
+        image.src = '/game/hero-parts.png';
+    });
+    return sheet;
+}

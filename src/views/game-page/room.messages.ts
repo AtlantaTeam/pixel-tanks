@@ -5,7 +5,7 @@ export const ROOM_TEXT = {
     desert: { ru: 'Пустыня', en: 'Desert' },
     winter: { ru: 'Зима', en: 'Winter' },
     city: { ru: 'Ночной город', en: 'Night city' },
-    moon: { ru: 'Луна', en: 'Moon' },
+    moon: { ru: 'Бой ракет', en: 'Rocket duel' },
     volcano: { ru: 'Вулкан', en: 'Volcano' },
     team: { ru: 'Вместе против Терминатора', en: 'Team up against Terminator' },
     duel: { ru: 'Друг против друга', en: 'Head to head' },
@@ -20,6 +20,14 @@ export const ROOM_TEXT = {
     inviteDuel: {
         ru: 'Искра, твой танк уже на старте! Открывай ссылку и вызывай Ростка на дуэль.',
         en: 'Spark, your tank is ready! Open the link to face Sprout in a duel.',
+    },
+    rocketTeam: {
+        ru: 'Одна ракета на двоих. Садись за штурвал вместе с Ростком!',
+        en: 'One rocket, two pilots. Join Sprout in the cockpit!',
+    },
+    rocketDuel: {
+        ru: 'Искра, твоя ракета на старте! Росток ждёт на Луне.',
+        en: 'Spark, your rocket is ready! Sprout is waiting on the Moon.',
     },
     connecting: { ru: 'Ловим сигнал…', en: 'Tuning in…' },
     waiting: { ru: 'Ждём Искру', en: 'Waiting for Spark' },

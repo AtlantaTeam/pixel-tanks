@@ -17,7 +17,6 @@ import type { TShotResult } from '../battle-round';
 import { Sight } from './sight';
 import { ShotStrip } from './shot-strip';
 import { getTankSkinById, type TTankSkin } from '@/entities/tank-skins';
-import { whenDecoded } from '@/shared/lib/canvas';
 import { createSeededRandom } from '@/shared/lib/random';
 import type { TArenaZone } from '../arena-insets';
 import type { Bullet } from '../bullet';
@@ -36,24 +35,15 @@ import { makeSky, SKY, type TSkyPlanes } from './sky-layer';
 import { surface } from './pixel-art';
 import { Grass } from './grass';
 import { TerrainLayer } from './terrain-layer';
+import type { TWorldArt, TBackdrop } from './worlds/t-world-art';
 
-let sheet: Promise<HTMLImageElement | undefined> | undefined;
+export { loadWorldArt } from '../battle-worlds';
 
-export function loadHeroParts() {
-    sheet ??= new Promise<HTMLImageElement | undefined>((resolve) => {
-        const image = new Image();
-        image.onload = () => void whenDecoded(image).then(resolve);
-        image.onerror = () => {
-            sheet = undefined;
-            resolve(undefined);
-        };
-        image.src = '/game/hero-parts.png';
-    });
-    return sheet;
-}
+export { loadHeroParts } from './hero-atlas';
 
 type TSceneOptions = {
     world?: TWorld;
+    art?: TWorldArt;
     versus?: TVersus;
     seed: string | number;
     reduced: boolean;
@@ -67,6 +57,10 @@ type TSceneOptions = {
 
 export class WowScene {
     readonly world: TWorld;
+    readonly art?: TWorldArt;
+    readonly voiceOffset: number;
+    private readonly weather?: TPrecipPreset;
+    private stage?: TBackdrop;
     private readonly duel: boolean;
     private pilot?: TPilot;
     private spare?: { art: TTankArt; machine: TankLayer };
@@ -76,13 +70,13 @@ export class WowScene {
     readonly strip?: ShotStrip;
     readonly finish: Knockout;
     private readonly finale = new KnockoutArt();
-    private readonly caption = new FinishCaption();
+    private readonly caption: FinishCaption;
     private readonly light: TSceneLight;
     private readonly seed: string | number;
     private readonly tanks: TTankArt[];
     readonly shots: ShotEffects;
     readonly barrelReadoutY = barrelReadoutY;
-    private readonly sky: LivingSky;
+    private readonly sky?: LivingSky;
     private readonly planes: TSkyPlanes = {};
     private background?: HTMLCanvasElement;
     private vista!: CanvasRenderingContext2D;
@@ -90,7 +84,7 @@ export class WowScene {
     private lastFlash = -Infinity;
     private zone?: TArenaZone;
     readonly terrain: TerrainLayer;
-    private readonly grass: Grass;
+    private readonly grass?: Grass;
     private readonly machines: TankLayer[];
     private readonly actors: TankMotion[];
     private readonly reduced: boolean;
@@ -100,6 +94,7 @@ export class WowScene {
     constructor({
         seed,
         world = DEFAULT_WORLD,
+        art,
         versus,
         reduced,
         parts,
@@ -110,6 +105,10 @@ export class WowScene {
         captureComic,
     }: TSceneOptions) {
         this.world = world;
+        this.art = art;
+        this.voiceOffset = Math.floor(createSeededRandom(seed + '::radio')() * 1000);
+        this.weather = weather;
+        this.caption = new FinishCaption(art);
         this.pilot = versus?.first;
         this.duel = versus?.mode === 'duel';
         this.sight = new Sight(versus?.assist.some(Boolean));
@@ -117,18 +116,20 @@ export class WowScene {
         this.finish = new Knockout(reduced);
         this.view = new ArenaView(reduced, this.finish);
         this.reduced = reduced;
-        if (captureComic) this.strip = new ShotStrip(this.view, this.duel);
+        if (captureComic) this.strip = new ShotStrip(this.view, this.duel, art?.world);
         this.light = light ?? computeSceneLight(seed);
         const id = this.light.preset.id;
-        this.sky = new LivingSky(seed, this.light);
-        this.grass = new Grass(seed, this.light);
+        if (!art) {
+            this.sky = new LivingSky(seed, this.light);
+            this.grass = new Grass(seed, this.light);
+        }
         this.wind = new WindLayer(
             seed,
             reduced,
             id === 'night',
             parts,
             SKY[id].cloud,
-            weather,
+            art ? undefined : weather,
             this.light.celestial.xFrac,
             id === 'day' ? '#bde75a' : this.light.edgeColor,
         );
@@ -140,15 +141,15 @@ export class WowScene {
             reduced,
         );
         this.tanks = [
-            makeTankArt(parts, false, player, this.light),
-            makeTankArt(parts, true, enemy, this.light, this.duel),
+            makeTankArt(parts, false, player, this.light, false, art),
+            makeTankArt(parts, true, enemy, this.light, this.duel, art),
         ];
         if (versus?.mode === 'team') {
             const skin = getTankSkinById(PILOTS[otherPilot(versus.first)].skin);
-            const art = makeTankArt(parts, false, skin, this.light);
-            this.spare = { art, machine: new TankLayer(art) };
+            const spare = makeTankArt(parts, false, skin, this.light, false, art);
+            this.spare = { art: spare, machine: new TankLayer(spare) };
         }
-        this.shots = new ShotEffects(seed, reduced, parts, this.finish);
+        this.shots = new ShotEffects(seed, reduced, parts, this.finish, art?.armory());
         this.radio = new BattleRadio(this.view, this.tanks[1], this.shots);
         this.machines = this.tanks.map((art) => new TankLayer(art));
         this.actors = [new TankMotion(this.wind), new TankMotion(this.wind)];
@@ -221,7 +222,18 @@ export class WowScene {
                     computeWorldScale(width),
                 );
             }
-            this.background = makeSky(this.seed, width, height, zone, this.light, this.planes);
+            this.stage = this.art?.stage({
+                seed: this.seed,
+                sky: this.light.preset.id,
+                width,
+                height,
+                zone,
+                reduced: this.reduced,
+                weather: this.weather,
+            });
+            if (this.stage) this.terrain.setMaterial(this.stage);
+            this.background =
+                this.stage?.sky ?? makeSky(this.seed, width, height, zone, this.light, this.planes);
             this.vista = surface(width + 32, height + 32);
             this.vista.translate(16, 16);
             this.vista.imageSmoothingEnabled = false;
@@ -240,6 +252,10 @@ export class WowScene {
         const fresh = this.lastFlash !== this.shots.lastFlash;
         const delay = this.wind.sparse && now === this.shots.lastFlash;
         const cadence = this.wind.sparse ? 146 : 62;
+        const flash = this.reduced
+            ? 0
+            : Math.max(0, 1 - (this.finish.clock(now) - this.shots.lastFlash) / 1700);
+        const flashX = this.view.projectX(this.shots.flareX);
         if (
             !Number.isFinite(this.skyTime) ||
             (!delay && (fresh || now - this.skyTime >= cadence))
@@ -247,36 +263,59 @@ export class WowScene {
             this.skyTime = now;
             this.lastFlash = this.shots.lastFlash;
             vista.drawImage(this.background, -16, -16);
-            this.sky.atmosphere(vista, width, zone, this.wind);
-            this.wind.drawClouds(vista, this.shots, now, this.view);
-            // Компенсируем часть сдвига неба для параллакса гор и леса.
-            // Остальное смещение применяем на каждом кадре при выводе.
-            if (this.planes.near && this.planes.trees) {
-                vista.drawImage(
-                    this.planes.near,
-                    -16 + shakeX * 0.25,
-                    -16 + shakeY * 0.25,
-                    width + 32,
-                    height + 32,
+            if (this.stage) {
+                this.stage.animate(
+                    vista,
+                    this.wind.seconds,
+                    this.wind.sway(0),
+                    this.wind.pulse,
+                    flash,
+                    flashX,
                 );
-                vista.drawImage(
-                    this.planes.trees,
-                    -16 + shakeX * 0.55,
-                    -16 + shakeY * 0.55,
-                    width + 32,
-                    height + 32,
-                );
+            } else if (this.sky) {
+                this.sky.atmosphere(vista, width, zone, this.wind);
+                this.wind.drawClouds(vista, this.shots, now, this.view);
+                // Компенсируем часть сдвига неба для параллакса гор и леса.
+                // Остальное смещение применяем на каждом кадре при выводе.
+                if (this.planes.near && this.planes.trees) {
+                    vista.drawImage(
+                        this.planes.near,
+                        -16 + shakeX * 0.25,
+                        -16 + shakeY * 0.25,
+                        width + 32,
+                        height + 32,
+                    );
+                    vista.drawImage(
+                        this.planes.trees,
+                        -16 + shakeX * 0.55,
+                        -16 + shakeY * 0.55,
+                        width + 32,
+                        height + 32,
+                    );
+                }
+                this.sky.horizon(vista, width, zone, this.wind, shakeX * 0.55);
             }
-            this.sky.horizon(vista, width, zone, this.wind, shakeX * 0.55);
         }
         ctx.drawImage(vista.canvas, -16 - shakeX * 0.86, -16 - shakeY * 0.86);
         this.view.apply(ctx);
+        if (this.stage) {
+            this.shots.flight(ctx, bullet, now);
+            this.terrain.draw(ctx, width, height, ground);
+            this.stage.foreground?.(
+                ctx,
+                ground.heights,
+                this.wind.seconds,
+                flash,
+                this.shots.flareX,
+            );
+            return;
+        }
         this.wind.drawWeather(ctx, height, aiming);
-        this.sky.fireflies(ctx, height, ground.heights, this.wind);
+        this.sky?.fireflies(ctx, height, ground.heights, this.wind);
         this.shots.flight(ctx, bullet, now);
         this.wind.drawDust(ctx, height, ground.heights);
         this.terrain.draw(ctx, width, height, ground, this.wind.nightEdge);
-        this.grass.draw(
+        this.grass?.draw(
             ctx,
             ground.heights,
             height,

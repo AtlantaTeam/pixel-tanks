@@ -12,6 +12,7 @@ import { HERO_ATLAS } from './hero-atlas';
 import { hullWidth, muzzleExtension } from './tank-art';
 import { WORLD_UNITS } from '../world-scale';
 import { makeBlastArt } from './blast-art';
+import type { TOrdnance } from './worlds/t-world-art';
 
 const DEFAULT_SPEC = WEAPON_SPECS[EWeaponKind.HighExplosive];
 const WAKE_FACTOR = 4;
@@ -96,12 +97,14 @@ export class Wake {
         lit: boolean,
         spec: TWeaponSpec = DEFAULT_SPEC,
         split = 0,
+        rounds?: TOrdnance['rounds'],
     ) {
         if (!this.count || fade <= 0) return;
         const x = this.x[this.cursor],
             y = this.y[this.cursor];
         const style = CHARGES[spec.silhouette];
-        const charge = art.charges[spec.silhouette];
+        const special = rounds?.[spec.silhouette];
+        const charge = special ?? art.charges[spec.silhouette];
         // Сохраняем соотношение времени жизни разных трассеров. Хвост из
         // квадратов с обложки длиннее короткого непрерывного следа классики.
         const life = spec.trail.life * WAKE_FACTOR;
@@ -134,9 +137,9 @@ export class Wake {
                 ctx.globalAlpha = fade * Math.min(1, k * 1.8);
                 for (const lane of style.lanes) {
                     const offset = size * lane;
-                    ctx.fillStyle = spec.trail.color;
+                    ctx.fillStyle = special?.tint ?? spec.trail.color;
                     ctx.fillRect(-w / 2, offset - h / 2, w, h);
-                    ctx.fillStyle = lane === 0 ? style.glint : '#fffad6';
+                    ctx.fillStyle = lane === 0 ? (special?.glint ?? style.glint) : '#fffad6';
                     ctx.fillRect(-w * 0.39, offset - h * 0.38, w * 0.78, h * 0.58);
                 }
                 ctx.fillStyle = '#fffcc5';
@@ -167,7 +170,16 @@ export class Wake {
                     glow(ctx, charge.light, -r, 0, r * 2, 0.8);
                     ctx.drawImage(art.flame, -r * 2.3, -r * 0.22, r * 2, r * 0.44);
                     ctx.globalCompositeOperation = 'source-over';
-                    ctx.drawImage(art.sheet, ...HERO_ATLAS.shell, -r * 0.9, -r * 0.5, 1.8 * r, r);
+                    if (rounds) ctx.drawImage(rounds.burst.sprite, -r, -0.54 * r, 2 * r, 1.08 * r);
+                    else
+                        ctx.drawImage(
+                            art.sheet,
+                            ...HERO_ATLAS.shell,
+                            -r * 0.9,
+                            -r * 0.5,
+                            1.8 * r,
+                            r,
+                        );
                     ctx.restore();
                 }
             }
@@ -177,9 +189,9 @@ export class Wake {
             glow(ctx, art.light, -r * 1.25, 0, r * 1.38, 0.8, 0.49);
             ctx.drawImage(art.flame, -r * 2.6, -r * 0.28, r * 2, r * 0.56);
             ctx.globalCompositeOperation = 'source-over';
-            const w = style.width * r;
-            const sprite = charge.sprite;
-            if (sprite && !split) {
+            const w = style.width * r * (special ? 1.16 : 1);
+            const sprite = split ? rounds?.burst.sprite : charge.sprite;
+            if (sprite) {
                 const h = (w * sprite.height) / sprite.width;
                 ctx.drawImage(sprite, -w / 2, -h / 2, w, h);
             } else {
@@ -200,12 +212,13 @@ function paintSmoke(
     wind: number,
     column: boolean,
     sparse: boolean,
+    gravity = 1,
 ) {
     const progress = clamp((t - 0.06) / 3.28);
     if (!progress) return;
     for (let i = 0; i < SMOKE; i += sparse ? 2 : 1) {
         const p = particles[SPARKS + i];
-        const rise = progress * (0.52 + p.size) * (i % 4 === 0 ? 0.34 : 1);
+        const rise = progress * (0.52 + p.size) * (i % 4 === 0 ? 0.34 : 1) * gravity;
         const x = r * (p.vx * (column ? 0.13 : 0.21) * Math.sqrt(rise) + wind * progress * 1.7);
         const y = r * (-0.08 + p.vy * 0.22 * rise - (column ? 1.24 : 0.93) * Math.sqrt(rise));
         const size = r * (0.32 + 0.92 * p.size) * (0.52 + Math.sqrt(rise));
@@ -246,6 +259,7 @@ function paintSparks(
     spec: TWeaponSpec,
     wind: number,
     sparse: boolean,
+    material?: TOrdnance,
 ) {
     // В нулевом кадре все точки ещё под непрозрачным ядром огня.
     if (t <= 0 || t >= 1) return;
@@ -255,8 +269,8 @@ function paintSparks(
     );
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const heat = CHARGES[spec.silhouette].heat;
-    const fall = 3 * t * t;
+    const heat = material?.rounds?.[spec.silhouette].tint ?? CHARGES[spec.silhouette].heat;
+    const fall = 3 * t * t * (material?.gravity ?? 1);
     ctx.beginPath();
     for (let i = 0; i < count; i += sparse ? 2 : 1) {
         const p = particles[i];
@@ -268,7 +282,7 @@ function paintSparks(
         const a = clamp((1 - age) * 2) * 0.58;
         if (!sparse || i % 4 === 0) glow(ctx, art.heat, x, y, 4 * w, 0.75 * a);
         ctx.globalAlpha = a;
-        ctx.fillStyle = i % 3 ? '#ffc039' : heat;
+        ctx.fillStyle = i % 3 ? (material?.spark ?? '#ffc039') : heat;
         ctx.fillRect(x - w * 0.5, y - w * 0.5, w, w);
         if (i % 3 === 0) continue;
         const tail = Math.min(t, 0.022 * (1 - age) ** 2);
@@ -364,7 +378,7 @@ function paintFire(
 
 export class ShotEffects {
     private readonly art: TArt;
-    private readonly rocks = new Rockfall();
+    private readonly rocks: Rockfall;
     private readonly wake = new Wake();
     private readonly debris: TDebris;
     // У кластера три очага подряд, дым предыдущего ещё виден при следующем.
@@ -396,8 +410,15 @@ export class ShotEffects {
         reduced: boolean,
         parts: HTMLImageElement,
         private readonly finish?: Knockout,
+        private readonly material?: TOrdnance,
     ) {
         this.art = makeBlastArt(parts);
+        if (material) {
+            this.art.smoke = material.smoke;
+            this.art.flame = material.flame;
+            this.art.heat = material.heat;
+        }
+        this.rocks = new Rockfall(material);
         this.debris = createDebris(seed + '::wow-debris');
         this.reduced = reduced;
     }
@@ -527,13 +548,15 @@ export class ShotEffects {
                     wind.sway(f.x),
                     f.spec.groundColumn,
                     wind.sparse,
+                    this.material?.gravity,
                 );
             ctx.restore();
             if (this.reduced || f.spec.groundColumn || t >= 1) continue;
             const spread = f.radius * (2.3 - 0.9 * t);
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = CHARGES[f.spec.silhouette].heat;
+            ctx.fillStyle =
+                this.material?.rounds?.[f.spec.silhouette].tint ?? CHARGES[f.spec.silhouette].heat;
             const step = Math.max(2, Math.round(this.scale * 3));
             const to = Math.min(heights.length, f.x + spread);
             for (let x = Math.max(0, Math.floor(f.x - spread)); x < to; x += step) {
@@ -640,6 +663,7 @@ export class ShotEffects {
                               Math.min(24, this.duration * 0.4),
                   )
                 : 0,
+            this.material?.rounds,
         );
     }
 
@@ -668,8 +692,11 @@ export class ShotEffects {
                     f.spec,
                     wind.sway(f.x),
                     wind.sparse,
+                    this.material,
                 );
-            paintFire(ctx, this.art, t, f.radius, this.reduced, f.spec);
+            if (this.material)
+                this.material.burst(ctx, t, f.radius, f.spec.silhouette, this.reduced, wind.sparse);
+            else paintFire(ctx, this.art, t, f.radius, this.reduced, f.spec);
             ctx.restore();
         }
         if (!this.reduced) {
