@@ -85,7 +85,7 @@ test.describe('Ритм сетки HUD (#541) — mobile-390', () => {
     test.use({ viewport: MOBILE_VIEWPORT });
 
     test('три ряда мобильного HUD — равная легальная высота детей', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('top-hud-mobile')).toBeVisible();
 
         await expectEqualLegalHeights(page.getByTestId('top-hud-mobile-hp-row'), 'моб. ряд 1 (HP)');
@@ -100,7 +100,7 @@ test.describe('Ритм сетки HUD (#541) — mobile-390', () => {
     });
 
     test('зазоры/паддинги рядов мобильного HUD — легальный набор', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('top-hud-mobile')).toBeVisible();
 
         for (const testId of [
@@ -127,7 +127,7 @@ for (const viewport of DESKTOP_VIEWPORTS) {
         test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
         test('статус-ряд и телеметрия — равная легальная высота детей', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
             await expect(page.getByTestId('top-hud-desktop')).toBeVisible();
 
             await expectEqualLegalHeights(
@@ -153,7 +153,7 @@ for (const viewport of DESKTOP_VIEWPORTS) {
         });
 
         test('статус-ряд и телеметрия выровнены `stretch`, не `items-center`', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
             await expect(page.getByTestId('top-hud-desktop')).toBeVisible();
 
             for (const testId of [
@@ -184,7 +184,7 @@ test.describe('Бюджет высоты HUD не вырос (#541) — моби
     test.use({ viewport: MOBILE_VIEWPORT });
 
     test('высота top-hud ≤174px', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         const box = await page.getByTestId('top-hud').boundingBox();
         if (!box) throw new Error('top-hud не найден');
         expect(box.height, `высота top-hud = ${box.height}px`).toBeLessThanOrEqual(174);
@@ -195,7 +195,7 @@ test.describe('Бюджет высоты HUD не вырос (#541) — деск
     test.use({ viewport: { width: 1280, height: 800 } });
 
     test('полоса top-hud-desktop = 78px', async ({ page }: { page: Page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         const box = await page.getByTestId('top-hud-desktop').boundingBox();
         if (!box) throw new Error('top-hud-desktop не найден');
         expect(Math.round(box.height)).toBe(78);

@@ -30,3 +30,9 @@ describe('parseSeedParam', () => {
         expect(parseSeedParam('42')).toBe(parseSeedParam('42'));
     });
 });
+
+it('учитывает байты UTF-8, чтобы новый бой всегда помещался в реплей', () => {
+    expect(parseSeedParam('я'.repeat(128))).toBe('я'.repeat(128));
+    expect(parseSeedParam('я'.repeat(129))).toBeUndefined();
+    expect(parseSeedParam('a'.repeat(257))).toBeUndefined();
+});

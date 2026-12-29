@@ -11,6 +11,25 @@ const SETTLE_CAP_FRAMES = 200;
 const WIDTH = 800;
 const HEIGHT = 600;
 
+it('полоса v2 и полный проход одинаково осаживают перекрывающиеся и крайние воронки', () => {
+    const original = new Ground(WIDTH, HEIGHT, createSeededRandom('4196'));
+    const simulated = new Ground(WIDTH, HEIGHT, createSeededRandom('4196'));
+    simulated.stepBattle();
+    for (let step = 0; step < 160; step++) {
+        if (step === 0 || step === 20 || step === 36 || step === 42) {
+            const x = step === 0 ? 0 : step === 42 ? WIDTH - 1 : 350 + step;
+            for (const ground of [original, simulated])
+                ground.fall(x, HEIGHT - ground.heights[x], 45);
+        }
+        original.beginFrame();
+        original.syncHeights();
+        simulated.stepBattle();
+        expect(simulated.isFalling).toBe(original.isFalling);
+        expect(simulated.heights.every((h, x) => h === original.heights[x])).toBe(true);
+    }
+    expect(simulated.isFalling).toBe(false);
+});
+
 describe('Ground.generate', () => {
     it('генерирует идентичный массив высот для одного seed', () => {
         const first = new Ground(WIDTH, HEIGHT, createSeededRandom(42));
@@ -243,6 +262,30 @@ describe('Ground: offscreen-кэш террейна (.claude/rules/canvas.md)', 
 
     afterEach(() => {
         vi.restoreAllMocks();
+    });
+
+    it('внешний рендер не меняет ни одного шага осыпания, включая перекрытие воронок', () => {
+        const original = new Ground(120, 100, createSeededRandom('42'));
+        const alternate = new Ground(120, 100, createSeededRandom('42'));
+        const ctx = makeDestCtx() as unknown as CanvasRenderingContext2D;
+
+        for (let frame = 0; frame < 70; frame++) {
+            for (const ground of [original, alternate]) {
+                ground.beginFrame();
+                if (frame === 0) ground.fall(52, 70, 20);
+                if (frame === 12) ground.fall(60, 77, 13);
+                if (frame === 23) ground.fall(0, 84, 7);
+            }
+            original.draw(ctx);
+            alternate.syncHeights();
+            alternate.syncHeights();
+
+            expect(alternate.heights).toEqual(original.heights);
+            expect(alternate.fallingFrom).toBe(original.fallingFrom);
+            expect(alternate.fallingTo).toBe(original.fallingTo);
+            expect(alternate.isFalling).toBe(original.isFalling);
+        }
+        expect(alternate.isFalling).toBe(false);
     });
 
     it('draw() строит path в offscreen-слое один раз, пока рельеф не меняется', () => {

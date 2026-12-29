@@ -15,8 +15,10 @@
  * Усечение (`| 0`, не `Math.floor`) сохранено намеренно: оно же переводит
  * нечисловой вход (NaN — сентинел в тестах движка) в 0, а не в подпись «NaN°».
  */
-export const formatAngle = (radians: number): number => {
-    const degrees = (-radians * 180) / Math.PI;
+export const formatAngle = (radians: number, fromRight = false): number => {
+    // Угол возвышения у каждого ствола от своей горизонтали. Сама запись
+    // хранит абсолютный угол в неизменных координатах поля.
+    const degrees = ((fromRight ? Math.PI + radians : -radians) * 180) / Math.PI;
 
     return (((degrees % 360) + 360) % 360) | 0;
 };

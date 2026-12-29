@@ -46,6 +46,8 @@ export const TRAJECTORY_PREVIEW_STRIDE = 2;
 
 /** Стартовые параметры дуги предпросмотра — позиция ствола, прицел и ветер боя. */
 export type TTrajectoryPreviewInput = {
+    /** В v2 дуга и снаряд используют одну переносимую тригонометрию. */
+    direction?: Readonly<{ cos: number; sin: number }>;
     /**
      * Начало дуги — точка крепления ствола (`Tank.gunpointX/gunpointY`), которую
      * передаёт `GamePlay.drawAimPreview`. Реальный снаряд стартует чуть дальше по
@@ -101,8 +103,8 @@ export function fillTrajectoryPreview(
     const step: TProjectileStep = {
         x: input.x,
         y: input.y,
-        dx: floor(Math.cos(input.angle) * input.power),
-        dy: floor(Math.sin(input.angle) * input.power),
+        dx: floor((input.direction?.cos ?? Math.cos(input.angle)) * input.power),
+        dy: floor((input.direction?.sin ?? Math.sin(input.angle)) * input.power),
     };
     const limit = Math.min(points, out.length);
     let count = 0;

@@ -14,7 +14,11 @@ describe('ShareDailyResultButton', () => {
 
     it('calls the Web Share API with the score and the daily-seed link on click', async () => {
         const share = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { share, clipboard: { writeText: vi.fn() } });
+        vi.stubGlobal('navigator', {
+            languages: ['ru-RU'],
+            share,
+            clipboard: { writeText: vi.fn() },
+        });
 
         render(<ShareDailyResultButton points={42} seed="daily-2026-07-19" />);
         fireEvent.click(screen.getByRole('button', { name: /Поделиться/i }));
@@ -27,7 +31,7 @@ describe('ShareDailyResultButton', () => {
 
     it('shows a confirmation when falling back to clipboard copy', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        vi.stubGlobal('navigator', { languages: ['ru-RU'], clipboard: { writeText } });
 
         render(<ShareDailyResultButton points={42} seed="daily-2026-07-19" />);
         fireEvent.click(screen.getByRole('button', { name: /Поделиться/i }));

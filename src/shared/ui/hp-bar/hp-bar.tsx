@@ -4,6 +4,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useI18n, type TMessage } from '@/shared/lib/i18n';
 import { clsx } from 'clsx';
 import type { TFaction } from '@/shared/lib/theme';
 import { Icon } from '../icon';
@@ -118,6 +119,11 @@ function HpCaption({ clamped, max }: { clamped: number; max: number }) {
     );
 }
 
+const HP_TEXT = {
+    ru: '{label}: HP {value} из {max}',
+    en: '{label}: HP {value} of {max}',
+} satisfies TMessage;
+
 function HpTrack({
     label,
     clamped,
@@ -149,6 +155,7 @@ function HpTrack({
     // Стартовое значение, а не `setState` в эффекте: инстанс пересоздаётся на каждый хит
     // (`key={hitNonce}` стоит на `HpTrack` в `HPBar`), поэтому «включить» вспышку
     // достаточно начальным значением — эффект только ГАСИТ её по таймеру.
+    const { t } = useI18n();
     const [flashing, setFlashing] = useState(hitNonce != null);
     useEffect(() => {
         if (hitNonce == null) return;
@@ -159,7 +166,7 @@ function HpTrack({
     return (
         <div
             role="progressbar"
-            aria-label={`${label}: HP ${clamped} из ${max}`}
+            aria-label={t(HP_TEXT, { label, value: clamped, max })}
             aria-valuenow={clamped}
             aria-valuemin={0}
             aria-valuemax={max}

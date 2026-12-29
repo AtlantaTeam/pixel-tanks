@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TANK_GEOMETRY_IDS, TANK_PALETTE_IDS } from '@/shared/model';
 import {
     DEFAULT_TANK_SKIN_ID,
     getTankSkinById,
@@ -9,6 +10,11 @@ import {
 } from './tank-skins.data';
 
 describe('реестр скинов танков', () => {
+    it('все варианты настроек соответствуют реальным корпусам и палитрам', () => {
+        expect(new Set(TANK_GEOMETRIES.map((item) => item.id))).toEqual(new Set(TANK_GEOMETRY_IDS));
+        expect(new Set(TANK_PALETTES.map((item) => item.id))).toEqual(new Set(TANK_PALETTE_IDS));
+    });
+
     it('скин — декартово произведение геометрий и палитр, все id уникальны', () => {
         expect(TANK_SKINS).toHaveLength(TANK_GEOMETRIES.length * TANK_PALETTES.length);
         expect(new Set(TANK_SKINS.map((skin) => skin.id)).size).toBe(TANK_SKINS.length);

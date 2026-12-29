@@ -1,4 +1,6 @@
 'use client';
+import { useI18n } from '@/shared/lib/i18n';
+import { CONTROL_TEXT as TEXT } from './controls.messages';
 
 import { selectShowAmmoEmptyToast, useGameStore } from '@/features/game-engine';
 import { Toast } from '@/shared/ui';
@@ -32,6 +34,7 @@ export const TOAST_BOTTOM_PX = MOBILE_DECK_HEIGHT_PX + TOAST_GAP_PX;
  * не блокирует.
  */
 export function AmmoEmptyToast() {
+    const { t } = useI18n();
     const show = useGameStore(selectShowAmmoEmptyToast);
     if (!show) return null;
 
@@ -40,11 +43,7 @@ export function AmmoEmptyToast() {
             className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-2.5"
             style={{ bottom: `calc(${TOAST_BOTTOM_PX}px + env(safe-area-inset-bottom, 0px))` }}
         >
-            <Toast
-                variant="warning"
-                message="Патроны кончились — остался только манёвр. Ход перейдёт сопернику."
-                className="max-w-sm"
-            />
+            <Toast variant="warning" message={t(TEXT.emptyHint)} className="max-w-sm" />
         </div>
     );
 }

@@ -56,7 +56,7 @@ async function clickCanvas(page: Page): Promise<void> {
 }
 
 async function startGame(page: Page): Promise<void> {
-    await page.goto(`/game?seed=${SEED}`);
+    await page.goto(`/game?look=classic&seed=${SEED}`);
     await expect(page.getByTestId('game-hud')).toBeVisible();
     await expect.poll(() => weaponCount(page)).toBe(PLAYER_WEAPONS);
 }

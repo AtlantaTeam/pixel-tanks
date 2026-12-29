@@ -68,3 +68,29 @@ describe('useMuteState', () => {
         expect(setMutedSpy).toHaveBeenCalledWith(true);
     });
 });
+
+it('при подключении профиля общий звук управляется через soundOn', async () => {
+    const { bindMusicSettings } = await import('./use-mute-state');
+    const { DEFAULT_SETTINGS } = await import('./music');
+    let notify = () => {};
+    const saved = { ...DEFAULT_SETTINGS, soundOn: false, locale: 'ru' as const };
+    const patchPlayerSettings = vi.fn(({ soundOn }: { soundOn?: boolean }) => {
+        if (soundOn !== undefined) saved.soundOn = soundOn;
+        notify();
+    });
+    const detach = bindMusicSettings({
+        getPlayerSettings: () => saved,
+        patchPlayerSettings,
+        subscribePlayerSettings: (fn) => {
+            notify = fn;
+            return () => {};
+        },
+    });
+    const { result, unmount } = renderHook(() => useMuteState());
+    expect(result.current.isMuted).toBe(true);
+    act(() => result.current.toggle());
+    expect(patchPlayerSettings).toHaveBeenCalledWith({ soundOn: true });
+    expect(result.current.isMuted).toBe(false);
+    unmount();
+    detach();
+});

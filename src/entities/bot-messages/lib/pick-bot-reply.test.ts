@@ -5,6 +5,26 @@ import { BOT_REPLIES } from '../bot-messages.data';
 import { EBotReplyCategory } from '../t-bot-reply';
 
 describe('pickBotReply', () => {
+    it.each(Object.values(EBotReplyCategory))(
+        'адаптирует шутки категории %s без изменения случайной последовательности',
+        (category) => {
+            const ru = createSeededRandom('4196');
+            const en = createSeededRandom('4196');
+            const expected = createSeededRandom('4196');
+            expected();
+
+            const original = pickBotReply(category, ru);
+            const translated = pickBotReply(category, en, 'en');
+
+            expect(translated.category).toBe(original.category);
+            expect(translated.text).toMatch(/[a-z]/i);
+            expect(translated.text).not.toMatch(/[а-яё]/i);
+            const next = expected();
+            expect(ru()).toBe(next);
+            expect(en()).toBe(next);
+        },
+    );
+
     it('picks a reply from the requested category', () => {
         const random = createSeededRandom(1);
 

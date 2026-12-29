@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { floor, getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
 import { prefersReducedMotion } from '../../lib/prefers-reduced-motion';
 import { pickSkyPreset, type TSkyPresetId } from '../../lib/sky-preset';
@@ -27,6 +27,7 @@ type TWindDustLayerProps = {
     snapshotMs?: number;
     /** Override `prefers-reduced-motion` — только для витрины/тестов. */
     reducedMotion?: boolean;
+    paused?: boolean;
     className?: string;
 };
 
@@ -47,9 +48,11 @@ export const WindDustLayer = ({
     preset,
     snapshotMs,
     reducedMotion,
+    paused = false,
     className,
 }: TWindDustLayerProps) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const isPaused = useEffectEvent(() => paused);
     // Ветер меняется бурей посреди боя (#547) — сцену за этим не пересобираем: поле
     // пылинок вернулось бы к стартовой раскладке скачком. Стартовое значение — из ref,
     // дальнейшие смены доносит сеттер (тот же приём, что у слоя осадков).
@@ -98,6 +101,11 @@ export const WindDustLayer = ({
 
         const frame = (ts: number) => {
             if (disposed) return;
+            if (isPaused()) {
+                lastTs = 0;
+                rafId = requestAnimationFrame(frame);
+                return;
+            }
             const dt = lastTs ? ts - lastTs : 0;
             lastTs = ts;
             scene.update(dt);

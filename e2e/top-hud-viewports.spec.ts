@@ -26,7 +26,7 @@ for (const viewport of VIEWPORTS) {
         test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
         test('виден целиком, без горизонтального переполнения', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const hud = page.getByTestId('top-hud');
             await expect(hud).toBeVisible();
@@ -55,7 +55,7 @@ for (const viewport of VIEWPORTS) {
         // `not.toContain('…')` не мог упасть никогда и был зелёным на 390, где ник
         // визуально обрезан ровно так, как #540 и запрещает на больших экранах.
         test('усечение ника соответствует брейкпоинту (#540, на 768 — #561)', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const hud = page.getByTestId('top-hud');
             await expect(hud).toBeVisible();
@@ -142,7 +142,7 @@ for (const width of [1280, 1500]) {
         test('правый край телеметрии не уезжает за вьюпорт, ряд не переносится', async ({
             page,
         }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const telemetry = page.getByTestId('top-hud-telemetry-desktop');
             await expect(telemetry).toBeVisible();
@@ -193,7 +193,7 @@ for (const width of [1100, 1280, 1920]) {
             page,
         }) => {
             test.setTimeout(60_000);
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
             await reachBotTurn(page);
 
             const hud = page.getByTestId('top-hud');
@@ -269,7 +269,7 @@ test.describe('Верхний HUD — планшет 768, бейдж замор�
         page,
     }) => {
         test.setTimeout(60_000);
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('top-hud-desktop')).toBeVisible();
 
         // Свой ход: бейдж зарезервирован (invisible), слот держит геометрию.

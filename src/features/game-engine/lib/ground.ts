@@ -1,8 +1,11 @@
 import { floor, getDevicePixelRatio, toDevicePixels } from '@/shared/lib/canvas';
 import type { TSeededRandom } from '@/shared/lib/random';
+import { DEFAULT_WORLD, type TWorld } from '@/shared/model';
+import { shapeTerrain } from './world-terrain';
 import { computeTerrainHeights, EMPTY_ARENA_INSETS, type TArenaInsets } from './arena-insets';
 import { withAlpha } from './sky-celestial';
 import type { TGroundTintLayer } from './scene-light';
+import { battleSqrt } from './battle-math';
 
 type TExplosion = {
     bulletY: number;
@@ -57,6 +60,15 @@ function remapToBand(value: number, prev: THeightBand, next: THeightBand): numbe
 }
 
 export class Ground {
+    world: TWorld = DEFAULT_WORLD;
+
+    /** После старой генерации и до первого такта. Поток RNG ветра не сдвигается. */
+    applyWorld(world: TWorld, seed: string | number) {
+        this.world = world;
+        shapeTerrain(this.heights, this.heightMin, this.heightMax, world, seed);
+        this.layerDirty = true;
+    }
+
     private stepMax: number;
     private stepChange: number;
     private heightMax: number;
@@ -132,6 +144,31 @@ export class Ground {
     private layerCanvas: HTMLCanvasElement | null = null;
     private layerCtx: CanvasRenderingContext2D | null = null;
     private layerDirty = true;
+    private simulated = false;
+    private snapshotDirty = true;
+    private dirtyFrom = Infinity;
+    private dirtyTo = -1;
+
+    /** В v2 осыпание идёт по тактам модели. Рисунок только обновляет кэш слоя. */
+    stepBattle() {
+        this.simulated = true;
+        this.beginFrame();
+        if (this.layerDirty) this.snapshotDirty = true;
+        this.syncHeights();
+    }
+
+    attachAppearance(
+        sand: HTMLImageElement | undefined,
+        tint: readonly TGroundTintLayer[],
+        edgeColor: string | undefined,
+        craterStyle?: TCraterStyle,
+    ) {
+        this.sandImage = sand;
+        this.tint = tint;
+        this.edgeColor = edgeColor;
+        this.craterStyle = craterStyle;
+        this.snapshotDirty = true;
+    }
 
     constructor(
         innerWidth: number,
@@ -259,10 +296,19 @@ export class Ground {
 
     fall = (x: number, y: number, radius: number) => {
         this.explosionHeights[x - radius] = { bulletY: y, delta: 2 };
-        this.explosionHeights[x + radius] = this.explosionHeights[x - radius];
+        // У каждого края свой счётчик. В v2 шаг обновляет его на месте.
+        this.explosionHeights[x + radius] = this.simulated
+            ? { bulletY: y, delta: 2 }
+            : this.explosionHeights[x - radius];
+        if (this.simulated) {
+            this.dirtyFrom = Math.max(0, Math.min(this.dirtyFrom, x - radius));
+            this.dirtyTo = Math.min(this.innerWidth - 1, Math.max(this.dirtyTo, x + radius));
+        }
         for (let i = 1; i <= radius; i++) {
             const katetNear = radius - i;
-            const katetOpposite = floor(Math.sqrt(radius * radius - katetNear * katetNear));
+            const katetOpposite = floor(
+                (this.simulated ? battleSqrt : Math.sqrt)(radius * radius - katetNear * katetNear),
+            );
             this.explosionHeights[x - radius + i] = { bulletY: y, delta: katetOpposite * 2 };
             this.explosionHeights[x + radius - i] = { bulletY: y, delta: katetOpposite * 2 };
         }
@@ -282,7 +328,7 @@ export class Ground {
     };
 
     draw = (ctx: CanvasRenderingContext2D, xStart = 0, xEnd = this.innerWidth) => {
-        if (this.layerDirty || !this.layerCanvas) {
+        if ((this.simulated ? this.snapshotDirty : this.layerDirty) || !this.layerCanvas) {
             this.renderLayer();
         }
         this.blitLayer(ctx, xStart, xEnd);
@@ -314,39 +360,18 @@ export class Ground {
     private renderLayer() {
         const ctx = this.ensureLayerCtx();
         if (!ctx) return;
-        this.isFalling = false;
-        this.fallingFrom = -1;
-        this.fallingTo = -1;
         ctx.clearRect(0, 0, this.innerWidth, this.innerHeight);
         ctx.strokeStyle = this.color;
         ctx.lineWidth = 2;
         ctx.translate(0, this.innerHeight);
         ctx.beginPath();
-        for (let x = 0; x < this.innerWidth; x += 1) {
-            if (typeof this.explosionHeights[x] === 'object') {
-                this.isFalling = true;
-                if (this.fallingFrom < 0) this.fallingFrom = x;
-                this.fallingTo = x;
-                const { bulletY, delta } = this.explosionHeights[x] as TExplosion;
-                const bottomY = this.innerHeight - bulletY - delta / 2;
-                if (delta) {
-                    const h = -this.heights[x] + delta / 2;
-                    ctx.moveTo(x, -this.heights[x]);
-                    ctx.lineTo(x, h < 0 ? h : 0);
-                    if (this.heights[x] > bottomY && bottomY > 0) {
-                        this.heights[x] -= 1;
-                    }
-                    this.explosionHeights[x] = { bulletY, delta: delta - 1 };
-                } else {
-                    this.explosionHeights[x] = 0;
-                }
-                const h = -this.heights[x] + delta / 2;
-                ctx.moveTo(x, 0);
-                ctx.lineTo(x, h < 0 ? h : 0);
-            } else {
+        if (this.simulated) {
+            for (let x = 0; x < this.innerWidth; x++) {
                 ctx.moveTo(x, 0);
                 ctx.lineTo(x, -this.heights[x]);
             }
+        } else {
+            this.updateColumns(ctx);
         }
         ctx.stroke();
         ctx.translate(0, -this.innerHeight);
@@ -354,7 +379,57 @@ export class Ground {
         this.applyTint(ctx);
         this.darkenCraters(ctx);
         this.highlightCrest(ctx);
+        if (this.simulated) this.snapshotDirty = false;
+        else this.layerDirty = false;
+    }
+
+    /** Другой рендерер строит свою поверхность по heights. Ему нужен ровно
+     * тот же проход осыпания, без создания и заливки слоя песка. */
+    syncHeights() {
+        if (!this.layerDirty) return;
+        this.updateColumns();
         this.layerDirty = false;
+    }
+
+    private updateColumns(ctx?: CanvasRenderingContext2D) {
+        this.isFalling = false;
+        this.fallingFrom = -1;
+        this.fallingTo = -1;
+        // На сервере и в v2 работаем только в полосе активных воронок.
+        const from = this.simulated ? this.dirtyFrom : 0;
+        const to = this.simulated ? this.dirtyTo : this.innerWidth - 1;
+        for (let x = from; x <= to; x += 1) {
+            const column = this.explosionHeights[x];
+            if (typeof column === 'object') {
+                this.isFalling = true;
+                if (this.fallingFrom < 0) this.fallingFrom = x;
+                this.fallingTo = x;
+                const { bulletY, delta } = column;
+                const bottomY = this.innerHeight - bulletY - delta / 2;
+                if (delta) {
+                    const h = -this.heights[x] + delta / 2;
+                    ctx?.moveTo(x, -this.heights[x]);
+                    ctx?.lineTo(x, h < 0 ? h : 0);
+                    if (this.heights[x] > bottomY && bottomY > 0) {
+                        this.heights[x] -= 1;
+                    }
+                    if (this.simulated) column.delta--;
+                    else this.explosionHeights[x] = { bulletY, delta: delta - 1 };
+                } else {
+                    this.explosionHeights[x] = 0;
+                }
+                const h = -this.heights[x] + delta / 2;
+                ctx?.moveTo(x, 0);
+                ctx?.lineTo(x, h < 0 ? h : 0);
+            } else {
+                ctx?.moveTo(x, 0);
+                ctx?.lineTo(x, -this.heights[x]);
+            }
+        }
+        if (this.simulated) {
+            this.dirtyFrom = this.isFalling ? this.fallingFrom : Infinity;
+            this.dirtyTo = this.fallingTo;
+        }
     }
 
     /**
@@ -370,7 +445,7 @@ export class Ground {
      * — иначе краска утекала колонной до нижнего края экрана и читалась как дюны или
      * шов текстуры, а не воронка.
      */
-    private darkenCraters(ctx: CanvasRenderingContext2D) {
+    darkenCraters(ctx: CanvasRenderingContext2D) {
         const style = this.craterStyle;
         if (!style || style.darkenAlpha <= 0) return;
         const baseline = this.craterBaseline();

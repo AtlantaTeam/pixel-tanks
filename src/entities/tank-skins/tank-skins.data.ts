@@ -46,8 +46,7 @@ export const TANK_SKINS: readonly TTankSkin[] = TANK_GEOMETRIES.flatMap((geometr
     })),
 );
 
-/** Скин по умолчанию — ближайший к прежнему дефолтному виду игрока (зелёный). */
-export const DEFAULT_TANK_SKIN_ID: TTankSkinId = 'classic-verdant';
+export { DEFAULT_TANK_SKIN_ID } from '@/shared/model';
 
 const SKIN_BY_ID = new Map<TTankSkinId, TTankSkin>(TANK_SKINS.map((skin) => [skin.id, skin]));
 

@@ -1,7 +1,10 @@
 import { act, render } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { TReplay } from '@/entities/replays';
+import type { TReplay, TReplayV6 } from '@/entities/replays';
+import { WEAPON_KIND_ORDER } from '@/shared/model';
+import type { TGamePlayCallbacks } from '../../lib/game-play';
 import { REPLAY_MOVE_DELAY_MS } from '../../lib/replay-driver';
+import { useGameStore } from '../../model/game.store';
 import { ReplayCanvas } from './replay-canvas';
 
 type TWeaponStub = { id: number; name: string };
@@ -26,12 +29,27 @@ vi.mock('../../lib/game-play', () => ({
         ground = { isFalling: false };
         bullet = undefined;
         isFireMode = false;
+        isPaused = false;
+        setPaused(paused: boolean) {
+            this.isPaused = paused;
+        }
         isMoveMode = false;
         changeTankPosition = vi.fn();
-        onFire = vi.fn();
+        onFire = vi.fn(() => {
+            this.isFireMode = true;
+        });
+        setArenaInsets = vi.fn();
         loadImages = vi.fn();
         destroy = vi.fn();
-        constructor() {
+        isOver = false;
+        stop = vi.fn(() => {
+            this.isOver = true;
+        });
+        constructor(
+            _canvas: unknown,
+            _weapons: unknown,
+            readonly callbacks: TGamePlayCallbacks,
+        ) {
             captured.current = this as unknown as Record<string, unknown>;
         }
     },
@@ -42,6 +60,18 @@ const REPLAY: TReplay = {
     width: 800,
     height: 600,
     moves: [{ kind: 'fire', angle: -0.75, power: 12 }],
+};
+
+const SLOTS = [...WEAPON_KIND_ORDER, WEAPON_KIND_ORDER[0]];
+const CLASSIC: TReplayV6 = {
+    ...REPLAY,
+    version: 6,
+    rulesVersion: 1,
+    botLevel: 1,
+    mode: 'standard',
+    insets: { top: 98, bottom: 124 },
+    arsenal: { player: SLOTS, enemy: SLOTS },
+    moves: [{ kind: 'fire', slot: 0, angle: -0.75, power: 20 }],
 };
 
 describe('ReplayCanvas (воспроизведение реплея)', () => {
@@ -86,6 +116,59 @@ describe('ReplayCanvas (воспроизведение реплея)', () => {
 
         expect(game.onFire).not.toHaveBeenCalled();
     });
+
+    it('не засчитывает время паузы между ходами записи', () => {
+        const { rerender } = render(<ReplayCanvas replay={REPLAY} />);
+        const game = captured.current!;
+        act(() => {
+            vi.advanceTimersByTime(200);
+        });
+        rerender(<ReplayCanvas replay={REPLAY} paused />);
+        act(() => {
+            vi.advanceTimersByTime(10_000);
+        });
+        expect(game.onFire).not.toHaveBeenCalled();
+        rerender(<ReplayCanvas replay={REPLAY} />);
+        act(() => {
+            vi.advanceTimersByTime(200);
+        });
+        expect(game.onFire).not.toHaveBeenCalled();
+        act(() => {
+            vi.advanceTimersByTime(REPLAY_MOVE_DELAY_MS);
+        });
+        expect(game.onFire).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        { format: 'v6.1', replay: CLASSIC, finishes: true },
+        { format: 'v2–v5', replay: REPLAY, finishes: false },
+    ])(
+        '$format — при нуле HP соблюдает правило завершения своей записи',
+        ({ replay, finishes }) => {
+            render(<ReplayCanvas replay={replay} />);
+            const game = captured.current as unknown as {
+                callbacks: TGamePlayCallbacks;
+                isFireMode: boolean;
+                stop: ReturnType<typeof vi.fn>;
+            };
+            act(() => {
+                vi.advanceTimersByTime(REPLAY_MOVE_DELAY_MS + 300);
+                expect(game.isFireMode).toBe(true);
+                useGameStore.setState({ hp: { player: 80, enemy: 10 } });
+                game.callbacks.onTankHit({
+                    hittedIsLeft: false,
+                    leftActive: true,
+                    power: 20,
+                    x: 200,
+                    y: 150,
+                });
+                vi.advanceTimersByTime(200);
+            });
+            expect(useGameStore.getState().hp).toEqual({ player: 80, enemy: 0 });
+            expect(useGameStore.getState().isGameOver).toBe(finishes);
+            expect(game.stop).toHaveBeenCalledTimes(finishes ? 1 : 0);
+        },
+    );
 
     it('останавливает таймер воспроизведения и движок при анмаунте', () => {
         const { unmount } = render(<ReplayCanvas replay={REPLAY} />);

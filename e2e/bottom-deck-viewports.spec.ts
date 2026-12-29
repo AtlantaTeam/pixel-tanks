@@ -19,7 +19,7 @@ for (const viewport of VIEWPORTS) {
         test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
         test('видна целиком, без горизонтального переполнения', async ({ page }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
 
             const deck = page.getByTestId('game-hud');
             await expect(deck).toBeVisible();
@@ -51,7 +51,7 @@ test.describe('Палуба — ход бота (desktop-1280)', () => {
 
     test('видна целиком и не переполняет по ширине на ходе бота', async ({ page }) => {
         test.setTimeout(60_000);
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await reachBotTurn(page);
 
         const deck = page.getByTestId('game-hud');
@@ -90,7 +90,7 @@ test.describe('Компактная палуба (#451) — mobile-390', () => {
         page,
     }) => {
         test.setTimeout(60_000);
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
 
         const deck = page.getByTestId('game-hud');
         await expect(deck).toBeVisible();
@@ -119,7 +119,7 @@ test.describe('Компактная палуба (#451) — mobile-390', () => {
         page,
     }) => {
         test.setTimeout(60_000);
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
         await expect.poll(() => weaponCount(page)).toBeGreaterThan(0);
 
@@ -133,7 +133,7 @@ test.describe('Компактная палуба (#451) — mobile-390', () => {
     test('кнопки манёвра/ОГОНЬ и стрелки селектора ≥44×44, зазор ряда манёвра ≥8px', async ({
         page,
     }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
         await expect.poll(() => weaponCount(page)).toBeGreaterThan(0);
 

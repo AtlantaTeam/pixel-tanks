@@ -1,0 +1,1704 @@
+/* Арена и витрина боевого комплекта. Общая сталь и рамки в battle.css. */
+.battle {
+    --hud-height: 100px;
+    --deck-height: 152px;
+    --chamfer: 9px;
+    --edge-space: clamp(10px, 1.8vw, 36px);
+    --battle-well: #05080bc9;
+    --plate-max: 1450px;
+    --blade: linear-gradient(90deg, transparent, var(--armor-accent), transparent);
+    background-color: var(--armor-shadow);
+    color-scheme: dark;
+}
+.battle .battle-hud {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 8;
+    transform: translateX(-50%);
+    width: min(100%, var(--plate-max));
+    min-height: var(--hud-height);
+    padding: 14px var(--edge-space) 8px;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) clamp(186px, 17vw, 248px) minmax(0, 1fr) 52px;
+    gap: clamp(6px, 0.9vw, 16px);
+    align-items: start;
+    pointer-events: none;
+}
+.battle .battle-hud > button {
+    pointer-events: auto;
+    height: 54px;
+    width: 52px;
+    margin-top: 6px;
+    padding: 0;
+}
+.battle .armor-gauge {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 70px;
+    padding: 5px 16px 5px 6px;
+    --armor-shape: polygon(
+        10px 0,
+        calc(100% - 18px) 0,
+        100% 18px,
+        100% calc(100% - 8px),
+        calc(100% - 8px) 100%,
+        8px 100%,
+        0 calc(100% - 8px),
+        0 10px
+    );
+}
+.battle .armor-gauge[data-metal='enemy'] {
+    flex-direction: row-reverse;
+    padding: 5px 6px 5px 16px;
+    --armor-shape: polygon(
+        18px 0,
+        calc(100% - 10px) 0,
+        100% 10px,
+        100% calc(100% - 8px),
+        calc(100% - 8px) 100%,
+        8px 100%,
+        0 calc(100% - 8px),
+        0 18px
+    );
+}
+.battle .armor-gauge[data-active='true']::before {
+    background: linear-gradient(
+        155deg,
+        var(--armor-accent),
+        var(--armor-edge) 58%,
+        var(--armor-deep)
+    );
+}
+.battle .gauge-badge {
+    flex: none;
+    width: 59px;
+    height: 59px;
+    display: grid;
+    place-items: center;
+    color: var(--armor-accent);
+    background:
+        var(--armor-grain),
+        linear-gradient(
+            130deg,
+            color-mix(in srgb, var(--armor-accent) 32%, var(--armor-ink)),
+            var(--armor-shadow) 80%
+        );
+    box-shadow:
+        inset 0 0 0 2px var(--armor-ink),
+        inset 0 0 0 4px color-mix(in srgb, var(--armor-accent) 25%, var(--armor-shadow));
+    clip-path: var(--armor-shape);
+}
+.battle .gauge-badge svg {
+    filter: drop-shadow(0 3px var(--armor-ink))
+        drop-shadow(0 0 7px color-mix(in srgb, currentColor 40%, transparent));
+}
+.battle .armor-gauge:not([data-pilot]) .gauge-badge path {
+    fill: currentColor;
+}
+.battle [data-pilot='0'] {
+    --armor-accent: var(--armor-green);
+}
+.battle [data-pilot='1'] {
+    --armor-accent: var(--armor-gold);
+}
+.battle [data-pilot] .gauge-badge svg {
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 2px var(--armor-ink));
+}
+.battle [data-pilot] .gauge-badge {
+    padding: 0;
+}
+.battle .battle-deck[data-assisted='true']:not([data-risk='true']) .battle-advice strong {
+    color: var(--armor-accent);
+}
+.battle [data-metal='enemy'] .gauge-badge rect {
+    fill: var(--armor-shadow);
+}
+.battle .gauge-bolt {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    background: var(--armor-stud);
+}
+.battle .gauge-info {
+    min-width: 0;
+    flex: 1;
+}
+.battle .gauge-label,
+.battle .gauge-label span {
+    display: flex;
+    align-items: baseline;
+}
+.battle .gauge-label {
+    gap: 8px;
+    justify-content: space-between;
+    font: 850 clamp(12px, 1.26vw, 19px)/1 var(--armor-font);
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+    text-shadow: 0 2px #000;
+}
+.battle .gauge-label strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 850;
+}
+.battle .gauge-label span {
+    flex-shrink: 0;
+    color: var(--armor-accent);
+    font: 850 20px/1 var(--armor-mono);
+}
+.battle .gauge-label small {
+    color: var(--armor-muted);
+    font: 700 11px/1 var(--armor-mono);
+    padding-left: 3px;
+}
+.battle .gauge-track {
+    background: var(--battle-well);
+    box-shadow: var(--armor-recess);
+    margin-top: 7px;
+    height: 17px;
+    padding: 3px;
+    position: relative;
+}
+.battle .gauge-track::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    background: repeating-linear-gradient(
+        to right,
+        transparent 0 calc(10% - 2px),
+        var(--armor-ink) calc(10% - 2px) 10%
+    );
+}
+.battle .gauge-ticks {
+    transform-origin: left center;
+    height: 100%;
+    background: linear-gradient(
+        color-mix(in srgb, var(--armor-accent) 70%, white) 0 20%,
+        var(--armor-accent) 20% 62%,
+        color-mix(in srgb, var(--armor-accent) 68%, black) 64%
+    );
+    box-shadow: 0 0 10px color-mix(in srgb, var(--armor-accent) 47%, transparent);
+}
+.battle .armor-gauge[data-critical='true'] .gauge-info {
+    --armor-accent: var(--armor-danger);
+}
+.battle .turn-crest {
+    --armor-shape: polygon(
+        0 0,
+        100% 0,
+        100% calc(100% - 22px),
+        calc(100% - 24px) 100%,
+        24px 100%,
+        0 calc(100% - 22px)
+    );
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: 91px;
+    margin-top: -14px;
+    gap: 6px;
+}
+.battle .turn-crest::after {
+    background:
+        var(--armor-grain),
+        linear-gradient(
+            to bottom,
+            color-mix(in srgb, var(--armor-accent) 16%, var(--armor-deep)),
+            var(--armor-shadow) 70%
+        );
+}
+.battle .turn-label {
+    text-align: center;
+    text-transform: uppercase;
+}
+.battle .turn-label small,
+.battle .battle-base small {
+    display: block;
+    font: 800 10px/1.35 var(--armor-mono);
+    color: var(--armor-muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.battle .turn-label strong {
+    color: var(--armor-accent);
+    display: block;
+    font: italic 950 clamp(16px, 1.55vw, 24px)/1.2 var(--armor-font);
+    text-shadow:
+        0 3px var(--armor-ink),
+        0 0 calc(11px + 10px * var(--battle-pulse))
+            color-mix(in srgb, currentColor 32%, transparent);
+}
+.battle .air-gauge {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    color: var(--armor-muted);
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: 0.045em;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.battle .air-arrow {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--armor-gold);
+}
+.battle .air-arrow b {
+    font-size: 14px;
+}
+.battle .air-gauge[data-changed='true'] {
+    color: var(--armor-gold);
+}
+
+/* Общая опорная плита. Центральный боекомплект находится в углублении. */
+.battle .battle-deck {
+    position: absolute;
+    z-index: 8;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100%, var(--plate-max));
+    padding: 0 var(--edge-space) 16px;
+    pointer-events: none;
+    display: grid;
+    justify-items: center;
+}
+.battle .battle-deck button {
+    pointer-events: auto;
+}
+.battle .battle-base {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 154px minmax(350px, 1fr) 322px clamp(172px, 17vw, 242px);
+    grid-template-areas: 'move magazine tuning fire';
+    align-items: center;
+    gap: clamp(8px, 1.1vw, 20px);
+    padding: 15px 20px 17px;
+    --armor-shape: polygon(
+        20px 0,
+        calc(100% - 20px) 0,
+        100% 20px,
+        100% calc(100% - 10px),
+        calc(100% - 10px) 100%,
+        10px 100%,
+        0 calc(100% - 10px),
+        0 20px
+    );
+}
+.battle .battle-advice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    padding: 7px 32px 9px;
+    min-height: 34px;
+    background: var(--armor-metal);
+    border-top: 2px solid var(--armor-edge);
+    clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+    color: var(--armor-muted);
+    font-size: 12px;
+    line-height: 1.25;
+}
+.battle .battle-advice strong {
+    font-family: var(--armor-font);
+    color: var(--armor-light);
+    font-weight: 750;
+}
+.battle .battle-advice b {
+    color: var(--armor-gold);
+}
+.battle .battle-deck:is([data-risk='true'], [data-last='true']) .battle-advice strong {
+    color: var(--armor-danger);
+}
+.battle .battle-tuning {
+    grid-area: tuning;
+    display: flex;
+    gap: 8px;
+}
+.battle .battle-dial,
+.battle .battle-move {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    text-align: center;
+    background: var(--battle-well);
+    border-bottom: 1px solid var(--armor-edge);
+    box-shadow: var(--armor-recess);
+    padding: 4px;
+    min-height: 68px;
+    min-width: 0;
+}
+.battle .battle-move {
+    grid-area: move;
+}
+.battle .battle-base button {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.battle .battle-base button:disabled {
+    cursor: default;
+}
+.battle .battle-dial button,
+.battle .battle-move button {
+    background: var(--armor-metal);
+    color: var(--armor-light);
+    border: 1px solid var(--armor-edge);
+    border-bottom: 4px solid var(--armor-ink);
+    box-shadow:
+        inset 0 2px #fff3,
+        0 1px var(--armor-edge);
+    font: 700 21px/1 var(--armor-mono);
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 52px;
+}
+.battle .battle-dial button:disabled,
+.battle .battle-move button:disabled {
+    opacity: 0.48;
+}
+.battle .battle-base .battle-dial small,
+.battle .battle-move small {
+    letter-spacing: 0.04em;
+    font-size: 10px;
+}
+.battle .battle-dial strong,
+.battle .battle-move b {
+    color: var(--armor-gold);
+    font: 700 21px/1.2 var(--armor-mono);
+}
+.battle .battle-move b {
+    color: var(--armor-green);
+}
+.battle .battle-base .fire-control {
+    grid-area: fire;
+    padding: 8px;
+    min-height: 75px;
+    font-size: clamp(22px, 2.24vw, 34px);
+    flex-direction: column;
+    gap: 4px;
+}
+.battle .fire-control strong {
+    font-weight: 950;
+}
+.battle .fire-control:disabled {
+    font-size: 16px;
+}
+.battle .battle-base .fire-control small {
+    color: var(--armor-light);
+    font-size: 10px;
+    text-shadow: 0 2px #8d2308;
+}
+.battle .magazine {
+    grid-area: magazine;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    min-width: 0;
+}
+.battle .charge {
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    justify-items: center;
+    grid-template-rows: 1fr 19px;
+    align-items: center;
+    min-height: 80px;
+    gap: 1px;
+    padding: 4px 2px 6px;
+    color: var(--armor-light);
+    font: 800 12px/1.1 var(--armor-font);
+    --charge-tint: var(--armor-gold);
+    background: var(--armor-rim);
+    box-shadow: 0 3px var(--armor-shadow);
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.battle .charge::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    z-index: -1;
+    background:
+        var(--armor-grain),
+        radial-gradient(
+            ellipse at 42% 33%,
+            color-mix(in srgb, var(--charge-tint) 24%, var(--armor-shadow)),
+            transparent 63%
+        ),
+        var(--armor-shadow);
+    box-shadow: var(--armor-recess);
+    clip-path: inherit;
+}
+.battle .charge[data-hull='heavy'] {
+    --charge-tint: #ff6045;
+}
+.battle .charge[data-hull='bundle'] {
+    --charge-tint: #4ffbe0;
+}
+.battle .charge[data-hull='drill'] {
+    --charge-tint: #ffb162;
+}
+.battle .charge[aria-pressed='true'],
+.battle .charge:focus-visible {
+    background: var(--charge-tint);
+    color: var(--charge-tint);
+}
+.battle .charge[aria-pressed='true']::before {
+    background:
+        var(--armor-grain),
+        radial-gradient(
+            ellipse at 42% 33%,
+            color-mix(in srgb, var(--charge-tint) 43%, var(--armor-shadow)),
+            transparent 75%
+        ),
+        var(--armor-shadow);
+    box-shadow: inset 0 0 10px color-mix(in srgb, var(--charge-tint) 40%, transparent);
+}
+.battle .charge[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 8px;
+    width: 24%;
+    height: 4px;
+    background: var(--charge-tint);
+    box-shadow: 0 0 8px var(--charge-tint);
+}
+.battle .charge:focus-visible::before {
+    inset: 5px;
+}
+.battle .charge[data-empty='true'] {
+    filter: grayscale(1) brightness(0.66);
+}
+.battle .charge-ammo {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    font: bold 13px/1 var(--armor-mono);
+}
+.battle .charge-art {
+    display: block;
+    width: min(60%, 59px);
+    margin: 4px 12px 0 0;
+    transform: rotate(-24deg);
+    filter: drop-shadow(0 3px 1px #000a);
+}
+.battle .charge-art svg {
+    width: 100%;
+    overflow: visible;
+}
+.battle .charge-name {
+    text-shadow: 0 2px #000;
+    text-transform: uppercase;
+}
+.battle .impact-note {
+    display: block;
+    pointer-events: none;
+    position: absolute;
+    left: 50%;
+    top: calc(var(--hud-height) + 32px);
+    transform: translateX(-50%);
+    color: var(--armor-light);
+    font: italic 900 clamp(16px, 2vw, 26px)/1 var(--armor-font);
+    text-transform: uppercase;
+    text-align: center;
+    text-shadow:
+        var(--armor-cast),
+        2px 0 #16101c,
+        -2px 0 #16101c,
+        0 -2px #16101c;
+    animation: battle-note 2.4s both;
+}
+.battle .impact-note b {
+    color: var(--armor-gold);
+}
+.battle .impact-note[data-rare='true'] {
+    color: var(--armor-gold);
+}
+@keyframes battle-note {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, 8px) scale(0.93);
+    }
+    10%,
+    78% {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -12px);
+    }
+}
+
+@media (hover: hover) {
+    .battle .battle-base button:not(:disabled):hover {
+        filter: brightness(1.23);
+    }
+}
+@media (max-width: 1079px) {
+    .battle {
+        --deck-height: 192px;
+    }
+    .battle .battle-base {
+        grid-template-areas: 'magazine tuning' 'magazine move';
+        grid-template-columns: minmax(0, 1fr) 316px;
+        gap: 6px 12px;
+        padding: 14px;
+    }
+    .battle .magazine {
+        align-self: stretch;
+    }
+    .battle .charge {
+        grid-template-rows: 1fr 30%;
+        font-size: 11px;
+    }
+    .battle .charge-art {
+        width: min(74%, 64px);
+        margin: 16px 0 0;
+    }
+    .battle .battle-base .fire-control {
+        grid-area: move;
+        margin-left: 162px;
+        min-height: 54px;
+    }
+    .battle .battle-base .fire-control small {
+        display: none;
+    }
+    .battle .battle-move {
+        margin-right: 164px;
+    }
+    .battle .battle-dial,
+    .battle .battle-move {
+        min-height: 54px;
+        padding: 3px;
+    }
+    .battle .battle-dial button,
+    .battle .battle-move button {
+        min-height: 44px;
+    }
+    .battle .gauge-label small,
+    .battle .gauge-bolt {
+        display: none;
+    }
+    .battle .armor-gauge {
+        gap: 7px;
+    }
+    .battle .gauge-badge {
+        width: 50px;
+        height: 56px;
+    }
+    .battle .gauge-label {
+        font-size: 12px;
+    }
+}
+@media (max-width: 759px) {
+    .battle {
+        --hud-height: 114px;
+        --deck-height: 228px;
+        --edge-space: 8px;
+    }
+    .battle .battle-hud {
+        grid-template-columns: 44px 1fr 1fr 44px;
+        grid-template-areas: 'player player enemy enemy' 'mute crest crest pause';
+        padding: 8px var(--edge-space) 4px;
+        gap: 5px;
+    }
+    .battle .battle-hud > button {
+        margin: 0;
+        width: 44px;
+        height: 44px;
+    }
+    .battle .mute-key {
+        grid-area: mute;
+    }
+    .battle .pause-key {
+        grid-area: pause;
+    }
+    .battle .armor-gauge {
+        grid-area: player;
+        padding: 5px 8px;
+        height: 54px;
+        gap: 5px;
+    }
+    .battle .armor-gauge[data-metal='enemy'] {
+        grid-area: enemy;
+        padding: 5px 8px;
+    }
+    .battle .gauge-label {
+        font-size: clamp(10px, 2.7vw, 15px);
+        gap: 4px;
+        letter-spacing: 0;
+    }
+    .battle .gauge-label span {
+        font-size: 16px;
+    }
+    .battle .gauge-badge {
+        width: 36px;
+        height: 40px;
+    }
+    .battle .gauge-badge svg {
+        width: 24px;
+        height: 24px;
+    }
+    .battle .gauge-track {
+        margin-top: 4px;
+        height: 13px;
+        padding: 2px;
+    }
+    .battle .gauge-track::after {
+        inset: 2px;
+    }
+    .battle .turn-crest {
+        grid-area: crest;
+        --armor-shape: polygon(
+            0 0,
+            100% 0,
+            100% calc(100% - 8px),
+            calc(100% - 9px) 100%,
+            9px 100%,
+            0 calc(100% - 8px)
+        );
+        min-height: 44px;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-evenly;
+        padding: 0 6px;
+        gap: 4px;
+    }
+    .battle .turn-label strong {
+        font-size: 14px;
+    }
+    .battle .air-gauge[data-changed='true']:has(.air-arrow) {
+        flex-direction: column;
+        gap: 2px;
+    }
+    .battle .air-gauge[data-changed='true']:has(.air-arrow) > svg {
+        display: none;
+    }
+    .battle .turn-label small {
+        font-size: 9px;
+    }
+    .battle .air-gauge {
+        font-size: 10px;
+        gap: 4px;
+    }
+    .battle .battle-deck {
+        padding: 0 var(--edge-space) 8px;
+    }
+    .battle .battle-advice {
+        width: 100%;
+        min-height: 32px;
+        line-height: 1.2;
+        text-align: center;
+        font-size: 10px;
+        gap: 6px;
+        padding: 6px 12px;
+    }
+    .battle .battle-advice span {
+        white-space: nowrap;
+    }
+    .battle .battle-base {
+        grid-template-areas: 'magazine magazine' 'tuning tuning' 'move fire';
+        grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+        gap: 6px;
+        padding: 10px 8px;
+        --armor-shape: polygon(
+            8px 0,
+            calc(100% - 8px) 0,
+            100% 8px,
+            100% calc(100% - 8px),
+            calc(100% - 8px) 100%,
+            8px 100%,
+            0 calc(100% - 8px),
+            0 8px
+        );
+    }
+    .battle .charge {
+        min-height: 64px;
+        grid-template-rows: 36px 16px;
+        padding: 4px 2px 6px;
+        font-size: 10px;
+    }
+    .battle .charge-art {
+        margin: 4px 10px 0 0;
+        width: min(55%, 45px);
+    }
+    .battle .charge-ammo {
+        top: 5px;
+        right: 6px;
+        font-size: 12px;
+    }
+    .battle .battle-move {
+        margin: 0;
+    }
+    .battle .battle-base .fire-control {
+        grid-area: fire;
+        min-height: 51px;
+        margin: 0;
+    }
+    .battle .battle-tuning {
+        gap: 6px;
+    }
+    .battle .battle-dial strong,
+    .battle .battle-move b {
+        font-size: 17px;
+    }
+    .battle .impact-note {
+        top: calc(var(--hud-height) + 22px);
+        font-size: 15px;
+        width: 95%;
+    }
+}
+@media (max-width: 380px) {
+    .battle .gauge-badge,
+    .battle .air-gauge:has(.air-arrow) > svg {
+        display: none;
+    }
+    .battle .turn-label strong {
+        font-size: clamp(11px, 3.55vw, 13px);
+        white-space: nowrap;
+    }
+    .battle .air-gauge:has(.air-arrow) {
+        flex-direction: column;
+        font-size: 9px;
+        gap: 2px;
+    }
+    .battle .battle-base .battle-dial small,
+    .battle .battle-move small {
+        font-size: 8px;
+        letter-spacing: 0;
+    }
+    .battle .battle-dial strong {
+        font-size: 15px;
+    }
+    .battle .battle-advice {
+        font-size: 9px;
+    }
+    .battle .battle-advice span:last-child {
+        display: none;
+    }
+    .battle .charge {
+        font-size: 9px;
+    }
+}
+@media (max-height: 536px) and (min-width: 550px) {
+    .battle {
+        --hud-height: 60px;
+        --deck-height: 102px;
+        --edge-space: 5px;
+    }
+    .battle .battle-hud {
+        grid-template-columns: 44px minmax(0, 1fr) 126px minmax(0, 1fr) 44px;
+        grid-template-areas: 'mute player crest enemy pause';
+        gap: 5px;
+        padding: 5px;
+    }
+    .battle .battle-hud > button,
+    .battle .armor-gauge[data-metal] {
+        height: 44px;
+        margin: 0;
+        padding: 4px 8px;
+        min-height: 44px;
+    }
+    .battle .battle-hud > button {
+        width: 44px;
+        padding: 0;
+    }
+    .battle .turn-crest {
+        grid-area: crest;
+        margin: 0;
+        min-height: 44px;
+        display: grid;
+        gap: 1px;
+    }
+    .battle .turn-label strong {
+        font-size: 12px;
+    }
+    .battle .gauge-badge,
+    .battle .turn-label small,
+    .battle .gauge-bolt,
+    .battle .gauge-label small,
+    .battle .battle-base .fire-control small,
+    .battle .battle-advice span {
+        display: none;
+    }
+    .battle .gauge-label span {
+        font-size: 14px;
+    }
+    .battle .gauge-track {
+        height: 12px;
+        margin-top: 3px;
+    }
+    .battle .battle-base {
+        grid-template-areas: 'magazine tuning move fire';
+        grid-template-columns: minmax(180px, 1fr) 282px 94px minmax(80px, 15%);
+        padding: 7px;
+        gap: 5px;
+    }
+    .battle .magazine {
+        gap: 2px;
+    }
+    .battle .charge {
+        min-height: 50px;
+        min-width: 44px;
+        grid-template-rows: 1fr;
+    }
+    .battle .charge-name,
+    .battle .battle-move span {
+        display: none;
+    }
+    .battle .charge-art {
+        margin: 9px 0 0;
+        width: min(68%, 44px);
+    }
+    .battle .charge-ammo {
+        top: 3px;
+        right: 4px;
+        font-size: 10px;
+    }
+    .battle .battle-base .fire-control {
+        grid-area: fire;
+        margin: 0;
+        min-height: 52px;
+        font-size: 16px;
+    }
+    .battle .battle-tuning {
+        gap: 3px;
+    }
+    .battle .battle-move {
+        margin: 0;
+        grid-template-columns: 1fr 1fr;
+    }
+    .battle .battle-dial strong {
+        font-size: 16px;
+    }
+    .battle .battle-dial small {
+        font-size: 9px;
+    }
+    .battle .battle-deck {
+        padding: 0 4px 5px;
+    }
+    .battle .battle-advice {
+        width: auto;
+        min-height: 22px;
+        font-size: 10px;
+        padding: 4px 20px;
+    }
+    .battle .impact-note {
+        top: 70px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .battle .impact-note {
+        animation: battle-note-calm 2.4s both;
+    }
+}
+@keyframes battle-note-calm {
+    0%,
+    95% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .battle .gauge-ticks {
+        transition: transform 330ms cubic-bezier(0.12, 0.75, 0.32, 1);
+    }
+    .battle .charge-art {
+        transition: transform 170ms ease-out;
+    }
+    .battle .charge[aria-pressed='true'] .charge-art {
+        transform: rotate(-30deg) translateY(-2px);
+    }
+    .battle .armor-gauge[data-critical='true'] .gauge-label span {
+        animation: battle-warning 1.8s ease-in-out infinite alternate;
+    }
+}
+@keyframes battle-warning {
+    to {
+        text-shadow: 0 0 10px var(--armor-danger);
+    }
+}
+
+/* Слой над полем и панели в витрине. */
+.battle [role='dialog'] {
+    background: radial-gradient(ellipse at center, #04060c66, #000a);
+    backdrop-filter: blur(3px);
+    padding: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+.battle .battle-dialog {
+    width: min(100%, 520px);
+    max-width: none;
+    padding: clamp(16px, 3vw, 26px);
+    border: 0;
+    background: none;
+    box-shadow: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--armor-edge) var(--armor-deep);
+    --armor-shape: polygon(
+        15px 0,
+        calc(100% - 15px) 0,
+        100% 15px,
+        100% calc(100% - 15px),
+        calc(100% - 15px) 100%,
+        15px 100%,
+        0 calc(100% - 15px),
+        0 15px
+    );
+}
+.battle .battle-dialog::before {
+    background: var(--armor-rim);
+}
+.battle .battle-dialog::after {
+    inset: 3px;
+    background:
+        var(--armor-stud) left 6px top 6px/9px 9px no-repeat,
+        var(--armor-stud) right 6px top 6px/9px 9px no-repeat,
+        var(--armor-stud) left 6px bottom 6px/9px 9px no-repeat,
+        var(--armor-stud) right 6px bottom 6px/9px 9px no-repeat,
+        var(--armor-metal);
+}
+.battle .battle-dialog .armor-title {
+    font-size: clamp(28px, 5vw, 46px);
+}
+.battle .battle-dialog .armor-fire {
+    width: 100%;
+    margin-top: 14px;
+    font-size: clamp(18px, 4vw, 25px);
+}
+.battle .battle-dialog .armor-key {
+    padding-inline: 10px;
+    font-size: 13px;
+}
+.battle .battle-modal-head,
+.battle .battle-modal-actions,
+.battle .battle-locales,
+.battle .battle-difficulty > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-content: space-between;
+}
+.battle .battle-modal-actions {
+    margin-top: 14px;
+}
+.battle .battle-modal-actions > *:not([aria-label]),
+.battle .battle-difficulty button {
+    flex: 1;
+}
+.battle .battle-dialog .battle-difficulty button {
+    font-size: clamp(10px, 2.4vw, 13px);
+    padding-inline: 4px;
+}
+.battle .battle-difficulty small {
+    font-size: 11px;
+}
+.battle .battle-switches,
+.battle .battle-manual {
+    margin-block: 14px;
+    background: var(--battle-well);
+    box-shadow: var(--armor-recess);
+    padding: 12px 14px;
+    color: var(--armor-muted);
+    font-size: 13px;
+    line-height: 1.55;
+}
+.battle .battle-pause .battle-switches > div {
+    gap: 3px;
+    margin-top: 0;
+    border-color: var(--armor-face);
+}
+.battle .battle-switches :is(button, a) {
+    min-height: 44px;
+}
+.battle .battle-switches > strong,
+.battle .battle-difficulty strong,
+.battle .battle-locales strong,
+.battle .battle-manual strong {
+    color: var(--armor-gold);
+    font: 850 12px/1.3 var(--armor-font);
+    letter-spacing: 0.065em;
+    text-transform: uppercase;
+}
+.battle .battle-difficulty > div + div {
+    margin-block: 8px 14px;
+    gap: 4px;
+}
+.battle .battle-locales strong {
+    margin-right: auto;
+}
+.battle .battle-result {
+    width: min(100%, 620px);
+    text-align: center;
+}
+.battle .battle-summary {
+    --result: var(--armor-gold);
+}
+.battle .battle-summary[data-outcome='victory'] {
+    --result: var(--armor-green);
+}
+.battle .battle-summary[data-outcome='defeat'] {
+    --result: var(--armor-purple);
+}
+.battle .battle-summary > .armor-title {
+    color: var(--result);
+    margin: 4px 0 20px;
+}
+.battle .battle-result dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px 0;
+    background: var(--battle-well);
+    box-shadow: var(--armor-recess);
+}
+.battle .battle-result dl div + div {
+    border-left: 1px solid var(--armor-face);
+}
+.battle .battle-result dt {
+    color: var(--armor-muted);
+    font: 800 11px/1.4 var(--armor-font);
+    text-transform: uppercase;
+}
+.battle .battle-result dd {
+    color: var(--armor-light);
+    font: 700 23px/1.2 var(--armor-mono);
+}
+.battle .shot-comic {
+    cursor: pointer;
+    display: block;
+    width: 100%;
+    margin-bottom: 6px;
+}
+.battle .shot-comic canvas {
+    width: 100%;
+    height: auto;
+    border: 2px solid var(--armor-edge);
+    box-shadow: 0 3px var(--armor-ink);
+    transform: rotate(-1.3deg);
+}
+.battle .shot-comic:hover canvas {
+    border-color: var(--armor-gold);
+}
+.battle .shot-comic span,
+.battle .battle-share {
+    font: 700 13px/1 var(--armor-mono);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+    color: var(--armor-gold);
+}
+.battle .battle-share {
+    margin-top: 8px;
+    color: var(--armor-light);
+}
+.battle .battle-share:hover {
+    color: var(--armor-accent);
+}
+.battle .battle-result input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    background: var(--armor-shadow);
+}
+/* Рация. Поле резервируется под самую длинную реплику до начала печати. */
+.battle .battle-reply {
+    --armor-accent: var(--armor-purple);
+    --armor-rim: linear-gradient(
+        145deg,
+        var(--armor-purple),
+        var(--armor-edge) 66%,
+        var(--armor-deep)
+    );
+    position: absolute;
+    top: var(--radio-y) !important;
+    left: var(--radio-x) !important;
+    translate: none;
+    max-width: none;
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    grid-template-rows: 18px 1fr;
+    align-items: center;
+    column-gap: 12px;
+    padding: 8px 14px 8px 9px;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    animation: none;
+    text-align: left;
+    contain: layout style;
+    visibility: hidden;
+}
+.battle .battle-reply[data-on-air] {
+    visibility: visible;
+}
+.battle .battle-reply [data-bot-portrait] {
+    grid-row: 1 / -1;
+    display: block;
+    width: 100%;
+    max-height: 100%;
+    object-fit: cover;
+    box-shadow: var(--armor-recess);
+    background:
+        repeating-linear-gradient(0deg, #06031642 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at 60% 70%, #f5dcff, #ae49f8 39%, #450d73 72%, #190832);
+    clip-path: var(--armor-shape);
+    image-rendering: pixelated;
+}
+.battle .battle-reply > div {
+    color: var(--armor-accent);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: 800 10px/1 var(--armor-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+}
+.battle .battle-reply > div::after {
+    content: '';
+    margin-inline-start: auto;
+    margin-right: 1px;
+    width: 22px;
+    height: 10px;
+    background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px);
+    clip-path: polygon(
+        0 75%,
+        22% 75%,
+        22% 50%,
+        44% 50%,
+        44% 32%,
+        67% 32%,
+        67% 17%,
+        91% 17%,
+        91% 0,
+        100% 0,
+        100% 100%,
+        0 100%
+    );
+}
+.battle .battle-reply > p {
+    align-self: start;
+    color: var(--armor-light);
+    font: 700 13px/1.35 var(--armor-mono);
+    text-shadow: 0 2px var(--armor-ink);
+    margin-top: 5px;
+}
+.battle .battle-reply > p > span {
+    display: block;
+    width: max-content;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .battle .battle-reply[data-on-air] > p > span {
+        animation-name: radio-print;
+        animation-fill-mode: both;
+    }
+    @keyframes radio-print {
+        from {
+            clip-path: inset(0 100% 0 0);
+        }
+        to {
+            clip-path: inset(0);
+        }
+    }
+}
+.battle .battle-reply[data-on-air='compact'] {
+    grid-template-columns: 74px 1fr;
+    grid-template-rows: 15px 1fr;
+    column-gap: 8px;
+    padding: 8px 12px 8px 8px;
+}
+.battle .battle-reply[data-on-air='compact'] > p {
+    font-size: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .battle .battle-reply[data-on-air] {
+        animation: battle-radio-in 155ms ease-out;
+    }
+    @keyframes battle-radio-in {
+        from {
+            transform: translateY(7px);
+            opacity: 0;
+        }
+    }
+}
+.battle [data-metal='enemy'] .gauge-label {
+    flex-direction: row-reverse;
+}
+.battle[data-intensity='calm'] {
+    --battle-pulse: 0 !important;
+}
+.battle[data-intensity='calm'] .armor-gauge .gauge-label span {
+    animation: none;
+}
+.battle .hud-music {
+    position: absolute;
+    top: 91px;
+    right: var(--edge-space);
+    display: flex;
+    pointer-events: auto;
+    width: 216px;
+    --armor-cut: 7px;
+}
+.battle .hud-music aside {
+    color: var(--armor-light);
+    border: 0;
+    background: none;
+    text-shadow: 0 2px var(--armor-ink);
+}
+.battle .hud-music a svg {
+    fill: var(--armor-gold);
+    width: 20px;
+    height: 20px;
+    filter: drop-shadow(0 2px 0 var(--armor-ink));
+}
+.battle .hud-music a .text-primary {
+    color: var(--armor-gold);
+}
+.battle .hud-music button {
+    background: linear-gradient(transparent, var(--armor-edge), transparent) 0 center / 2px 76%
+        no-repeat;
+}
+.battle .hud-music:is(:hover, :focus-within) {
+    filter: var(--armor-drop) brightness(1.18);
+}
+@media (min-width: 760px) and (max-width: 865px) {
+    .battle .gauge-badge {
+        width: 37px;
+        height: 45px;
+    }
+    .battle .gauge-badge svg {
+        width: 24px;
+    }
+    .battle .gauge-label {
+        font-size: 10px;
+        gap: 3px;
+    }
+    .battle .gauge-label span {
+        font-size: 17px;
+    }
+    .battle .battle-hud {
+        gap: 5px;
+    }
+}
+@media (max-width: 759px) {
+    .battle .battle-advice {
+        min-height: 36px;
+    }
+    .battle .battle-hud:has(.hud-music) {
+        /* Пульт и пауза во втором ряду. Сверху остаются две равные половины. */
+        grid-template-columns: 44px 44px repeat(2, minmax(0, 1fr)) 44px 44px;
+        grid-template-areas: 'player player player enemy enemy enemy' 'mute crest crest crest music pause';
+    }
+}
+@media (max-height: 536px) and (min-width: 550px) {
+    .battle .battle-hud:has(.hud-music) {
+        grid-template-columns: 44px minmax(0, 1fr) 126px minmax(0, 1fr) 44px 44px;
+        grid-template-areas: 'mute player crest enemy music pause';
+    }
+}
+@media (max-width: 759px), (max-height: 536px) {
+    .battle .hud-music {
+        position: relative;
+        inset: auto;
+        grid-area: music;
+        width: 44px;
+    }
+}
+@media (max-height: 536px) and (min-width: 550px) {
+    .battle .battle-hud:has(.hud-music) {
+        grid-template-columns: 44px minmax(0, 1fr) 126px minmax(0, 1fr) 44px 44px;
+        grid-template-areas: 'mute player crest enemy music pause';
+    }
+    .battle .hud-music {
+        position: static;
+        grid-area: music;
+        width: 44px;
+    }
+    .battle .battle-advice {
+        min-height: 22px;
+    }
+}
+@media (max-width: 380px) {
+    .battle .battle-pause {
+        padding-inline: 14px;
+    }
+    .battle .battle-modal-actions .armor-key {
+        font-size: 11px;
+    }
+    .battle .battle-difficulty small {
+        font-size: 9px;
+    }
+}
+.battle.armor-showcase {
+    padding: clamp(8px, 2vw, 24px);
+}
+.battle.armor-showcase > .armor-plate {
+    display: grid;
+    gap: 18px;
+    padding: clamp(14px, 3vw, 30px);
+}
+.battle.armor-showcase .armor-title {
+    font-size: clamp(24px, 4vw, 36px);
+}
+.battle.armor-showcase .charge {
+    cursor: pointer;
+}
+.battle.armor-showcase .charge:disabled {
+    cursor: default;
+}
+.battle .charge[data-empty='true'][aria-pressed='true'] {
+    filter: none;
+}
+.battle .battle-base .armor-studs {
+    inset: 6px;
+}
+@media (max-width: 380px) {
+    .battle.armor-showcase .magazine {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+.battle .battle-invite {
+    pointer-events: none;
+    position: absolute;
+    bottom: calc(100% + 13px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--armor-light);
+    font: 750 13px/1.3 var(--armor-mono);
+    white-space: nowrap;
+    text-shadow:
+        0 2px 2px #000,
+        0 -1px 3px #000,
+        2px 0 3px #000,
+        -2px 0 3px #000;
+}
+.battle .battle-invite::before,
+.battle .battle-invite::after {
+    content: '';
+    width: 28px;
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--armor-gold));
+}
+.battle .battle-invite::after {
+    transform: scaleX(-1);
+}
+@media (max-height: 540px) {
+    .battle .battle-invite {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .battle .battle-invite {
+        animation: battle-instruction 8s both;
+    }
+    .battle .battle-hud {
+        animation: battle-hud-in 0.48s cubic-bezier(0.15, 0.83, 0.08, 1.08);
+    }
+    .battle .battle-deck {
+        animation: battle-deck-in 0.53s cubic-bezier(0.15, 0.83, 0.08, 1.08);
+    }
+    .battle .battle-summary > .armor-title {
+        animation: battle-outcome 0.37s cubic-bezier(0.16, 0.76, 0.25, 1.25);
+    }
+}
+@keyframes battle-hud-in {
+    from {
+        transform: translate(-50%, -108%);
+    }
+    to {
+        transform: translate(-50%, 0);
+    }
+}
+@keyframes battle-deck-in {
+    from {
+        transform: translate(-50%, 110%);
+    }
+    to {
+        transform: translate(-50%, 0);
+    }
+}
+@keyframes battle-instruction {
+    0%,
+    8% {
+        opacity: 0;
+    }
+    13%,
+    89% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+@keyframes battle-outcome {
+    from {
+        transform: scale(1.48) rotate(-5deg);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+/* Колонки палубы и HUD на витрину не переносятся. */
+.battle.armor-showcase .magazine,
+.battle.armor-showcase .armor-gauge {
+    grid-area: auto;
+}
+.battle.armor-showcase > .armor-plate {
+    grid-template-columns: minmax(0, 1fr);
+}
+.battle.armor-showcase .gauge-label {
+    font-size: clamp(10px, 1.15vw, 16px);
+}
+@media (min-width: 760px) and (max-width: 960px) {
+    .battle.armor-showcase .gauge-label small {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .battle [role='dialog']:has(.battle-result) {
+        animation: battle-curtain 340ms ease-out;
+    }
+    @keyframes battle-curtain {
+        from {
+            opacity: 0;
+        }
+    }
+}
+.battle .battle-hud[data-knockout='victory'] .turn-crest {
+    --armor-accent: var(--armor-gold);
+}
+.battle .battle-hud[data-knockout='defeat'] .turn-crest {
+    --armor-accent: var(--armor-danger);
+}
+.battle .battle-hud[data-knockout] ~ .battle-deck {
+    opacity: 0;
+}
+.battle:has(.battle-hud[data-knockout]) :is([data-testid='arena-turn-ring'], .battle-reply) {
+    visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .battle .battle-hud[data-knockout] ~ .battle-deck {
+        transition: opacity 310ms;
+    }
+}
+
+.battle .battle-hit {
+    display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .battle:not([data-intensity='calm']) .battle-hit {
+        display: block;
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        background: linear-gradient(
+            90deg,
+            var(--armor-accent),
+            transparent 9%,
+            transparent 91%,
+            var(--armor-accent)
+        );
+        animation: armor-impact 410ms ease-out;
+    }
+    @keyframes armor-impact {
+        from {
+            opacity: 0.42;
+        }
+    }
+}
+
+/* Слой ожидания не влияет на размеры игрового поля. */
+.battle:has(.game-canvas[data-engine-mode]) [data-loading] {
+    display: none;
+}
+.battle .battle-hud .battle-sound-note {
+    display: none;
+}
+@media (max-width: 759px) and (min-height: 585px) {
+    .battle .battle-hud .battle-sound-note {
+        display: flex;
+        z-index: 1;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: var(--edge-space);
+        padding: 8px 12px;
+        max-width: calc(100vw - 28px);
+        font: 750 12px/1.26 var(--armor-font);
+        color: var(--armor-gold);
+        background: linear-gradient(90deg, transparent, #080b17bb), var(--armor-metal);
+        box-shadow:
+            inset 0 2px var(--armor-edge),
+            inset 0 -3px var(--armor-ink);
+        clip-path: var(--armor-shape);
+        pointer-events: none;
+        animation: none;
+    }
+    .battle .battle-sound-note > span + span {
+        color: var(--armor-muted);
+        font-weight: 550;
+        font-size: 10px;
+    }
+}
+.battle [data-testid='gesture-overlay'] {
+    --color-accent: var(--armor-green);
+    --color-danger: var(--armor-danger);
+}
+.battle [data-testid='arena-turn-ring'] {
+    box-shadow:
+        inset 0 0 0 2px var(--armor-violet),
+        inset 0 0 25px #bf66f53d;
+}
+.battle .battle-invite-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+.battle .battle-dialog .battle-invite-links .armor-key {
+    padding-inline: 6px;
+    font-size: clamp(11px, 3vw, 14px);
+}
+.battle .battle-invite-links svg {
+    flex: none;
+}
+.battle .battle-invite-copy {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    text-align: left;
+    font: 600 12px/1.38 var(--armor-font);
+    color: var(--armor-gold);
+}
+.battle .battle-invite-copy input {
+    border: 2px solid var(--armor-edge);
+    box-shadow: var(--armor-recess);
+    font: 600 14px/1.25 var(--armor-mono);
+    color: var(--armor-light);
+    padding: 6px 12px;
+    cursor: text;
+}
+.battle .battle-share.armor-key {
+    width: 100%;
+    color: var(--armor-gold);
+}
+@media (max-height: 550px) and (min-width: 680px) {
+    .battle .battle-result:has(.battle-invite-links) {
+        width: min(94vw, 980px);
+    }
+    .battle .battle-summary:has(.battle-invite-links) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        column-gap: 18px;
+        row-gap: 8px;
+    }
+    .battle .battle-summary:has(.battle-invite-links) h2 {
+        grid-column: 1/-1;
+        font-size: 25px;
+        margin-block: 0 6px;
+    }
+    .battle .battle-summary:has(.battle-invite-links) > div:has(.shot-comic) {
+        grid-column: 1;
+        grid-row: 2/6;
+    }
+    .battle .battle-summary:has(.battle-invite-links) > :not(h2, div:has(.shot-comic), label) {
+        grid-column: 2;
+        margin: 0;
+    }
+    .battle .battle-summary:has(.battle-invite-links) dl {
+        padding: 6px 0;
+    }
+    .battle .battle-summary:has(.battle-invite-links) .armor-fire {
+        min-height: 46px;
+    }
+    .battle .battle-summary .battle-invite-copy {
+        grid-column: span 2;
+        margin-top: 0;
+        gap: 4px;
+    }
+}
+.battle:not(:has(.game-canvas[data-engine-mode])) .battle-sound-note {
+    visibility: hidden;
+}
+
+/* Реванш возвращает на своё поле. Пояснение под сменой мира показывает,
+   куда ведёт соседняя кнопка, ещё до нажатия. */
+.battle .battle-route {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    column-gap: 9px;
+}
+.battle .battle-result .battle-route .armor-fire {
+    min-width: 0;
+    padding-inline: 5px;
+    font-size: clamp(16px, 4.2vw, 24px);
+}
+.battle .battle-result .battle-travel {
+    flex-direction: column;
+    letter-spacing: -0.02em;
+    padding: 6px 3px;
+    font-size: clamp(12px, 3.2vw, 15px);
+    gap: 4px;
+    min-height: 46px;
+}
+.battle .battle-travel small {
+    color: var(--armor-gold);
+    font-size: 0.83em;
+}
+.battle .battle-modal-actions:has(.battle-travel) {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr 0.85fr;
+    align-items: stretch;
+    gap: 6px;
+}
+.battle .battle-modal-actions:has(.battle-travel) .armor-key {
+    padding-inline: 3px;
+    font-size: clamp(11px, 3vw, 14px);
+}
+
+/* Цвет стали отражает свет арены. Для миров в ожидании рисунка
+   остаётся исходная палитра гор. */
+.battle[data-world='moon'][data-sky='day'] {
+    --armor-shadow: #050e20;
+    --armor-deep: #0c1a2c;
+    --armor-steel: #182f4b;
+    --armor-face: #2b4668;
+    --armor-edge: #5988b7;
+    --armor-shine: #aef7ff;
+    --armor-muted: #b1d5e9;
+}
+.battle[data-world='city'] {
+    --armor-shadow: #0e0a1f;
+    --armor-deep: #19112f;
+    --armor-steel: #2b1f47;
+    --armor-face: #433164;
+    --armor-edge: #8268a7;
+    --armor-shine: #e8c8ff;
+    --armor-muted: #d7c6f5;
+}

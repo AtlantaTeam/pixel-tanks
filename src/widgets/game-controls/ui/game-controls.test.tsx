@@ -9,6 +9,7 @@ import { GameControls } from './game-controls';
 function renderDeck() {
     const gameApiRef = createRef<TGameCanvasHandle>();
     (gameApiRef as { current: TGameCanvasHandle }).current = {
+        dispatch: vi.fn(),
         fire: vi.fn(),
         moveLeft: vi.fn(),
         moveRight: vi.fn(),

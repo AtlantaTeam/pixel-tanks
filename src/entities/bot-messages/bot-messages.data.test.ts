@@ -1,8 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { BOT_REPLIES } from './bot-messages.data';
+import { BOT_REPLIES, BOT_REPLIES_BY_LOCALE } from './bot-messages.data';
 import { EBotReplyCategory } from './t-bot-reply';
 
 describe('bot-messages', () => {
+    it('каждой реплике соответствует английская реплика той же категории', () => {
+        const english = BOT_REPLIES_BY_LOCALE.en;
+        expect(english).toHaveLength(BOT_REPLIES.length);
+        BOT_REPLIES.forEach((reply, index) => {
+            expect(english[index].category).toBe(reply.category);
+            expect(english[index].text).toMatch(/[a-z]/i);
+            expect(english[index].text).not.toBe(reply.text);
+        });
+    });
+
     it('has at least 15 replies', () => {
         expect(BOT_REPLIES.length).toBeGreaterThanOrEqual(15);
     });

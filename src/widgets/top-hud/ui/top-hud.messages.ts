@@ -1,0 +1,40 @@
+import type { TDictionary } from '@/shared/lib/i18n';
+
+export const HUD_TEXT = {
+    firing: { ru: 'ВЫСТРЕЛ', en: 'FIRING' },
+    enemy: { ru: 'ХОД СОПЕРНИКА', en: 'ENEMY TURN' },
+    player: { ru: 'ТВОЙ ХОД', en: 'YOUR TURN' },
+    maximum: { ru: 'МАКС', en: 'MAX' },
+    unmute: { ru: 'Включить звук', en: 'Unmute' },
+    mute: { ru: 'Выключить звук', en: 'Mute' },
+    pause: { ru: 'Пауза', en: 'Pause' },
+    wind: { ru: 'Ветер', en: 'Wind' },
+    windApprox: { ru: 'грубая сила ветра', en: 'estimated wind strength' },
+    left: { ru: 'влево', en: 'left' },
+    right: { ru: 'вправо', en: 'right' },
+    windValue: {
+        ru: 'Ветер {direction}, сила {value} из {max}',
+        en: 'Wind to the {direction}, strength {value} of {max}',
+    },
+    storm: {
+        ru: 'Буря сменила ветер: теперь {direction}, сила {value} из {max}',
+        en: 'Storm! Wind now blows {direction}, strength {value} of {max}',
+    },
+    freezeNote: {
+        ru: 'Твои числа заморожены до конца хода соперника',
+        en: 'Your aim and power stay locked until your turn.',
+    },
+    frozen: { ru: 'Заморожено', en: 'Locked' },
+    frozenShort: { ru: 'Замор.', en: 'Locked' },
+    angle: { ru: 'Угол', en: 'Angle' },
+    angleLocked: { ru: 'Угол · заморожен', en: 'Angle · locked' },
+    angleDown: { ru: 'Угол меньше', en: 'Lower angle' },
+    angleUp: { ru: 'Угол больше', en: 'Raise angle' },
+    power: { ru: 'Сила', en: 'Power' },
+    powerDown: { ru: 'Сила меньше', en: 'Less power' },
+    powerUp: { ru: 'Сила больше', en: 'More power' },
+    ammo: { ru: 'Снаряды', en: 'Ammo' },
+    rounds: { ru: 'снарядов', en: 'rounds' },
+    moves: { ru: 'Ходы', en: 'Moves' },
+    maneuvers: { ru: 'ходов манёвра', en: 'moves' },
+} satisfies TDictionary;

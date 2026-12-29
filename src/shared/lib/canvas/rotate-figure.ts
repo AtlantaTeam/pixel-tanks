@@ -36,7 +36,10 @@ export const rotateFigure = (
     return { angle, transformer };
 };
 
-export const transformPoint = (point: TCoords, matrix: DOMMatrix) => ({
+export const transformPoint = (
+    point: TCoords,
+    matrix: Pick<DOMMatrix, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>,
+) => ({
     x: floor(matrix.a * point.x + matrix.c * point.y + matrix.e),
     y: floor(matrix.b * point.x + matrix.d * point.y + matrix.f),
 });

@@ -57,7 +57,7 @@ const HEIGHT_VIEWPORTS = [
 async function playThroughAllPhases(
     page: Page,
 ): Promise<{ heights: Record<string, number>; hpWidths: Record<string, number> }> {
-    await page.goto('/game?seed=42');
+    await page.goto('/game?look=classic&seed=42');
     await expect(page.getByTestId('top-hud')).toBeVisible();
     await expect.poll(() => weaponCount(page)).toBeGreaterThan(0);
 
@@ -141,7 +141,7 @@ test.describe('Ширина ячеек и координаты кнопок ± �
     test.use({ viewport: { width: 390, height: 844 } });
 
     test('кнопка «+» угла не ездит при смене числа знаков значения', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
 
         const plusButton = page.getByRole('button', { name: 'Угол больше' });
@@ -178,7 +178,7 @@ test.describe('Ширина ячеек и координаты кнопок ± �
     test('кнопка «+» силы не ездит при спуске к одному знаку и выходе на потолок POWER_MAX', async ({
         page,
     }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
 
         const plusButton = page.getByRole('button', { name: 'Сила больше' });
@@ -224,7 +224,7 @@ test.describe('Ширина ячеек и координаты кнопок ± �
     test('кнопки ± компактны (32–36px), тач-цель ≥44 с зазором ≥8px до соседней', async ({
         page,
     }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
 
         const minus = page.getByRole('button', { name: 'Угол меньше' });
@@ -278,7 +278,7 @@ test.describe('Ширина ячеек и координаты кнопок ± �
     });
 
     test('иконки mute/пауза сохраняют тач-цель ≥44×44', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('game-hud')).toBeVisible();
 
         const mobile = page.getByTestId('top-hud-mobile');
@@ -291,7 +291,7 @@ test.describe('Ширина ячеек и координаты кнопок ± �
     });
 
     test('обе HP-карточки одинаковой ширины и не зависят от значения', async ({ page }) => {
-        await page.goto('/game?seed=42');
+        await page.goto('/game?look=classic&seed=42');
         await expect(page.getByTestId('top-hud')).toBeVisible();
 
         // HP-карточки — flex-1: делят ряд поровну, ширина не зависит от числа HP.
@@ -387,7 +387,7 @@ async function desktopHudHeight(page: Page): Promise<number> {
  * тестах, которые могли бы разойтись по состоянию.
  */
 async function desktopPlayThroughAllPhases(page: Page): Promise<TDesktopSample[]> {
-    await page.goto('/game?seed=42');
+    await page.goto('/game?look=classic&seed=42');
     await expect(page.getByTestId('game-hud')).toBeVisible();
     await expect.poll(() => weaponCount(page)).toBeGreaterThan(0);
 
@@ -496,7 +496,7 @@ for (const viewport of DESKTOP_VIEWPORTS) {
         test('бейдж заморозки не пересекает ни одну ячейку телеметрии на ходе соперника', async ({
             page,
         }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
             await reachBotTurn(page);
 
             const badge = page.getByTestId('top-hud-desktop').getByTestId('freeze-badge');
@@ -522,7 +522,7 @@ for (const viewport of DESKTOP_VIEWPORTS) {
         test('полоса панели остаётся высотой 78px на xl сразу после старта (перенос элементов не возникает)', async ({
             page,
         }) => {
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
             await expect(page.getByTestId('top-hud-desktop')).toBeVisible();
 
             expect(Math.round(await desktopHudHeight(page))).toBe(78);

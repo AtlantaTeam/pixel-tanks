@@ -25,6 +25,8 @@ export default defineConfig({
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {
         baseURL: E2E_URL,
+        // Классические сценарии используют русские доступные имена кнопок.
+        locale: 'ru-RU',
         trace: 'on-first-retry',
     },
     // В CI e2e сертифицирует ПРОД-сборку (`next start`), а не dev: прод-гейт первым чеком

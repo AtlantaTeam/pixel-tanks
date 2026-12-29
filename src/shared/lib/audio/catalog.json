@@ -1,0 +1,92 @@
+{
+    "menu": {
+        "title": "Главное меню",
+        "author": "Андрей",
+        "link": "/audio/game-menu.mp3",
+        "file": "/audio/game-menu.mp3",
+        "bpm": 100,
+        "cue": 1.28,
+        "mood": "Оригинал 2021 года",
+        "moment": "Меню и профиль"
+    },
+    "battle": {
+        "title": "Танковый бой",
+        "author": "Андрей",
+        "link": "/audio/gameplay.mp3",
+        "file": "/audio/gameplay.mp3",
+        "bpm": 121,
+        "cue": 2.8,
+        "mood": "Оригинал 2021 года",
+        "moment": "Классический бой"
+    },
+    "hope": {
+        "title": "Скоро победим",
+        "author": "Astra",
+        "link": "/audio/dj/hope-lead.mp3",
+        "file": "/audio/dj/hope-{layer}.mp3",
+        "bpm": 125,
+        "mood": "Тёплые клавиши и звонкое эхо",
+        "moment": "Главная и профиль",
+        "gain": 1.035
+    },
+    "acid": {
+        "title": "Кислота",
+        "author": "Astra",
+        "link": "/audio/dj/acid-bass.mp3",
+        "file": "/audio/dj/acid-{layer}.mp3",
+        "bpm": 140,
+        "mood": "Пружинистый бас с глиссандо",
+        "moment": "Закат и мастерская",
+        "gain": 1.08
+    },
+    "desert": {
+        "title": "Пустыня",
+        "author": "Astra",
+        "link": "/audio/dj/desert-lead.mp3",
+        "file": "/audio/dj/desert-{layer}.mp3",
+        "bpm": 125,
+        "mood": "Ленивый свинг и ручные барабаны",
+        "moment": "Дневной бой",
+        "gain": 1.08
+    },
+    "night": {
+        "title": "Ночь",
+        "author": "Astra",
+        "link": "/audio/dj/night-harmony.mp3",
+        "file": "/audio/dj/night-{layer}.mp3",
+        "bpm": 140,
+        "mood": "Глубокий саб и стеклянные огни",
+        "moment": "Ночной бой",
+        "gain": 1.02
+    },
+    "steel": {
+        "title": "Терминатор",
+        "author": "Astra",
+        "link": "/audio/dj/steel-bass.mp3",
+        "file": "/audio/dj/steel-{layer}.mp3",
+        "bpm": 160,
+        "mood": "Тяжёлый бас и удары металла",
+        "moment": "Мало здоровья",
+        "gain": 1.1
+    },
+    "party": {
+        "title": "Праздник",
+        "author": "Astra",
+        "link": "/audio/dj/party-lead.mp3",
+        "file": "/audio/dj/party-{layer}.mp3",
+        "bpm": 160,
+        "mood": "Аркадные фанфары и быстрый бит",
+        "moment": "Победа",
+        "gain": 1.06
+    },
+    "hero": {
+        "title": "Заглавная тема",
+        "author": "Lyria 3",
+        "link": "/audio/main-battle.mp3",
+        "file": "/audio/main-battle.mp3",
+        "bpm": 140,
+        "cue": 0,
+        "mood": "Тема обложки",
+        "moment": "Главная"
+    }
+}

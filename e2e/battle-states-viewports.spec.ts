@@ -49,7 +49,7 @@ for (const viewport of VIEWPORTS) {
 
         test('плашка хода и маджента-рамка арены видны, без переполнения', async ({ page }) => {
             test.setTimeout(60_000);
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
             await reachBotTurn(page);
 
             const turnPill = page.getByTestId(hudTestId).getByTestId('turn-pill');
@@ -75,7 +75,7 @@ for (const viewport of VIEWPORTS) {
             page,
         }) => {
             test.setTimeout(300_000);
-            await page.goto('/game?seed=42');
+            await page.goto('/game?look=classic&seed=42');
             await fireUntilGameOver(page);
 
             // Игрок мог расстрелять весь боезапас без единого попадания (фикс.

@@ -14,6 +14,8 @@ import {
     windFlagSide,
 } from './wind-flag';
 import { WORLD_UNITS } from './world-scale';
+import { BattlePose } from './battle-pose';
+import { launchDirection, type TBattlePose } from './battle-shot';
 
 /**
  * Тень танка от светила (#545): эллипс под корпусом на поверхности рельефа, смещённый
@@ -109,9 +111,18 @@ export class Tank {
     gunpointY: number;
     isActive = false;
     canHarmYourself = true;
-    tankHitArea: Path2D;
+    private hitPath?: Path2D;
+    // Path2D нужен только прежним правилам. Серверный бой к нему не обращается.
+    get tankHitArea(): Path2D {
+        return (this.hitPath ??= new Path2D());
+    }
+    set tankHitArea(path: Path2D) {
+        this.hitPath = path;
+    }
     tankHitAreaCtx: CanvasRenderingContext2D | undefined;
-    currentTransformer: DOMMatrix | undefined;
+    currentTransformer: DOMMatrix | BattlePose | undefined;
+    pose?: TBattlePose;
+    private battlePose?: BattlePose;
     innerWidth: number;
     innerHeight: number;
     dx = 0;
@@ -176,7 +187,6 @@ export class Tank {
         this.gunpointWidth = WORLD_UNITS.gunpointWidth * scale;
         this.gunpointHeight = WORLD_UNITS.gunpointHeight * scale;
         this.gunpointAngle = gunpointAngle;
-        this.tankHitArea = new Path2D();
         this.weapons = weapons;
         this.tankBodyImg = tankBodyImg;
         this.gunpointImg = gunpointImg;
@@ -244,7 +254,14 @@ export class Tank {
         };
     }
 
-    calcBulletStartPos() {
+    calcBulletStartPos(direction?: { cos: number; sin: number }) {
+        if (this.pose) {
+            const vector = direction ?? launchDirection(this.gunpointAngle);
+            return {
+                x: this.gunpointX + this.gunpointWidth * vector.cos,
+                y: this.gunpointY + this.gunpointWidth * vector.sin,
+            };
+        }
         const { y: scrollY } = document.querySelector('.game-canvas')?.getBoundingClientRect() || {
             y: 0,
         };
@@ -257,6 +274,39 @@ export class Tank {
     fire = (weaponType: TWeapon) => {
         this.weapons = this.weapons.filter((weapon) => weapon !== weaponType);
     };
+
+    /** В v2 только шаг модели двигает танк. Перерисовка, hover и resize читают готовую позу. */
+    stepBattle(ground: Ground) {
+        const pose = (this.battlePose ??= new BattlePose(this.scale));
+        const limit = this.innerWidth - this.tankWidth;
+        if (this.dx && !this.dy) {
+            const step = Math.sign(this.dx) * Math.min(2, Math.abs(this.dx));
+            const next = Math.max(0, Math.min(limit, this.x + step));
+            this.updateWheelRotation(next - this.x);
+            this.x = next;
+            this.dx = next === 0 || next === limit ? 0 : this.dx - step;
+        }
+        pose.settle(ground.heights, this.x, this.innerHeight);
+        this.pose = pose.armor;
+        this.y = this.pose.bottom;
+        this.gunpointX = this.pose.gunX;
+        this.gunpointY = this.pose.gunY;
+        this.currentTransformer = pose;
+    }
+
+    attachSkin(
+        hull: HTMLImageElement | undefined,
+        barrel: HTMLImageElement | undefined,
+        wheel: HTMLImageElement | undefined,
+        wheels: readonly TTankWheelSpec[],
+        rotate: boolean,
+    ) {
+        this.tankBodyImg = hull;
+        this.gunpointImg = barrel;
+        this.wheelImg = wheel;
+        this.wheels = wheels;
+        this.wheelRotationEnabled = rotate;
+    }
 
     move = () => {
         const step = 2;
@@ -568,31 +618,43 @@ export class Tank {
         ctx.restore();
     }
 
-    draw(ctx: CanvasRenderingContext2D, mousePos: TCoords | null, ground: Ground) {
-        this.drawShadow(ctx, ground);
-        this.recalcPosition(ctx, ground);
+    // Даже когда спрайты рисует другая сцена, этот проход выставляет
+    // положение корпуса, прямоугольник попадания и угол ствола.
+    draw(ctx: CanvasRenderingContext2D, mousePos: TCoords | null, ground: Ground, paint = true) {
+        if (paint) this.drawShadow(ctx, ground);
+        // Позу и угол ведёт расчёт, танк рисует сцена: здесь делать нечего.
+        if (!paint && this.battlePose) return;
+        if (this.battlePose) {
+            const { a, b, c, d, e, f } = this.battlePose;
+            ctx.save();
+            ctx.transform(a, b, c, d, e, f);
+        } else {
+            this.recalcPosition(ctx, ground);
+        }
         const body = this.bodyRect();
-        if (this.tankBodyImg) {
+        if (paint && this.tankBodyImg) {
             ctx.drawImage(this.tankBodyImg, body.x, body.y, body.width, body.height);
         }
         // Под тем же наклонным трансформом корпуса (rotateFigure выше в
         // recalcPosition), чтобы катки тоже «сидели» на склоне, не только тело.
-        drawTankWheels(ctx, this.wheelImg, this.wheels, body, this.wheelRotation);
-        this.tankHitArea = new Path2D();
-        this.tankHitArea.rect(body.x, body.y, body.width, body.height);
-        this.tankHitAreaCtx = ctx;
+        if (paint) drawTankWheels(ctx, this.wheelImg, this.wheels, body, this.wheelRotation);
+        if (!this.pose) {
+            this.tankHitArea = new Path2D();
+            this.tankHitArea.rect(body.x, body.y, body.width, body.height);
+            this.tankHitAreaCtx = ctx;
+        }
         ctx.restore();
         // Мировые координаты (наклон склона уже снят restore()) — как ствол ниже.
-        this.drawWindFlag(ctx);
+        if (paint) this.drawWindFlag(ctx);
 
-        if (mousePos && this.isActive) {
+        if (!this.pose && mousePos && this.isActive) {
             const { x, y } = mousePos;
             const { angle } = rotateFigure(ctx, floor(x), floor(y), this.gunpointX, this.gunpointY);
             this.gunpointAngle = angle;
         } else {
             rotateFigureByAngle(ctx, this.gunpointAngle, this.gunpointX, this.gunpointY);
         }
-        if (this.gunpointImg) {
+        if (paint && this.gunpointImg) {
             ctx.drawImage(
                 this.gunpointImg,
                 this.gunpointX,
@@ -602,6 +664,7 @@ export class Tank {
             );
         }
         ctx.restore();
+        if (this.pose) return;
         const { y: scrollY } = document.querySelector('.game-canvas')?.getBoundingClientRect() || {
             y: 0,
         };

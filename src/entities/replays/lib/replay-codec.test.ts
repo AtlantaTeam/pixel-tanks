@@ -49,6 +49,28 @@ const battle = (seed: number | string, moves: TReplayMove[]): TReplay => ({
 });
 
 describe('encodeReplay / decodeReplay', () => {
+    // Фиксированные ссылки из разных эпох. Текущий encodeReplay всегда пишет v5.
+    it.each([
+        [2, 'AgEAAjQyBQADIAD_agG_4AAAAAAAAAw'],
+        [3, 'AwEAAjQyBQADIABIAHgA_2oBv-AAAAAAAAAM'],
+        [4, 'BAEAAjQyBQADIABIAHgA_2oBv-AAAAAAAAAMAg'],
+        [5, 'BQEAAjQyBQADIABIAHgA_2oBv-AAAAAAAAAMAg'],
+    ] as const)('читает код v%i с прежними полем, манёвром, оружием и погодой', (version, code) => {
+        const replay = decodeReplay(code);
+
+        expect(replay).toStrictEqual({
+            seed: '42',
+            width: 1280,
+            height: 800,
+            ...(version >= 3 && { insets: { top: 72, bottom: 120 } }),
+            moves: [
+                { kind: 'move', delta: -150 },
+                { kind: 'fire', angle: -0.5, power: 12, ...(version >= 4 && { weaponId: 2 }) },
+            ],
+            weather: version === 5,
+        });
+    });
+
     it('восстанавливает строковый seed и все ходы (round-trip)', () => {
         const replay = battle('daily-2026-07-19', [
             move(-150),

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import { usePrefersReducedMotion } from '@/shared/lib/animation';
+import { useI18n } from '@/shared/lib/i18n';
 import { BOT_NAME } from '@/shared/config';
 import { Icon } from '@/shared/ui';
 import { EBotReplyCategory, type TBotReply } from '../../t-bot-reply';
@@ -78,6 +79,50 @@ function useTypedText(text: string, durationMs: number): string {
     return reducedMotion ? text : text.slice(0, state.visibleChars);
 }
 
+function BubbleText({ text, durationMs }: { text: string; durationMs: number }) {
+    const typed = useTypedText(text, durationMs);
+    return (
+        <p className="font-ui text-[10px] leading-[1.35] text-text sm:text-[12px] sm:leading-[1.45]">
+            {typed}
+        </p>
+    );
+}
+
+/** В рации ширина известна. Открываем уже набранные моноширинные строки
+ * с шагом голоса. React не перерисовывает сообщение на каждую букву во время взрыва. */
+function Transmission({ text, durationMs }: { text: string; durationMs: number }) {
+    const { t } = useI18n();
+    const chars = 27;
+    const center = text.lastIndexOf(' ', Math.ceil(text.length / 2));
+    const space = text.length - center - 1 <= chars ? center : text.lastIndexOf(' ', chars);
+    const cut = text.length <= chars ? text.length : space > 0 ? space : chars;
+    const step = Math.min(TYPING_MS_PER_CHAR, (durationMs * TYPING_BUDGET_RATIO) / text.length);
+    const line = (value: string, start: number) => (
+        <span
+            style={{
+                animationDelay: start * step + 'ms',
+                animationDuration: value.length * step + 'ms',
+                animationTimingFunction: 'steps(' + value.length + ',end)',
+            }}
+        >
+            {value}
+        </span>
+    );
+    return (
+        <>
+            <canvas data-bot-portrait width={168} height={108} />
+            <div>
+                <Icon name="skull" size={14} />
+                <span>{t({ ru: 'Терминатор', en: BOT_NAME })}</span>
+            </div>
+            <p key={text}>
+                {line(text.slice(0, cut), 0)}
+                {cut < text.length && line(text.slice(cut).trimStart(), cut)}
+            </p>
+        </>
+    );
+}
+
 /** DOM-слой поверх Canvas: реплика бота, привязанная к точке (x, y) над танком —
  *  бабл сидит нижним краем на (x, y) (`-translate-y-full`), поэтому хвост,
  *  центрированный по низу, всегда указывает точно на танк независимо от длины
@@ -91,7 +136,7 @@ export function ChatBubble({
     dimmed = false,
     className,
 }: TChatBubbleProps) {
-    const typedText = useTypedText(reply.text, durationMs);
+    const radio = className?.split(' ').includes('battle-reply');
     const color = CATEGORY_COLOR[reply.category];
 
     // onExpire держим в ref, чтобы его идентичность не пересоздавала таймер:
@@ -134,22 +179,26 @@ export function ChatBubble({
                 } as CSSProperties
             }
         >
-            <div className="mb-1 flex items-center justify-center gap-1.5 text-enemy">
-                <Icon name="skull" size={14} />
-                <span className="font-ui text-[10px] font-bold tracking-[0.12em] uppercase">
-                    {BOT_NAME}
-                </span>
-            </div>
-            <p className="font-ui text-[10px] leading-[1.35] text-text sm:text-[12px] sm:leading-[1.45]">
-                {typedText}
-            </p>
-            {/* Хвост — треугольник, центрирован по низу бабла: указывает на танк,
+            {radio ? (
+                <Transmission text={reply.text} durationMs={durationMs} />
+            ) : (
+                <>
+                    <div className="mb-1 flex items-center justify-center gap-1.5 text-enemy">
+                        <Icon name="skull" size={14} />
+                        <span className="font-ui text-[10px] font-bold tracking-[0.12em] uppercase">
+                            {BOT_NAME}
+                        </span>
+                    </div>
+                    <BubbleText text={reply.text} durationMs={durationMs} />
+                    {/* Хвост — треугольник, центрирован по низу бабла: указывает на танк,
                 над которым бабл заякорен (см. докблок компонента). */}
-            <span
-                aria-hidden
-                className="absolute bottom-[-9px] left-1/2 h-0 w-0 -translate-x-1/2 border-x-8 border-t-[9px] border-x-transparent"
-                style={{ borderTopColor: color }}
-            />
+                    <span
+                        aria-hidden
+                        className="absolute bottom-[-9px] left-1/2 h-0 w-0 -translate-x-1/2 border-x-8 border-t-[9px] border-x-transparent"
+                        style={{ borderTopColor: color }}
+                    />
+                </>
+            )}
         </div>
     );
 }

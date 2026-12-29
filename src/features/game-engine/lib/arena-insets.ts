@@ -158,3 +158,15 @@ export function computeTerrainHeights(
     const cappedMax = Math.max(min, Math.min(baseMax, Math.max(0, field - clearance)));
     return { min: bottom + min, max: bottom + cappedMax };
 }
+
+/** Прямое и обратное преобразование для object-contain. Одинаково для жеста и подписей. */
+export function arenaProjection(
+    width: number,
+    height: number,
+    rect?: { width: number; height: number },
+) {
+    if (!rect || !(width > 0 && height > 0 && rect.width > 0 && rect.height > 0))
+        return { scale: 1, x: 0, y: 0 };
+    const scale = Math.min(rect.width / width, rect.height / height);
+    return { scale, x: (rect.width - width * scale) / 2, y: (rect.height - height * scale) / 2 };
+}

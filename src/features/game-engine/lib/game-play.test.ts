@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createSeededRandom } from '@/shared/lib/random';
 import { getAudioEngine } from '@/shared/lib/audio';
-import { EWeaponKind, type TWeapon } from '@/shared/model';
+import { EWeaponKind, type TBattleEvent, type TWeapon } from '@/shared/model';
 import { GamePlay, type TGamePlayCallbacks } from './game-play';
 import { Ground } from './ground';
 import { Tank } from './tank';
@@ -148,6 +148,63 @@ function makeGamePlay() {
 
     return { gamePlay, callbacks, leftTank, rightTank, ground, bullet };
 }
+
+describe('Единый поток боя', () => {
+    it('отдаёт границы полёта, прямой урон и единственный итог без событий виртуального выстрела', () => {
+        const { gamePlay, callbacks, leftTank } = makeGamePlay();
+        const events: TBattleEvent[] = [];
+        callbacks.onBattleEvent = (e) => events.push(e);
+        const ctx = makeCtx();
+        ctx.isPointInPath = () => true;
+        gamePlay.ctx = ctx;
+        gamePlay.virtualFire(Math.PI, 5);
+        expect(events).toHaveLength(0);
+
+        leftTank.canHarmYourself = false;
+        gamePlay.activateMode('idle');
+        gamePlay.announceAim(WEAPON, true);
+        gamePlay.onFire(WEAPON);
+        gamePlay.moveBullet(ctx);
+        gamePlay.stop();
+        gamePlay.stop();
+
+        expect(events.map((e) => e.type)).toEqual([
+            'aim',
+            'shot',
+            'flight',
+            'flight',
+            'explosion',
+            'damage',
+            'end',
+        ]);
+        expect(events[1]).toMatchObject({ shotId: 1, side: 'player', flightMs: 15, slot: 0 });
+        expect(events[2]).toMatchObject({ phase: 'start' });
+        expect(events[3]).toMatchObject({ phase: 'end' });
+        expect(events[5]).toMatchObject({
+            hit: 'direct',
+            hpAfter: 90,
+            amount: 10,
+            target: 'enemy',
+        });
+        expect(events[6]).toMatchObject({ outcome: 'victory' });
+    });
+
+    it('пауза и отмена прицела не расходуют боезапас', () => {
+        const { gamePlay, callbacks, leftTank } = makeGamePlay();
+        const events: TBattleEvent[] = [];
+        callbacks.onBattleEvent = (e) => events.push(e);
+        gamePlay.activateMode('idle');
+        gamePlay.announceAim(WEAPON, false);
+        gamePlay.setPaused(true);
+        gamePlay.onFire(WEAPON);
+        gamePlay.changeTankPosition(150);
+        gamePlay.setPaused(false);
+        expect(events.map((e) => e.type)).toEqual(['aim', 'pause', 'pause']);
+        expect(events[0]).toMatchObject({ active: false });
+        expect(leftTank.weapons).toEqual([WEAPON]);
+        expect(leftTank.dx).toBe(0);
+    });
+});
 
 describe('GamePlay.moveBullet — разрешение попадания на многокадровом взрыве', () => {
     it('звук, начисление очков и подскок танка срабатывают ровно один раз за несколько кадров анимации', () => {
@@ -466,6 +523,34 @@ describe('GamePlay.animate — ветка точечной перерисовк�
             rafSpy.mockRestore();
         }
     };
+
+    it('в ожидании игрока движение облаков не даёт лишних шагов осыпания и манёвра', () => {
+        const { gamePlay, ground, leftTank, callbacks } = makeGamePlay();
+        gamePlay.ctx = makeCtx();
+        gamePlay.activateMode('idle');
+        // Подготовлены изменения следующего тика, но время симуляции стоит.
+        const x = leftTank.x;
+        leftTank.dx = 12;
+        const heights = ground.heights.slice();
+        ground.fall(400, HEIGHT - heights[400], 15);
+        const landscape = vi.fn();
+        Object.assign(gamePlay, {
+            scene: {
+                wind: { advance: () => true },
+                landscape,
+                tank() {},
+                shots: { active: () => false, behindTanks() {}, draw() {} },
+            },
+        });
+
+        drive(gamePlay, 3);
+
+        expect(landscape).toHaveBeenCalled();
+        expect(ground.heights).toEqual(heights);
+        expect(leftTank.x).toBe(x);
+        expect(leftTank.dx).toBe(12);
+        expect(callbacks.onTurnChange).not.toHaveBeenCalled();
+    });
 
     /** Бой в состоянии «земля осыпается от прошлой воронки, снаряд в воздухе». */
     const setupSettlingGround = () => {

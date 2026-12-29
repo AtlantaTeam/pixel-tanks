@@ -1,0 +1,183 @@
+.door:global(.armor-button) {
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    touch-action: none;
+    padding: 6px 13px 6px 6px;
+    font-size: 14px;
+    gap: 5px;
+    --armor-drop: drop-shadow(0 2px #090a20) drop-shadow(0 4px 5px #090a204d);
+}
+.door > * {
+    pointer-events: none;
+}
+.door svg {
+    color: var(--armor-gold);
+}
+.hold {
+    border-left: 1px solid var(--armor-edge);
+    padding-left: 7px;
+    margin-left: 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e0e8ff;
+}
+.door kbd {
+    display: none;
+}
+@media (pointer: fine) and (hover: hover) {
+    .door .hold {
+        display: none;
+    }
+    .door kbd {
+        font: 700 12px/1.1 var(--armor-mono);
+        display: block;
+        border: 1px solid var(--armor-edge);
+        background: var(--armor-well);
+        color: var(--armor-gold);
+        padding: 4px 6px;
+        margin-left: 4px;
+    }
+}
+.progress {
+    transform: rotate(-90deg);
+    transform-origin: center;
+    stroke: #ffe456;
+    stroke-width: 3;
+}
+canvas[data-holding] + .door {
+    --armor-rim: linear-gradient(white, var(--armor-gold) 18%, #b75213);
+    color: var(--armor-gold);
+}
+canvas[data-holding] + .door .progress {
+    animation-name: count;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+}
+@keyframes count {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+.dialog:global(.armor-dialog) {
+    width: min(94vw, 430px);
+}
+.dialog > :global(.armor-window) {
+    max-height: calc(
+        100dvh - max(26px, env(safe-area-inset-top) + env(safe-area-inset-bottom) + 8px)
+    );
+}
+.dialog :global(.armor-body) {
+    padding: 5px 16px 16px;
+}
+.heading,
+.current,
+.note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    text-align: center;
+}
+.heading {
+    padding: 18px 12px 10px;
+}
+.heading h2 {
+    font-size: clamp(18px, 5.3vw, 24px);
+}
+.heading svg {
+    transform: rotate(-12deg);
+    filter: drop-shadow(0 3px #100f29);
+}
+.current {
+    background: var(--armor-well);
+    box-shadow: var(--armor-recess);
+    color: var(--armor-gold);
+    padding: 9px 5px;
+    font-size: 14px;
+    font-weight: 750;
+}
+.current svg,
+.note svg {
+    flex-shrink: 0;
+}
+.actions {
+    display: grid;
+    gap: 10px;
+    margin: 15px 0 17px;
+}
+.actions button {
+    min-height: 48px;
+    font-size: 15px;
+}
+.actions button:first-child {
+    min-height: 56px;
+    font-size: clamp(16px, 4.7vw, 20px);
+    padding: 9px;
+    margin-bottom: 5px;
+}
+.actions button:not(:first-child) svg,
+.note svg {
+    color: var(--armor-gold);
+}
+.note {
+    color: #d3def9;
+    font: 600 13px/1.4 var(--armor-font);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .dialog[open] {
+        animation: enter 165ms ease-out;
+    }
+    @keyframes enter {
+        from {
+            transform: translateY(8px);
+            opacity: 0.7;
+        }
+    }
+}
+@media (max-height: 580px), (max-width: 364px) {
+    .door:global(.armor-button) {
+        font-size: 13px;
+        padding: 6px 10px 6px 6px;
+        top: max(4px, env(safe-area-inset-top));
+        gap: 4px;
+    }
+    .hold {
+        font-size: 12px;
+        padding-left: 6px;
+    }
+    .heading {
+        padding: 12px 10px 5px;
+    }
+    .heading svg {
+        width: 25px;
+        height: 25px;
+    }
+    .dialog :global(.armor-body) {
+        padding: 4px 9px 12px;
+    }
+    .current {
+        font-size: 12px;
+        gap: 3px;
+    }
+    .current svg {
+        width: 28px;
+    }
+    .note {
+        font-size: 12px;
+    }
+}
+@media (min-width: 525px) and (max-height: 530px) {
+    .dialog:global(.armor-dialog) {
+        width: min(94vw, 540px);
+    }
+    .actions {
+        grid-template-columns: repeat(2, 1fr);
+        margin: 13px 0;
+    }
+    .actions button:first-child {
+        min-height: 50px;
+        margin: 0;
+        font-size: 15px;
+    }
+}

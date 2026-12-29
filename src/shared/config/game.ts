@@ -12,6 +12,9 @@ export const MAX_HP = 100;
 /** Бюджет манёвров на матч (GDD §2.3) — стартовое `moves` и знаменатель показа «X / N». */
 export const MOVE_BUDGET = 4;
 
+/** Формат сида «Боя дня» для маршрута, реплея и серверной проверки. */
+export const DAILY_SEED_PATTERN = /^daily-\d{4}-\d{2}-\d{2}$/;
+
 /**
  * Жёсткий потолок очков лидерборда за бой. Очки — производная метрика
  * (урон ≤ MAX_HP + остаток HP ≤ MAX_HP + точность ≤ 100 %), см.
@@ -22,3 +25,8 @@ export const MOVE_BUDGET = 4;
  * окно накрутки daily-лидерборда анонимным POST'ом.
  */
 export const MAX_LEADERBOARD_POINTS = 3 * MAX_HP;
+
+/** Границы записи v6. Ограничиваем вход ещё при чтении URL живой игры. */
+export const MAX_REPLAY_SEED_BYTES = 256;
+export const MIN_BATTLE_SIZE = 128;
+export const MAX_BATTLE_SIZE = 8192;
